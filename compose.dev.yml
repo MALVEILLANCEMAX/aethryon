@@ -17,6 +17,7 @@ services:
     build:
       context: apps/web
       args:
+        SITE_URL: ${SITE_URL:-https://aethryon.fr}   # public address written in the pages (https only)
         ACCOUNT_UPSTREAM: account:3000
         REAL_IP_FROM: 127.0.0.1/32
         ALLOW_LEGAL_PLACEHOLDERS: "1"

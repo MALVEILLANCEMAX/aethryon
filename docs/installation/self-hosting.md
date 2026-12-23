@@ -21,7 +21,7 @@ what a production deployment needs so that you can write your own.
    Generate random values with `openssl rand -base64 48`.
 4. **Persistent volume** for account's SQLite database and its backups. Back it up with `VACUUM INTO` (consistent
    copy) and encrypt off-site copies. Never publish it.
-5. **Web build arguments** (`apps/web/Dockerfile`): `ACCOUNT_UPSTREAM`, `REAL_IP_FROM`, `CONTROL_CENTER`, `INDEXING`,
+5. **Web build arguments** (`apps/web/Dockerfile`): `SITE_URL` (your public `https://` address, required), `ACCOUNT_UPSTREAM`, `REAL_IP_FROM`, `CONTROL_CENTER`, `INDEXING`,
    `EXTENSION_DOWNLOAD`, `OFFRES`. Fill in the legal notices of your own service in `apps/web/src/lib/legal.tsx`
    (the build refuses placeholders unless `ALLOW_LEGAL_PLACEHOLDERS=1`).
 6. **Your own client builds**: the extension's production endpoints are compiled in (`apps/extension/scripts/build.mjs`)

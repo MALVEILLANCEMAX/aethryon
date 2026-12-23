@@ -36,6 +36,7 @@ location must match a route, no inline script or style, no test address in the b
 
 | Argument | Default | Meaning |
 |---|---|---|
+| `SITE_URL` | **required** | public `https://` address of the site, written in the pages (canonical links, sharing) |
 | `ACCOUNT_UPSTREAM` | — | `host:port` of the account service |
 | `REAL_IP_FROM` | **required** | network of the trusted reverse proxy (real client IP for rate limits) |
 | `CONTROL_CENTER` | `1` | include the admin Control Center |
