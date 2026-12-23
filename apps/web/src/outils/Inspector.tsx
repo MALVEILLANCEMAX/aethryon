@@ -436,7 +436,6 @@ export function ExportFoot(p: {
         onClick: () => { if (!p.exporting) p.onExport(); },
         children: (
           <>
-            <span className="export-btn-sheen" aria-hidden="true" />
             <IconDownload size={19} className="relative" />
             <span className="relative">{p.exporting ? "Envoi…" : ACTION[tool]}</span>
           </>

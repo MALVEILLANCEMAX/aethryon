@@ -12,6 +12,8 @@
 // reste lisible (yeux, bulle) mais rien ne bouge.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCalm } from "../../lib/hooks.ts";
+import { useMouvementComplet } from "../../lib/mouvement.ts";
+import { bourrasque, useNoel } from "../../lib/noel.ts";
 
 export type Humeur = "neutre" | "curieuse" | "contente" | "joie" | "surprise" | "reflechit" | "concentree" | "triste" | "perplexe" | "clin" | "endormie";
 
@@ -19,6 +21,7 @@ const COULEURS: Record<string, string> = {
   C: "#dcc59f", c: "#b8996b", I: "#f4eee3", M: "#e5d6bb", E: "#141210", W: "#ffffff", O: "#d4ab68", D: "#8d6a39",
   B: "#a7895d", b: "#7c6342", G: "#c9a35f", w: "#8a6f4a", v: "#6b5537", k: "#4a3b2a",
   R: "#e9a497", T: "#8fc4ea", H: "#e47f86", Y: "#f3dc9c", // joues, larme, cœur, étincelle
+  N: "#c8402f", n: "#96291f", // bonnet de Noël (et cadeau), son ombre
 };
 // Moitié gauche (colonnes 0 à 9) ; la droite est son miroir, puis le bec est posé à part. Les yeux (E, W) sont redessinés
 // selon l'émotion : sous eux, la face.
@@ -62,7 +65,7 @@ const YEUX = {
   decide: [".....", "EEE..", "EEWEE", ".EEEE"], // coin intérieur baissé
 } as const;
 type Oeil = keyof typeof YEUX;
-type Bulle = "!" | "?" | "…" | "z" | "♥";
+type Bulle = "!" | "?" | "…" | "z" | "♥" | "cadeau";
 type Spec = {
   g: Oeil; d?: Oeil; regard?: [number, number]; sourcils?: "triste" | "fronce"; joues?: boolean; bulle?: Bulle;
   etincelles?: boolean; larme?: boolean; tete?: "hoche" | "respire" | [number, number]; cligne?: boolean;
@@ -90,6 +93,12 @@ const SOURCILS: Record<"triste" | "fronce", [number, number][]> = {
 };
 const ETINCELLES: [number, number][] = [[-4, 5], [24, 9], [-3, 14], [22, 15]];
 const REACTIONS: Humeur[] = ["joie", "clin", "surprise", "contente"];
+
+// Bonnet de Noël (décor de saison, lib/noel.ts) : posé entre les aigrettes, la pointe tombe à gauche, loin des bulles.
+const BONNET: Px[] = [
+  ["....NNNNNN..........", -4], [".MM.NNNNNNNN........", -3], ["MIIMNNNNNNNNN.......", -2], ["MIIC..NNNNNNnn......", -1], [".CC...NNNNNNnnn.....", 0],
+  [".....NNNNNNNNnn.....", 1], [".....IIIIIIIIII.....", 2], [".....MIIIIIIIIM.....", 3],
+].flatMap(([r, y]) => [...(r as string)].flatMap((k, x) => (k === "." ? [] : [[x, y as number, k] as Px])));
 
 function sprite() {
   const tete: Px[] = [], corps: Px[] = [];
@@ -130,6 +139,7 @@ function bulle(b: Bulle, f: number, calme: boolean): Px[] {
     case "!": return ombre(glyphe(["X", "X", "X", ".", "X"], 21, -2, "O"));
     case "?": return ombre(glyphe(["XXX", "..X", ".X.", "...", ".X."], 21, -2, "O"));
     case "♥": return ombre(glyphe([".X.X.", "XXXXX", "XXXXX", ".XXX.", "..X.."], 21, -3, "H"));
+    case "cadeau": return ombre([...glyphe([".X.X.", "..X..", "..X..", "..X..", "..X.."], 21, -3, "O"), ...glyphe([".....", ".....", "XX.XX", "XX.XX", "XX.XX"], 21, -3, "N")]);
     case "…": return ombre(([[21, 3, "O"], [23, 1, "O"], [25, -1, "O"]] as Px[]).slice(0, calme ? 3 : 1 + (f % 3)));
     case "z": {
       const z = [glyphe(["XXX", ".X.", "X..", "XXX"], 21, 1, "C"), glyphe(["XXX", ".X.", "X..", "XXX"], 24, -4, "C"), glyphe(["XXXX", "..X.", ".X..", "X...", "XXXX"], 28, -10, "C")];
@@ -160,7 +170,7 @@ function Rects({ px }: { px: Px[] }) {
   return <>{runs.map((r) => <rect key={`${r.x}-${r.y}-${r.c}`} x={r.x} y={r.y} width={r.w} height={1} fill={COULEURS[r.c]} />)}</>;
 }
 
-export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivante = true, className = "" }: {
+export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivante = true, className = "", coupDOeil }: {
   humeur?: Humeur;
   /** Change de valeur : un saut et quelques battements d'ailes (un lien arrive, le fichier est prêt). */
   saut?: number;
@@ -168,8 +178,14 @@ export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivant
   /** Yeux qui suivent le pointeur, survol, toucher, sommeil ; faux pour une image figée (avatar). */
   vivante?: boolean;
   className?: string;
+  /** Un regard vers ce qu'on vient de choisir : `n` change à chaque choix, `vers` dit où (points, −1 à 1). */
+  coupDOeil?: { n: number; vers: [number, number] };
 }) {
-  const calm = useCalm();
+  // Mouvement réduit : la demande du système OU le réglage « Mouvement » d'Égide (thème choisi dans Apparence). Les deux
+  // crochets sont toujours appelés (ordre des crochets stable).
+  const reduitSysteme = useCalm();
+  const complet = useMouvementComplet();
+  const calm = reduitSysteme || !complet;
   const { tete: teteBase, corps } = useMemo(sprite, []);
   const aileD = useMemo(() => AILE.map(([x, y, c]) => [19 - x, y, c] as Px), []);
   const ref = useRef<HTMLSpanElement>(null);
@@ -186,7 +202,10 @@ export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivant
   const touches = useRef(0);
 
   const effective: Humeur = reaction ?? (dort ? "endormie" : survol && (humeur === "neutre" || humeur === "curieuse") ? "contente" : humeur);
+  // Noël : le bonnet, et le fichier prêt devient un cadeau (jamais sur les avatars figés).
+  const noel = useNoel().actif && vivante;
   const spec = HUMEURS[effective];
+  const enBulle = noel && spec.bulle === "♥" ? "cadeau" : spec.bulle;
   const etat = useRef({ humeur, effective, dort });
   etat.current = { humeur, effective, dort };
 
@@ -202,12 +221,24 @@ export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivant
   const battre = () => suite(setAile, [1, 0, 1, 0, 1, 0], 110);
   const jeton = useRef(0);
   const reagir = (h: Humeur, ms: number) => { const n = ++jeton.current; setReaction(h); apres(() => { if (jeton.current === n) setReaction(null); }, ms); };
+  // Une erreur, un lien qu'elle ne reconnaît pas : un « non » de la tête, une seule fois, par pas d'un point.
+  const [secoue, setSecoue] = useState(0);
+  useEffect(() => { if (!calm && (humeur === "triste" || humeur === "perplexe")) suite(setSecoue, [-1, 1, -1, 1, 0], 90); }, [humeur, calm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Une émotion qui arrive de la page efface le sommeil et les réactions en cours.
   useEffect(() => { setDort(false); setReaction(null); }, [humeur]);
   // Un lien arrive, le fichier est prêt : un saut et quelques battements d'ailes.
-  useEffect(() => { if (saut && !calm) { sauter(); battre(); } }, [saut, calm]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (saut && !calm) { sauter(); battre(); if (noel && etat.current.humeur === "joie") bourrasque(); } }, [saut, calm]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (effective === "joie" && !calm) battre(); }, [effective, calm]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Un choix vient d'être fait à côté d'elle (un format) : elle y jette un œil, puis revient.
+  const [oeillade, setOeillade] = useState<[number, number] | null>(null);
+  const nOeillade = coupDOeil?.n ?? 0;
+  useEffect(() => {
+    if (!nOeillade || calm || !coupDOeil) return;
+    setOeillade(coupDOeil.vers);
+    const id = window.setTimeout(() => setOeillade(null), 720);
+    return () => window.clearTimeout(id);
+  }, [nOeillade, calm]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // À l'écran ?
   useEffect(() => {
@@ -296,11 +327,14 @@ export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivant
     if (!vivante) return;
     const h = REACTIONS[touches.current++ % REACTIONS.length]!;
     reagir(h, 1600);
+    if (noel) bourrasque();
     if (!calm) { sauter(); battre(); }
   };
 
   const fermes = cligne && spec.cligne;
-  const regard = spec.regard ?? (effective === "neutre" ? coup ?? suivi : [0, 0]);
+  const calme = effective === "neutre" || effective === "curieuse";
+  const regard = (calme ? oeillade : null) ?? spec.regard ?? (effective === "neutre" ? coup ?? suivi : [0, 0]);
+
   const tete: [number, number] = Array.isArray(spec.tete) ? spec.tete
     : spec.tete === "hoche" && !calm ? [0, f % 4 === 2 ? 1 : 0]
     : spec.tete === "respire" && !calm ? [0, f % 4 >= 2 ? 1 : 0]
@@ -318,14 +352,15 @@ export function ChouettePixel({ humeur = "neutre", saut = 0, taille = 52, vivant
           <g transform={aile ? "translate(-1 -2)" : undefined}><Rects px={AILE} /></g>
           <g transform={aile ? "translate(1 -2)" : undefined}><Rects px={aileD} /></g>
           <Rects px={corps} />
-          <g transform={tete[0] || tete[1] ? `translate(${tete[0]} ${tete[1]})` : undefined}>
+          <g transform={tete[0] + secoue || tete[1] ? `translate(${tete[0] + secoue} ${tete[1]})` : undefined}>
             <Rects px={teteBase} />
             {spec.joues && <Rects px={miroir([[2, 10], [3, 10]], "R")} />}
             <g transform={regard[0] || regard[1] ? `translate(${regard[0]} ${regard[1]})` : undefined}><Rects px={yeux} /></g>
             {spec.sourcils && <Rects px={miroir(SOURCILS[spec.sourcils], "v")} />}
             {larme && <Rects px={larme} />}
+            {noel && <Rects px={BONNET} />}
           </g>
-          {spec.bulle && <Rects px={bulle(spec.bulle, f, calm)} />}
+          {enBulle && <Rects px={bulle(enBulle, f, calm)} />}
         </g>
         {spec.etincelles && !calm && <Rects px={etincelles(f)} />}
       </svg>

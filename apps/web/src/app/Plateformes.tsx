@@ -1,18 +1,16 @@
-// Catalogue des plateformes (Égide v2) : UNE source (lib/catalogue.ts ← catalogue des interfaces ← registre de ytapi).
-// Onglets par catégorie (flèches du clavier), légende, une ligne par plateforme : pictogramme NEUTRE du socle (jamais
-// un logo), état réel, formats ouverts ; les formats fermés restent visibles, barrés, avec leur raison (nom accessible
-// et info-bulle). Wikimedia Commons : auteur, licence et lien source joints au fichier. Sans JavaScript : toutes les
-// catégories sont écrites (data-sans-js). Dans l'en-tête, la disquette (MP4) et le disque (MP3) rétro en 3D (ui/retro,
-// revenus le 2026-10-28) : posés sur le registre sur ordinateur, à côté du titre sur téléphone.
-// « Le Passage », étape 2 (décision du propriétaire, 2026-10-28) : le REGISTRE montre en grand les plateformes ouvertes
-// (pictogramme, nom, formats, réserve) ; le catalogue complet (en essai, bientôt, indisponibles, refusées) est replié
-// dans une section dépliable, toujours écrite dans la page.
+// Toutes les plateformes, sur /aide#plateformes (depuis le 2026-11-18 : l'accueil montre à leur place le comparatif,
+// landing/egide/Comparatif.tsx, qui renvoie ici). UNE source : lib/catalogue.ts ← catalogue des interfaces ← registre de
+// ytapi. D'abord les plateformes ouvertes, en grand (nom en lettres, jamais un logo ; formats ; un format fermé reste
+// visible, barré, avec sa raison dans l'info-bulle et pour les lecteurs d'écran). Puis le catalogue complet : onglets
+// par catégorie (flèches du clavier), légende, une ligne par plateforme (pictogramme NEUTRE du socle, état réel, formats,
+// raison). Wikimedia Commons : auteur, licence et lien source joints au fichier. Sans JavaScript : toutes les catégories
+// sont écrites (data-sans-js). Page en français, comme le reste de l'aide.
 import { useId, useRef, useState, type KeyboardEvent } from "react";
-import { useConfig } from "../../lib/hooks.ts";
-import { CATEGORIES, EN_LIGNE, etatAffiche, ETATS, FORMATS, NOM_FORMAT, PLATEFORMES, raisonFormat, raisonPlateforme, type EtatAffiche, type Plateforme } from "../../lib/catalogue.ts";
-import { Icone, type NomIcone } from "../../ui/egide/Egide.tsx";
-import { useT } from "../../i18n/accueil.ts";
+import { useConfig } from "../lib/hooks.ts";
+import { CATEGORIES, EN_LIGNE, etatAffiche, ETATS, FORMATS, NOM_FORMAT, PLATEFORMES, raisonFormat, raisonPlateforme, type EtatAffiche, type Plateforme } from "../lib/catalogue.ts";
+import { Icone, type NomIcone } from "../ui/egide/Egide.tsx";
 
+const NB = "\u00a0";
 const ICONE_CATEGORIE: Record<string, NomIcone> = { populaires: "partager", musique: "son", streaming: "lecture", autres: "archive" };
 const ICONES_CATALOGUE = new Set(["video", "vertical", "post", "image", "direct", "archive", "onde"]);
 
@@ -59,11 +57,10 @@ function Plaque({ p }: { p: Plateforme }) {
 const trier = (l: readonly Plateforme[], coupees?: Partial<Record<"youtube" | "tiktok" | "twitter", boolean>>) =>
   [...l].sort((a, b) => ETATS[etatAffiche(a, coupees)].ordre - ETATS[etatAffiche(b, coupees)].ordre);
 
-export function Catalogue() {
+export function Plateformes() {
   const id = useId();
   const cfg = useConfig();
   const coupees = cfg.data?.platforms;
-  const t = useT();
   const [cat, setCat] = useState<string>("populaires");
   const onglets = useRef<(HTMLButtonElement | null)[]>([]);
   const clavier = (e: KeyboardEvent, i: number) => {
@@ -76,19 +73,19 @@ export function Catalogue() {
   };
   const ouvertes = EN_LIGNE.filter((p) => etatAffiche(p, coupees) === "en-ligne");
   return (
-    <section id="plateformes" aria-labelledby="t-pf" className="at-section pf">
-      <h2 id="t-pf" className="at-h2">{t.ceQuiMarche}</h2>
+    <section id="plateformes" aria-labelledby="t-pf" className="aide-pf pf scroll-mt-28">
+      <h2 id="t-pf" className="aide-groupe-titre"><span className="ico-tuile" aria-hidden="true"><Icone nom="monde" duo /></span>Plateformes</h2>
       {/* Les plateformes ouvertes, dites en une phrase (leurs noms, jamais leurs logos) ; les formats une seule fois. */}
       <p className="pf-noms" data-plateformes-ouvertes="">
+        En ligne{NB}:{" "}
         {ouvertes.map((p, i) => (
-          <span key={p.id} data-plateforme-ouverte={p.id}>{p.nom}{i < ouvertes.length - 2 ? ", " : i === ouvertes.length - 2 ? t.et : "."}</span>
+          <span key={p.id} data-plateforme-ouverte={p.id}>{p.nom}{i < ouvertes.length - 2 ? ", " : i === ouvertes.length - 2 ? " et " : "."}</span>
         ))}
       </p>
-      <p className="pf-formats">{t.formatsPartout}</p>
-      <details className="rg-autres">
-      <summary><span>{t.detailPlateformes(PLATEFORMES.length - EN_LIGNE.length)}</span><Icone nom="bas" taille="s" /></summary>
+      <p className="pf-formats">Vidéo MP4, son MP3, GIF et extraits, depuis chacune. Un format barré n'est pas proposé{NB}: le catalogue ci-dessous dit pourquoi.</p>
       {/* Les plateformes ouvertes, format par format (un format absent : barré, avec sa raison). */}
       <ul className="rg" aria-label="Formats des plateformes ouvertes">{ouvertes.map((p) => <Plaque key={p.id} p={p} />)}</ul>
+      <h3 className="aide-pf-sous">Tout le catalogue<span className="eg-mono">{PLATEFORMES.length}</span></h3>
       <div className="s-catalogue">
         <div className="s-onglets" role="tablist" aria-label="Catégories de plateformes">
           {CATEGORIES.map((c, i) => (
@@ -108,14 +105,13 @@ export function Catalogue() {
         <div data-sans-js="">
           {CATEGORIES.map((c) => (
             <div key={c.id} className="s-pfs-cat">
-              <h3>{c.nom}</h3>
+              <h4>{c.nom}</h4>
               <ul className="s-pfs">{trier(PLATEFORMES.filter((p) => p.categorie === c.id)).map((p) => <Ligne key={p.id} p={p} />)}</ul>
             </div>
           ))}
         </div>
       </div>
-      </details>
-      <p className="s-pf-note">{t.nonAffilie}</p>
+      <p className="s-pf-note">AETHRYON n'est affilié à aucune de ces plateformes.</p>
     </section>
   );
 }

@@ -27,11 +27,19 @@ export function Diagnostic() {
         <p class="c2">
           Un essai à faire une fois sur ce PC : il vérifie ce que Premiere accepte vraiment, sans rien supposer. Ouvre d’abord un projet (et une séquence pour l’essai de la timeline).
         </p>
-        <Bouton variante="principal" bloc icone="shield" desactive={diag.enCours} raison="Diagnostic en cours" onClick={() => void actions.diagnostic.lancer()}>
+        <Bouton variante={fait ? "secondaire" : "principal"} bloc icone="shield" desactive={diag.enCours} raison="Diagnostic en cours" onClick={() => void actions.diagnostic.lancer()}>
           {diag.enCours ? "Diagnostic en cours…" : fait ? "Relancer le diagnostic" : "Lancer le diagnostic"}
         </Bouton>
+        {fait && !diag.enCours && (
+          <p class={`diag__bilan ${automatiques.some((x) => x.etat === "echec") ? "est-echec" : "est-ok"}`}>
+            {(() => {
+              const ok = automatiques.filter((x) => x.etat === "ok").length, ko = automatiques.filter((x) => x.etat === "echec").length;
+              return `${ok} réussi${ok > 1 ? "s" : ""}${ko ? ` · ${ko} échec${ko > 1 ? "s" : ""}` : ""}`;
+            })()}
+          </p>
+        )}
         <ul class="essais" aria-live="polite">
-          {automatiques.map((x) => <Ligne x={x} />)}
+          {(diag.enCours ? automatiques : [...automatiques.filter((x) => x.etat === "echec"), ...automatiques.filter((x) => x.etat !== "echec")]).map((x) => <Ligne x={x} />)}
         </ul>
 
         <h2 class="sous-titre">Glisser-déposer (essai manuel)</h2>

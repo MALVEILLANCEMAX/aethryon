@@ -2,20 +2,28 @@
 // lignes au plus), format, durée, image et poids RÉELS du fichier, état (en cours, prêt, échec, expiré), « Lire »,
 // « Télécharger », menu « ⋯ » (et clic droit). « Lire » ouvre l'aperçu : la miniature grandit jusqu'au lecteur
 // (transition partagée) qui lit le VRAI fichier ; Échap le referme et la miniature revient à sa place, le focus aussi.
+// Suppression (ui/suppression, 2026-10-30) : un export prêt devient une capsule « supprimé · Annuler » née du bouton
+// « ⋯ » ; rien ne part avant la fin de la période d'annulation (outils/suppressions.ts). Arrêter un export EN COURS ou
+// retirer un export en échec ou expiré n'a rien à rétablir : c'est immédiat, sans « Annuler », et la carte ne sort que
+// quand le serveur l'a confirmé (un échec la laisse en place, avec le message).
 // Miniatures : tout de suite la vignette de la planche du média (aucune requête), puis, quand la carte est visible, une
 // image du fichier exporté lui-même (un appareil caché lit son début, une carte à la fois) ; un son : son onde.
 // Aucune largeur imposée par une vidéo : cartes en grille minmax(0, 1fr), noms coupés proprement.
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from "react";
 import { cn } from "../lib/cn.ts";
 import { useCalm } from "../lib/hooks.ts";
-import { DUR, EASE, SPRING } from "../lib/motion.ts";
+import { EASE, SPRING } from "../lib/motion.ts";
 import { IconCheck, IconClose, IconCopy, IconDownload, IconPlay, IconTrash } from "../ui/Icon.tsx";
+import { LigneSupprimable, ListeSupprimable, useDemandeSuppression } from "../ui/suppression/LigneSupprimable.tsx";
+import { compte, phaseDe } from "../ui/suppression/machine.ts";
+import { useSuppressions } from "../ui/suppression/useSuppressions.ts";
 import type { Storyboard, ToolsJob, Waveform } from "./api.ts";
 import { bytes, dims, duration as dur, middleName, remaining, timecode } from "./format.ts";
 import { IconLoop, IconMarkIn, IconMore } from "./icons.tsx";
 import { kindOf, MediaPlayer, ratioOf } from "./MediaPlayer.tsx";
 import { ContextZone, DropMenu, PortalTarget, type Entry } from "./menus.tsx";
+import { adaptateurExports } from "./suppressions.ts";
 import { drawTile, sprite as loadSprite } from "./thumbs.ts";
 import type { ExportState } from "./useStudio.ts";
 
@@ -215,19 +223,25 @@ function Progress({ value }: { value: number }) {
   return <span ref={ref} className="lib-bar" aria-hidden="true"><span className="lib-fill" /></span>;
 }
 
-function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fresh, onPreview, onDelete, onRetry, onLocate, onCopy, onDownload }: {
+/** État d'une carte (classes et attributs), lu par la liste qui la pose sur la ligne supprimable. */
+function etatCarte(x: ExportState, gone: boolean) {
+  const j = x.job;
+  const running = j.status === "queued" || j.status === "running";
+  const expired = j.status === "done" && (isExpired(j.expiresAt) || gone);
+  const ready = j.status === "done" && !expired;
+  return { running, expired, ready, kind: String(j.derive?.op ?? x.tool), name: j.filename ?? "export" };
+}
+
+function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, onPreview, onRetry, onLocate, onCopy, onDownload }: {
   x: ExportState; board: Storyboard | null; boardUrl: string | null; wave: Waveform | null; sourceDuration: number; previewing: boolean; gone: boolean;
-  /** Export lancé ici qui vient d'aboutir : liseré or, une fois. */
-  fresh: boolean;
-  onPreview(): void; onDelete(): void; onRetry?(): void; onLocate?(): void; onCopy(): void; onDownload(): void;
+  onPreview(): void; onRetry?(): void; onLocate?(): void; onCopy(): void; onDownload(): void;
 }) {
   const calm = useCalm();
   const j = x.job;
-  const li = useRef<HTMLLIElement>(null);
+  const li = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
-  const [ask, setAsk] = useState(false);
   const [sent, setSent] = useState(false);
-  const keep = useRef<HTMLButtonElement>(null);
+  const demander = useDemandeSuppression();
   useEffect(() => {
     const el = li.current;
     if (!el) return;
@@ -235,12 +249,6 @@ function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fres
     io.observe(el);
     return () => io.disconnect();
   }, []);
-  // Demande de suppression : « Garder » a le focus ; y renoncer (Garder, Échap) le rend au bouton « ⋯ » d'où elle venait.
-  const asked = useRef(false);
-  useEffect(() => {
-    if (ask) { asked.current = true; keep.current?.focus(); }
-    else if (asked.current) { asked.current = false; li.current?.querySelector<HTMLElement>("[data-lib-more]")?.focus(); }
-  }, [ask]);
   // Comme dans le Finder : la miniature tirée hors de la fenêtre y dépose le fichier (Chromium : DownloadURL, le
   // navigateur le télécharge avec la session ; ailleurs, rien ne se passe). Glisser natif, hors des gestes de Motion.
   const thumb = useRef<HTMLButtonElement>(null);
@@ -248,27 +256,27 @@ function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fres
     const el = thumb.current;
     if (!el || j.status !== "done" || !j.fileUrl) return;
     const url = new URL(j.fileUrl, location.href).href;
+    const carte = () => li.current?.closest(".lib-card");
     const start = (e: DragEvent) => {
       if (!e.dataTransfer) return;
       e.dataTransfer.effectAllowed = "copy";
       e.dataTransfer.setData("DownloadURL", `${j.mediaType ?? "application/octet-stream"}:${(j.filename ?? "export").replace(/:/g, " ")}:${url}`);
-      li.current?.classList.add("is-dragging");
+      carte()?.classList.add("is-dragging");
     };
-    const end = () => li.current?.classList.remove("is-dragging");
+    const end = () => carte()?.classList.remove("is-dragging");
     el.addEventListener("dragstart", start);
     el.addEventListener("dragend", end);
     return () => { el.removeEventListener("dragstart", start); el.removeEventListener("dragend", end); };
   }, [j.status, j.fileUrl, j.mediaType, j.filename]);
   useEffect(() => { if (!sent) return; const t = window.setTimeout(() => setSent(false), 4000); return () => window.clearTimeout(t); }, [sent]);
-  const running = j.status === "queued" || j.status === "running";
+  const { running, expired, ready, kind, name } = etatCarte(x, gone);
   const left = remaining(j.expiresAt);
-  const expired = j.status === "done" && (isExpired(j.expiresAt) || gone);
-  const ready = j.status === "done" && !expired;
-  const kind = String(j.derive?.op ?? x.tool);
-  const name = j.filename ?? "export";
   const meta = [formatOf(j), j.media?.duration ? dur(j.media.duration) : null, j.media?.width ? dims(j.media.width, j.media.height) : null, j.sizeBytes ? bytes(j.sizeBytes) : null]
     .filter(Boolean).join(" · ");
   const badge = pitchLabel(j);
+  // La capsule naît du bouton « ⋯ » (d'où vient la demande, au menu comme au clic droit) ; « Annuler l'export » et
+  // « Retirer » partent de leur propre bouton.
+  const supprimer = () => demander(li.current?.querySelector<HTMLElement>("[data-lib-more]") ?? null);
   const menu = (): Entry[] => ready ? [
     { kind: "cmd", cmd: { id: "libPlay", label: kindOf(j) === "audio" ? "Écouter" : "Lire l'aperçu", icon: IconPlay, run: onPreview } },
     { kind: "cmd", cmd: { id: "libDownload", label: "Télécharger", icon: IconDownload, run: () => { const a = li.current?.querySelector<HTMLAnchorElement>("[data-download]"); a?.click(); } } },
@@ -276,15 +284,11 @@ function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fres
     ...(onLocate ? [{ kind: "cmd", cmd: { id: "libLocate", label: "Retrouver le passage dans la frise", icon: IconMarkIn, run: onLocate } } as Entry] : []),
     { kind: "cmd", cmd: { id: "libCopy", label: "Copier le nom du fichier", icon: IconCopy, run: onCopy } },
     { kind: "sep" },
-    { kind: "cmd", cmd: { id: "libDelete", label: "Supprimer…", icon: IconTrash, run: () => setAsk(true) } },
-  ] : [{ kind: "cmd", cmd: { id: "libDelete", label: running ? "Annuler l'export" : "Retirer", icon: IconTrash, run: onDelete } }];
+    { kind: "cmd", cmd: { id: "libDelete", label: "Supprimer", icon: IconTrash, run: supprimer } },
+  ] : [{ kind: "cmd", cmd: { id: "libDelete", label: running ? "Annuler l'export" : "Retirer", icon: IconTrash, run: () => demander(li.current?.querySelector<HTMLElement>("[data-lib-retirer]") ?? null) } }];
   return (
-    <motion.li ref={li} layout={!calm} initial={calm ? false : { opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      exit={calm ? { opacity: 0, transition: { duration: DUR.calm } } : { opacity: 0, scale: 0.97, transition: { duration: DUR.exit, ease: EASE.exit } }} transition={SPRING.soft}
-      className={cn("lib-card", running && "is-running", j.status === "error" && "is-error", expired && "is-expired", ready && "is-ready", fresh && ready && "is-new")}
-      data-export-item={expired ? "expired" : j.status ?? ""} data-export-id={j.id} data-export-kind={kind}>
-      <ContextZone label={`Actions : ${name}`} entries={menu}>
-        <div className="lib-inner">
+    <ContextZone label={`Actions : ${name}`} entries={menu}>
+      <div className="lib-inner" ref={li}>
         <div className="lib-row">
           <div className="lib-thumbwrap">
             {previewing ? <span className="lib-thumb is-placeholder" aria-hidden="true" /> : (
@@ -315,7 +319,7 @@ function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fres
         {running && (
           <div className="lib-run">
             <Progress value={j.progress ?? 0} />
-            <button type="button" className="lib-text" onClick={onDelete}>Annuler</button>
+            <button type="button" className="lib-text" data-lib-retirer="" onClick={(e) => demander(e.currentTarget)}>Annuler</button>
           </div>
         )}
         {j.status === "error" && (
@@ -323,24 +327,17 @@ function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fres
             <p className="lib-error" role="alert">{j.message ?? "L'export a échoué."}</p>
             <div className="lib-links">
               {onRetry && <button type="button" className="lib-text" onClick={onRetry}>Réessayer</button>}
-              <button type="button" className="lib-text" onClick={onDelete}>Retirer</button>
+              <button type="button" className="lib-text" data-lib-retirer="" onClick={(e) => demander(e.currentTarget)}>Retirer</button>
             </div>
           </div>
         )}
         {expired && (
           <div className="lib-run">
             <p className="lib-note">{gone ? "Le serveur ne l'a plus : il a expiré ou il a été supprimé." : "Les fichiers sont gardés 2 h environ, puis effacés."}</p>
-            <div className="lib-links"><button type="button" className="lib-text" onClick={onDelete}>Retirer</button></div>
+            <div className="lib-links"><button type="button" className="lib-text" data-lib-retirer="" onClick={(e) => demander(e.currentTarget)}>Retirer</button></div>
           </div>
         )}
-        {ready && (ask ? (
-          <div className="lib-actions lib-confirm" role="group" aria-label={`Supprimer ${name} ?`} data-xp-confirm=""
-            onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setAsk(false); } }}>
-            <span className="lib-confirm-q">Supprimer ce fichier&nbsp;?</span>
-            <button ref={keep} type="button" className="lib-text" onClick={() => setAsk(false)}>Garder</button>
-            <button type="button" className="lib-del" onClick={onDelete} data-xp-supprimer="">Supprimer</button>
-          </div>
-        ) : (
+        {ready && (
           <div className="lib-actions">
             <button type="button" className="lib-btn is-primary" onClick={onPreview} data-lib-open="">
               <IconPlay size={16} className="translate-x-px" />{kindOf(j) === "audio" ? "Écouter" : "Lire"}
@@ -353,26 +350,30 @@ function Card({ x, board, boardUrl, wave, sourceDuration, previewing, gone, fres
             <DropMenu label={`Actions : ${name}`} entries={menu()} side="bottom" align="end"
               trigger={<button type="button" className="lib-icon" aria-label={`Plus d'actions : ${name}`} data-lib-more=""><IconMore size={18} /></button>} />
           </div>
-        ))}
-        </div>
-      </ContextZone>
-    </motion.li>
+        )}
+      </div>
+    </ContextZone>
   );
 }
 
-export function Library({ items, board, boardUrl, wave, sourceDuration, onDelete, onRetry, onLocate, follow }: {
+export function Library({ items, board, boardUrl, wave, sourceDuration, onRetire, onRetry, onLocate, follow }: {
   items: ExportState[]; board: Storyboard | null; boardUrl: string | null; wave: Waveform | null; sourceDuration: number;
-  onDelete(id: string): void; onRetry?(x: ExportState): void;
+  /** Suppression CONFIRMÉE par le serveur : l'export quitte l'état du Studio (son suivi s'arrête). */
+  onRetire(id: string): void; onRetry?(x: ExportState): void;
   /** Sélectionne dans la frise le passage d'où vient l'export. */
   onLocate?(start: number, end: number): void;
   /** Export que l'on vient de lancer : sa carte est amenée à l'écran. */
   follow?: string | null;
 }) {
-  const visible = items.filter((x) => x.tool !== "echantillon" && x.job.derive?.op !== "echantillon" && x.job.derive?.op !== "apercu");
+  const sup = useSuppressions(adaptateurExports(onRetire));
+  const presents = items.map((x) => x.job.id).join(" ");
+  useEffect(() => { sup.controleur.synchroniser(new Set(presents ? presents.split(" ") : [])); }, [presents, sup.controleur]);
+  // Une carte en période d'annulation garde sa place ; elle quitte la liste quand sa suppression est faite.
+  const visible = items.filter((x) => x.tool !== "echantillon" && x.job.derive?.op !== "echantillon" && x.job.derive?.op !== "apercu" && compte(phaseDe(sup.etats, x.job.id)));
   const [preview, setPreview] = useState<string | null>(null);
   const [gone, setGone] = useState<Set<string>>(() => new Set());
   const [said, setSaid] = useState("");
-  const list = useRef<HTMLUListElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   // L'expiration passe sans autre événement : la liste se relit chaque demi-minute.
   const [, tick] = useReducer((n: number) => n + 1, 0);
   useEffect(() => { const t = window.setInterval(tick, 30_000); return () => window.clearInterval(t); }, []);
@@ -403,26 +404,30 @@ export function Library({ items, board, boardUrl, wave, sourceDuration, onDelete
         {ready > 0 && <span className="lib-sum tabular">{ready} fichier{ready > 1 ? "s" : ""} · {bytes(total)}</span>}
       </div>
       <p className="sr-only" aria-live="polite" data-xp-annonce="">{said}</p>
-      {visible.length ? (
-        <ul className="lib-list" ref={list}>
-          <AnimatePresence initial={false}>
-            {visible.map((x) => {
-              const j = x.job;
-              const start = Number(j.derive?.start_s ?? 0);
-              const length = Number(j.derive?.duration_s ?? 0);
-              return (
-                <Card key={j.id} x={x} board={board} boardUrl={boardUrl} wave={wave} sourceDuration={sourceDuration} previewing={preview === j.id} gone={gone.has(j.id)} fresh={j.id === follow}
+      <div ref={list}>
+        <ListeSupprimable className="lib-list" annonce={sup.annonce} label="Exports"
+          vide={<p className="lib-empty">Tes exports de ce média apparaîtront ici : tu pourras les lire, puis les télécharger.</p>}>
+          {visible.map((x) => {
+            const j = x.job;
+            const start = Number(j.derive?.start_s ?? 0);
+            const length = Number(j.derive?.duration_s ?? 0);
+            const e = etatCarte(x, gone.has(j.id));
+            return (
+              <LigneSupprimable key={j.id} id={j.id} libelle={e.name} controleur={sup.controleur} etat={sup.etats.get(j.id)} bande="centre"
+                mode={e.ready ? undefined : "immediate"}
+                className={cn("lib-card", e.running && "is-running", j.status === "error" && "is-error", e.expired && "is-expired", e.ready && "is-ready", j.id === follow && e.ready && "is-new")}
+                data-export-item={e.expired ? "expired" : j.status ?? ""} data-export-id={j.id} data-export-kind={e.kind}>
+                <Card x={x} board={board} boardUrl={boardUrl} wave={wave} sourceDuration={sourceDuration} previewing={preview === j.id} gone={gone.has(j.id)}
                   onPreview={() => setPreview(j.id)}
-                  onDelete={() => onDelete(j.id)}
                   onRetry={onRetry ? () => onRetry(x) : undefined}
                   onLocate={onLocate && length > 0 ? () => onLocate(start, start + length) : undefined}
                   onCopy={() => { void navigator.clipboard?.writeText(j.filename ?? "").then(() => setSaid(`Nom copié : ${j.filename ?? ""}.`), () => setSaid("Le presse-papiers n'est pas accessible.")); }}
                   onDownload={() => setSaid(`Téléchargement lancé : ${j.filename ?? "le fichier"}.`)} />
-              );
-            })}
-          </AnimatePresence>
-        </ul>
-      ) : <p className="lib-empty">Tes exports de ce média apparaîtront ici : tu pourras les lire, puis les télécharger.</p>}
+              </LigneSupprimable>
+            );
+          })}
+        </ListeSupprimable>
+      </div>
       <Preview job={job} onClose={close} peaks={wave?.peaks ?? null} sourceDuration={sourceDuration}
         onGone={(id) => setGone((g) => new Set(g).add(id))} />
     </section>

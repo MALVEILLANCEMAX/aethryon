@@ -23,14 +23,14 @@
       "brotli": 342
     },
     "moteur seul (demarrerTheme, appliquerTheme, persistance)": {
-      "octets": 19883,
-      "gzip": 8044,
-      "brotli": 7219
+      "octets": 19955,
+      "gzip": 8057,
+      "brotli": 7223
     },
     "moteur + import/export + contrastes": {
-      "octets": 21863,
-      "gzip": 8729,
-      "brotli": 7842
+      "octets": 21935,
+      "gzip": 8738,
+      "brotli": 7873
     },
     "composants DOM (sans éditeur) + icônes + chouette": {
       "octets": 19632,
@@ -38,9 +38,9 @@
       "brotli": 5818
     },
     "complet (tout sauf EGIDE_CSS_SHADOW)": {
-      "octets": 65239,
-      "gzip": 23842,
-      "brotli": 21302
+      "octets": 65311,
+      "gzip": 23854,
+      "brotli": 21356
     }
   },
   "polices": {
@@ -69,13 +69,13 @@
     },
     {
       "mesure": "moteur seul (demarrerTheme, appliquerTheme, persistance) (gzip)",
-      "valeur": 8044,
+      "valeur": 8057,
       "max": 8192,
       "ok": true
     },
     {
       "mesure": "complet (tout sauf EGIDE_CSS_SHADOW) (gzip)",
-      "valeur": 23842,
+      "valeur": 23854,
       "max": 24576,
       "ok": true
     }

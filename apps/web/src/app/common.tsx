@@ -8,27 +8,30 @@ import { Button } from "../ui/Button.tsx";
 import { IconAlert } from "../ui/Icon.tsx";
 import type { useToast } from "../ui/Toasts.tsx";
 
-export function PageHeader({ title, lead, children }: { title: string; lead?: ReactNode; children?: ReactNode }) {
+/** En-tête d'une page de l'espace (la composition de l'accueil) : la marque en capitales espacées, le titre Marcellus
+ *  ramené à 30–40 px, une ligne au plus ; à droite, ce que la page veut montrer d'un coup d'œil (espace.css, .es-tete). */
+export function PageHeader({ title, lead, children, marque = "Mon espace" }: { title: ReactNode; lead?: ReactNode; children?: ReactNode; marque?: string }) {
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <h1 className="page-title">{title}</h1>
-        {lead && <p className="mt-3 max-w-2xl text-corps leading-relaxed text-ink-soft">{lead}</p>}
+    <header className="es-tete">
+      <div className="es-tete-texte">
+        <p className="es-marque" aria-hidden="true">{marque}</p>
+        <h1 className="es-titre">{title}</h1>
+        {lead && <p className="es-phrase" data-lead-page="">{lead}</p>}
       </div>
-      {children}
-    </div>
+      {children && <div className="es-tete-fin">{children}</div>}
+    </header>
   );
 }
 
 /** Données illisibles (réseau, serveur) : ce qui manque, que rien n'est perdu, et un bouton pour réessayer. */
 export function LoadError({ children, onRetry, className }: { children: ReactNode; onRetry: () => void; className?: string }) {
   return (
-    <div role="alert" className={cn("flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between", className)} data-erreur="">
-      <p className="flex gap-2.5 text-ui leading-relaxed text-ink-soft">
-        <IconAlert size={18} className="mt-1 shrink-0 text-bad" />
+    <div role="alert" className={cn("es-erreur", className)} data-erreur="">
+      <p>
+        <IconAlert size={18} />
         <span>{children}</span>
       </p>
-      <Button variant="secondary" size="sm" className="h-11 shrink-0" onClick={onRetry}>Réessayer</Button>
+      <Button variant="secondary" size="sm" onClick={onRetry}>Réessayer</Button>
     </div>
   );
 }

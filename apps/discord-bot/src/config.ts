@@ -121,15 +121,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   return {
     clientId: snowflake("DISCORD_CLIENT_ID", env.DISCORD_CLIENT_ID),
     guildId: snowflake("DISCORD_GUILD_ID", env.DISCORD_GUILD_ID),
-    siteUrl: publicUrl(env.AETHRYON_SITE_URL, "https://raccourci.malvu.fr", "AETHRYON_SITE_URL"),
-    apiHealthUrl: env.AETHRYON_API_HEALTH_URL ?? "https://api.malvu.fr/media/health",
+    siteUrl: publicUrl(env.AETHRYON_SITE_URL, "https://aethryon.fr", "AETHRYON_SITE_URL"),
+    apiHealthUrl: env.AETHRYON_API_HEALTH_URL ?? "https://api.aethryon.fr/media/health",
     termsPublished: env.AETHRYON_TERMS_PUBLISHED === "1",
     linkEnabled,
     convertEnabled,
     features,
     emoji: brandEmoji(env),
     accountUrl: internalUrl(env.ACCOUNT_INTERNAL_URL),
-    ytapiUrl: publicUrl(env.YTAPI_URL, "https://api.malvu.fr/media", "YTAPI_URL"),
+    ytapiUrl: publicUrl(env.YTAPI_URL, "https://api.aethryon.fr/media", "YTAPI_URL"),
   };
 }
 

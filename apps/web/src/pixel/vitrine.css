@@ -1,0 +1,296 @@
+/* AETHRYON — « Partout où tu es », la vitrine des produits (« Pixel Atelier », 2026-11-17 ; landing/egide/Stations.tsx
+   et Demos.tsx). L'index : un curseur pixel devant le produit regardé, son icône pixel, son nom. La scène : la
+   démonstration en trois étapes, ses trois pixels d'étape, sa légende en pixel, la flèche pour la rejouer.
+   Mouvement : transform et opacité seulement (sauf la poignée d'un passage, un élément seul) ; chaque mouvement montre
+   une étape du vrai usage, rien ne tourne en boucle, rien ne bouge en mouvement réduit (la dernière étape, d'emblée). */
+
+/* ---- L'index -------------------------------------------------------------------------------------------------- */
+.ap-nom { gap: 14px; }
+.ap-nom > .ap-curseur { flex: none; fill: var(--eg-c-accent); opacity: 0; translate: -4px 0; transition: opacity 160ms ease, translate 220ms var(--eg-e-out); }
+.ap-nom[aria-selected="true"] > .ap-curseur { opacity: 1; translate: 0 0; }
+.ap-nom:not([aria-selected="true"]):hover > .ap-curseur { opacity: 0; }
+.ap-nom .icone-produit { color: var(--eg-c-text-3); transition: color 200ms ease; }
+.ap-nom[aria-selected="true"] .icone-produit, .ap-nom:hover .icone-produit { color: var(--eg-c-text); }
+.ap-nom > span { letter-spacing: var(--eg-f-display-ls); }
+
+/* ---- La scène : la démonstration, puis ses étapes ------------------------------------------------------------- */
+/* Hauteur FIXE à chaque largeur, celle de la plus grande démonstration (le téléphone) : rien n'est rogné, et changer de
+   produit ne fait pas sauter la page. */
+.ap-demo { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 456px; padding: 30px 28px 10px; border-radius: var(--eg-r-sheet);
+  background: var(--eg-c-surface); overflow: hidden; }
+.ap-demo > .dm { align-self: center; justify-self: center; }
+/* Sur ordinateur et tablette, les démonstrations sont dessinées à 11 px et agrandies d'un cran : la scène se lit de loin. */
+@media (min-width: 700px) { .ap-demo > .dm { zoom: 1.16; } .ap-demo > .dm-sc { zoom: 1.08; } }
+.ap-etapes { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 10px; }
+.ap-pas { display: inline-flex; margin-left: -8px; }
+/* Une étape : un carré de 9 px (un pixel de la signature, en grand), plein quand l'étape est atteinte, cerclé quand on
+   la regarde. La cible fait 30 × 44 px. */
+.ap-pas-bouton { display: grid; place-items: center; width: 30px; height: 44px; border-radius: 8px; color: var(--eg-c-line-strong); }
+.ap-pas-bouton > i { width: 9px; height: 9px; background: currentColor; transition: background-color 200ms ease, outline-color 200ms ease; outline: 1.5px solid transparent; outline-offset: 2px; }
+.ap-pas-bouton[data-fait] { color: color-mix(in srgb, var(--eg-c-accent) 55%, var(--eg-c-line-strong)); }
+.ap-pas-bouton[aria-pressed="true"] { color: var(--eg-c-accent); }
+.ap-pas-bouton[aria-pressed="true"] > i { outline-color: color-mix(in srgb, var(--eg-c-accent) 55%, transparent); }
+.ap-pas-bouton:hover > i { outline-color: var(--eg-c-line-strong); }
+.ap-pas-bouton:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: -4px; }
+.ap-legende { font-family: var(--px-f); font-size: var(--px-1); line-height: 1; letter-spacing: .06em; color: var(--eg-c-text-2); -webkit-font-smoothing: none; font-kerning: none; white-space: nowrap; }
+.ap-rejouer { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; margin-right: -10px; border-radius: 999px; color: var(--eg-c-text-3); transition: color 160ms ease, background-color 160ms ease; }
+.ap-rejouer:hover { color: var(--eg-c-text); background: var(--eg-c-raised); }
+.ap-rejouer:active { scale: .94; }
+.ap-rejouer:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: -2px; }
+.ap-titre { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.ap-titre .ap-statut { font-weight: 400; }
+
+/* ---- Démonstrations : la matière commune ------------------------------------------------------------------------ */
+.dm { position: relative; width: min(500px, 100%); font-family: var(--eg-f-ui); font-size: 11px; line-height: 1.35; color: var(--eg-c-text-2); }
+.dm-fenetre, .dm-panneau { border: 1px solid var(--eg-c-line-strong); border-radius: 12px; background: var(--eg-c-raised); }
+.dm-marque { display: inline-flex; align-items: center; gap: 7px; font-family: var(--px-f); font-size: 11px; line-height: 1; letter-spacing: .24em; text-transform: uppercase;
+  color: var(--eg-c-text); -webkit-font-smoothing: none; font-kerning: none; white-space: nowrap; }
+.dm .ac-chouette.ac-chouette--avatar { display: block; line-height: 0; }
+.dm-titre { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--eg-c-text); }
+.dm-titre .eg-i { width: 14px; height: 14px; color: var(--eg-c-text-3); }
+.dm-tc { font-family: var(--eg-f-mono); font-size: 10.5px; font-variant-numeric: tabular-nums; color: var(--eg-c-accent-text); white-space: nowrap; }
+.dm-fmt { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--eg-c-accent) 60%, transparent);
+  font-family: var(--px-f); font-size: 11px; line-height: 1; font-weight: 400; color: var(--eg-c-accent-text); -webkit-font-smoothing: none; }
+.dm-bouton { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 12px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--eg-c-accent) 60%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 14%, var(--eg-c-canvas));
+  color: var(--eg-c-text); font-size: 11px; font-weight: 600; }
+.dm-lecture { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; background: color-mix(in srgb, var(--eg-c-text) 16%, transparent); }
+.dm-lecture::after { content: ""; position: absolute; left: 13px; top: 10px; border: 7px solid transparent; border-left: 11px solid var(--eg-c-text); border-right: 0; }
+/* Le témoin « c'est fait » : un pixel vert (le pixel informe). */
+.dm-ok { flex: none; width: 6px; height: 6px; background: var(--eg-c-ok); }
+/* Le fichier qui sort : il arrive à la dernière étape. */
+.dm-toast { position: absolute; right: -6px; bottom: -14px; z-index: 2; display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid var(--eg-c-line-strong); background: var(--eg-c-raised); box-shadow: var(--eg-shadow-pop); color: var(--eg-c-text); font-weight: 600; white-space: nowrap;
+  opacity: 0; translate: 0 8px; transition: opacity 200ms ease, translate 320ms var(--eg-e-out); }
+.dm-toast small { font-size: 10.5px; font-weight: 400; color: var(--eg-c-text-2); }
+.dm[data-e2] .dm-toast { opacity: 1; translate: 0 0; }
+/* Ce qui arrive à la première étape, quand la démonstration se joue (pas au pré-rendu, pas en mouvement réduit). */
+.dm[data-anime] .dm-entre { animation: dm-entre 460ms var(--eg-e-out) 180ms both; }
+@keyframes dm-entre { from { opacity: 0; translate: 0 10px; } }
+@keyframes dm-appui { 50% { scale: .92; } }
+
+/* ---- Extension : la vidéo, le bouton AETHRYON dessous, le passage, le fichier --------------------------------- */
+.dm-fenetre { overflow: hidden; }
+.dm-barre { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--eg-c-line); }
+.dm-barre > i { width: 7px; height: 7px; border-radius: 50%; background: var(--eg-c-line-strong); }
+.dm-adresse { flex: 1; height: 18px; margin-left: 8px; padding: 0 10px; border-radius: 999px; background: var(--eg-c-sunken); font-family: var(--eg-f-mono); font-size: 10px; line-height: 18px; color: var(--eg-c-text-3); }
+.dm-video { position: relative; height: 128px; background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-sunken)), var(--eg-c-sunken) 62%); }
+.dm-avance { position: absolute; left: 0; bottom: 0; width: 46%; height: 3px; background: var(--eg-c-accent); }
+.dm-ext-outil { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 10px; border-top: 1px solid var(--eg-c-line); }
+.dm-formats { display: inline-flex; gap: 4px; }
+.dm-formats b { display: inline-flex; align-items: center; height: 18px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--eg-c-line-strong);
+  font-family: var(--px-f); font-size: 11px; line-height: 1; font-weight: 400; color: var(--eg-c-text-2); -webkit-font-smoothing: none; }
+.dm-formats b[data-on] { border-color: color-mix(in srgb, var(--eg-c-accent) 60%, transparent); color: var(--eg-c-accent-text); }
+.dm-frise { position: relative; height: 22px; margin: 4px 10px 26px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--eg-c-line-strong) 0 1px, transparent 1px 7px); }
+.dm-frise-sel { position: absolute; top: 0; bottom: 0; left: 38%; width: 19%; border: 1.5px solid var(--eg-c-accent); border-radius: 4px;
+  background: color-mix(in srgb, var(--eg-c-accent) 22%, transparent); opacity: 0; scale: .2 1; transition: opacity 200ms ease, scale 560ms var(--eg-e-out); }
+.dm-frise .dm-tc { position: absolute; right: 0; bottom: -17px; opacity: 0; transition: opacity 240ms ease 200ms; }
+.dm[data-e1] .dm-frise-sel { opacity: 1; scale: 1 1; }
+.dm[data-e1] .dm-frise .dm-tc { opacity: 1; }
+.dm-ext .dm-toast { top: 40px; right: 12px; bottom: auto; translate: 0 -8px; }
+
+/* ---- Premiere Pro : un lien collé dans le panneau, le passage qui arrive dans le chutier ------------------------- */
+.dm-pr { display: grid; grid-template-columns: 1.08fr 1fr; gap: 10px; }
+.dm-pr .dm-panneau { display: flex; flex-direction: column; gap: 9px; padding: 12px; }
+.dm-clip { display: flex; flex: none; align-items: center; gap: 9px; height: 34px; padding: 0 8px; border-radius: 6px; background: var(--eg-c-sunken); font-family: var(--eg-f-mono); font-size: 10px;
+  color: var(--eg-c-text-2); white-space: nowrap; overflow: hidden; }
+.dm-clip > i { flex: none; width: 30px; height: 18px; border-radius: 3px; background: color-mix(in srgb, var(--eg-c-text) 16%, transparent); }
+.dm-clip-nouveau { outline: 1.5px solid var(--eg-c-accent); outline-offset: -1.5px; color: var(--eg-c-text); opacity: 0; translate: 18px 0; transition: opacity 220ms ease, translate 460ms var(--eg-e-out); }
+.dm-clip-nouveau > i { background: color-mix(in srgb, var(--eg-c-accent) 55%, transparent); }
+.dm[data-e2] .dm-clip-nouveau { opacity: 1; translate: 0 0; }
+.dm-champ { display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 999px; border: 1px solid var(--eg-c-line-strong); color: var(--eg-c-text); overflow: hidden; white-space: nowrap; }
+.dm-champ .eg-i { flex: none; width: 13px; height: 13px; color: var(--eg-c-text-3); }
+.dm-tape { display: inline-block; overflow: hidden; vertical-align: bottom; }
+.dm[data-anime] .dm-tape { animation: dm-tape 700ms steps(11) 250ms both; }
+@keyframes dm-tape { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+.dm-pr-ligne { display: flex; align-items: center; justify-content: space-between; gap: 6px; opacity: .3; transition: opacity 240ms ease; }
+.dm[data-e1] .dm-pr-ligne { opacity: 1; }
+.dm-pr .dm-bouton { align-self: flex-start; margin-top: auto; }
+.dm-progression { display: block; height: 3px; overflow: hidden; border-radius: 2px; background: var(--eg-c-sunken); }
+.dm-progression > i { display: block; height: 100%; background: var(--eg-c-accent); transform-origin: left; scale: 0 1; transition: scale 520ms var(--eg-e-out); }
+.dm[data-e2] .dm-progression > i { scale: 1 1; }
+.dm[data-e2] .dm-clip-nouveau { transition-delay: 380ms; }
+.dm[data-anime][data-e1]:not([data-e2]) .dm-pr-panneau .dm-bouton { animation: dm-appui 300ms var(--eg-e-out) 700ms both; }
+
+/* ---- SmartCut : la timeline, les silences repérés, la séquence montée (géométrie : demo-smartcut.gen.css) ------- */
+.dm-sc { width: min(580px, 100%); }
+.dm-sc-cadre { display: grid; gap: 10px; padding: 12px 12px 16px; }
+.dm-sc-tete { display: flex; align-items: center; gap: 10px; min-height: 20px; }
+.dm-sc-compte { color: var(--eg-c-accent-text); opacity: 0; transition: opacity 220ms ease; }
+.dm[data-e1]:not([data-e2]) .dm-sc-compte { opacity: 1; }
+.dm-sc-duree { display: inline-grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; margin-left: auto; font-family: var(--eg-f-mono); font-size: 11px; color: var(--eg-c-text); font-variant-numeric: tabular-nums; }
+.dm-sc-avant, .dm-sc-apres { grid-area: 1 / 1; font-weight: 500; transition: opacity 260ms ease; }
+.dm-sc-apres { opacity: 0; }
+.dm[data-e2] .dm-sc-avant { opacity: 0; }
+.dm[data-e2] .dm-sc-apres { opacity: 1; transition-delay: 380ms; }
+.dm-sc-gain { grid-area: 1 / 2; font-style: normal; font-family: var(--px-f); font-size: 11px; color: var(--eg-c-accent-text); -webkit-font-smoothing: none; opacity: 0; transition: opacity 260ms ease 420ms; }
+.dm[data-e2] .dm-sc-gain { opacity: 1; }
+.dm-sc-corps { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 8px; }
+.dm-sc-libs { display: grid; grid-template-rows: 34px 118px; row-gap: 6px; align-items: center; font-family: var(--eg-f-mono); font-size: 9.5px; color: var(--eg-c-text-3); }
+.dm-sc-zone { position: relative; display: grid; grid-template-rows: 34px 118px; row-gap: 6px; container-type: inline-size; }
+.dm-sc-piste { position: relative; border-radius: 3px; background: var(--eg-c-sunken); }
+.dm-sc-seg { position: absolute; top: 0; bottom: 0; transform-origin: center; transition: translate 760ms var(--eg-e-out), opacity 280ms ease, scale 440ms var(--eg-e-out); }
+/* V1 : l'image, d'un seul tenant tant que rien n'est coupé ; ensuite, un trait sombre à chaque point de montage. */
+.dm-sc-v .dm-sc-seg { background: color-mix(in srgb, var(--eg-c-accent) 26%, var(--eg-c-raised)); border-block: 1px solid color-mix(in srgb, var(--eg-c-accent) 45%, transparent); }
+.dm-sc-v .dm-sc-seg[data-t="g"]::before { content: ""; position: absolute; left: 0; top: -1px; bottom: -1px; width: 1.5px; background: var(--eg-c-surface); opacity: 0; transition: opacity 200ms ease; }
+.dm[data-e2] .dm-sc-v .dm-sc-seg[data-t="g"]:not(:nth-child(2))::before { opacity: 1; transition-delay: 640ms; }
+/* A1 : la forme d'onde réelle (barres du moteur) ; sous le niveau de silence (pointillé d'or), le silence. */
+.dm-sc-a .dm-sc-seg { overflow: hidden; }
+.dm-sc-a .dm-sc-seg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dm-sc-a .dm-sc-seg path { fill: color-mix(in srgb, var(--eg-c-text) 62%, transparent); transition: fill 240ms ease; }
+.dm-sc-seuil { position: absolute; left: 0; right: 0; height: 0; border-top: 1px dashed var(--eg-c-accent); opacity: 0; transition: opacity 260ms ease; }
+.dm[data-e1]:not([data-e2]) .dm-sc-seuil { opacity: .9; }
+/* Étape 2 : chaque silence repéré est hachuré, sur l'image comme sur le son. */
+.dm[data-e1] .dm-sc-seg:is([data-t="s"], [data-t="c"]) { background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--eg-c-err) 55%, transparent) 0 1.5px, transparent 1.5px 4.5px); }
+.dm[data-e1] .dm-sc-a .dm-sc-seg:is([data-t="s"], [data-t="c"]) path { fill: color-mix(in srgb, var(--eg-c-err) 70%, transparent); }
+/* Étape 3 : les silences se referment, les morceaux gardés se rapprochent (image et son ensemble), la fin recule. */
+.dm[data-e2] .dm-sc-seg:is([data-t="s"], [data-t="c"]) { opacity: 0; scale: 0 1; }
+.dm-sc-fin { position: absolute; top: -5px; bottom: -5px; right: 0; width: 2px; background: var(--eg-c-accent); transition: translate 760ms var(--eg-e-out); }
+
+/* ---- iPhone : partager, AETHRYON, le fichier dans Photos ---------------------------------------------------------- */
+.dm-ios { display: grid; place-items: center; width: auto; }
+.dm-tel { position: relative; width: 168px; height: 300px; overflow: hidden; border-radius: 28px; border: 1.5px solid var(--eg-c-line-strong); background: var(--eg-c-sunken); }
+.dm-encoche { position: absolute; top: 8px; left: 50%; width: 34%; height: 10px; translate: -50% 0; border-radius: 6px; background: var(--eg-c-canvas); }
+.dm-tel-video { position: absolute; left: 8%; right: 8%; top: 14%; height: 27%; border-radius: 8px; transition: opacity 240ms ease;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 24%, var(--eg-c-surface)), var(--eg-c-surface) 70%); }
+.dm[data-e2] .dm-tel-video { opacity: 0; }
+.dm-feuille { position: absolute; left: 0; right: 0; bottom: 0; display: grid; align-content: start; gap: 11px; height: 46%; padding: 8px 12px;
+  border-radius: 16px 16px 0 0; border-top: 1px solid var(--eg-c-line-strong); background: var(--eg-c-raised); transition: translate 460ms var(--eg-e-feuille); }
+.dm[data-anime] .dm-feuille.dm-entre { animation: dm-feuille 520ms var(--eg-e-feuille) 200ms both; }
+@keyframes dm-feuille { from { translate: 0 100%; } }
+.dm[data-e2] .dm-feuille { translate: 0 100%; }
+.dm-poignee { justify-self: center; width: 28px; height: 3px; border-radius: 2px; background: var(--eg-c-line-strong); }
+.dm-apps { display: flex; justify-content: space-between; }
+.dm-apps > i { display: grid; place-items: center; width: 22%; aspect-ratio: 1; border-radius: 10px; background: var(--eg-c-sunken); }
+.dm-apps > .dm-app-aethryon { background: var(--eg-c-canvas); outline: 1.5px solid var(--eg-c-line-strong); transition: outline-color 220ms ease; }
+.dm[data-e1] .dm-app-aethryon { outline-color: var(--eg-c-accent); }
+.dm[data-anime][data-e1]:not([data-e2]) .dm-app-aethryon { animation: dm-appui 300ms var(--eg-e-out) 120ms both; }
+.dm-feuille-ligne { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--eg-c-text); }
+.dm-toast--haut { top: 28px; left: 7px; right: 7px; bottom: auto; justify-content: flex-start; gap: 7px; padding: 8px 9px; font-size: 10px; translate: 0 -10px; }
+.dm-photos { position: absolute; left: 7px; right: 7px; bottom: 10px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px;
+  opacity: 0; transition: opacity 240ms ease 200ms; }
+.dm-photos > i { position: relative; aspect-ratio: 1; background: color-mix(in srgb, var(--eg-c-text) 9%, var(--eg-c-surface)); }
+.dm-photos > i:nth-child(3n + 2) { background: color-mix(in srgb, var(--eg-c-text) 13%, var(--eg-c-surface)); }
+.dm-photos > i:nth-child(4n + 1) { background: color-mix(in srgb, var(--eg-c-text) 6%, var(--eg-c-surface)); }
+.dm-photos > i[data-on] { background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 38%, var(--eg-c-surface)), var(--eg-c-surface)); outline: 1.5px solid var(--eg-c-accent); outline-offset: -1.5px; }
+.dm-photos small { position: absolute; right: 4px; bottom: 3px; font-size: 8.5px; font-weight: 600; font-style: normal; color: var(--eg-c-text); font-variant-numeric: tabular-nums; }
+.dm[data-e2] .dm-photos { opacity: 1; }
+.dm[data-anime][data-e2] .dm-photos > i[data-on] { animation: dm-arrive 440ms var(--eg-e-out) 560ms both; }
+@keyframes dm-arrive { from { opacity: 0; scale: .55; } }
+
+/* ---- Discord : un lien dans le salon, AETHRYON répond, le fichier --------------------------------------------------- */
+.dm-dc { display: grid; grid-template-columns: 46px minmax(0, 1fr); height: 280px; overflow: hidden; border: 1px solid var(--eg-c-line-strong); border-radius: 12px; background: var(--eg-c-raised); }
+.dm-dc-salons { display: grid; align-content: start; gap: 9px; padding: 14px 9px; background: var(--eg-c-sunken); }
+.dm-dc-salons > i { height: 8px; border-radius: 4px; background: var(--eg-c-line-strong); }
+.dm-dc-salons > i[data-on] { background: var(--eg-c-text-3); }
+.dm-dc-fil { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; min-width: 0; padding: 14px; }
+.dm-dc-salon { margin-bottom: auto; padding-bottom: 8px; border-bottom: 1px solid var(--eg-c-line); font-family: var(--eg-f-mono); font-size: 10.5px; color: var(--eg-c-text-3); }
+.dm-msg { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 9px; }
+.dm-msg b { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; color: var(--eg-c-text); }
+.dm-msg code { font-family: var(--eg-f-mono); font-size: 10.5px; color: var(--eg-c-text-2); }
+.dm-avatar { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--eg-c-line-strong); }
+.dm-avatar-or { background: var(--eg-c-canvas); outline: 1.5px solid var(--eg-c-accent); }
+.dm-msg-ancien { opacity: .6; }
+.dm-ligne-texte { display: block; width: 70%; height: 7px; margin-top: 4px; border-radius: 4px; background: var(--eg-c-line-strong); }
+.dm-ligne-courte { width: 42%; }
+.dm-msg-bot { opacity: 0; translate: 0 8px; transition: opacity 220ms ease, translate 360ms var(--eg-e-out); }
+.dm[data-e1] .dm-msg-bot { opacity: 1; translate: 0 0; }
+.dm-msg-bot > span { display: grid; justify-items: start; }
+.dm-ecrit, .dm-fichier { grid-area: 2 / 1; }
+/* AETHRYON écrit : trois pixels qui s'allument tour à tour, seulement pendant cette étape. */
+.dm-ecrit { display: inline-flex; gap: 4px; margin-top: 6px; transition: opacity 160ms ease; }
+.dm-ecrit > i { width: 4px; height: 4px; background: var(--eg-c-text-3); }
+.dm[data-anime][data-e1]:not([data-e2]) .dm-ecrit > i { animation: dm-ecrit 900ms steps(1) infinite; }
+.dm[data-anime][data-e1]:not([data-e2]) .dm-ecrit > i:nth-child(2) { animation-delay: 300ms; }
+.dm[data-anime][data-e1]:not([data-e2]) .dm-ecrit > i:nth-child(3) { animation-delay: 600ms; }
+@keyframes dm-ecrit { 0%, 33% { background: var(--eg-c-accent); } 34%, 100% { background: var(--eg-c-text-3); } }
+.dm[data-e2] .dm-ecrit { opacity: 0; }
+.dm-fichier { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--eg-c-line-strong); background: var(--eg-c-sunken);
+  font-size: 10.5px; color: var(--eg-c-text); opacity: 0; translate: 0 4px; transition: opacity 220ms ease 120ms, translate 320ms var(--eg-e-out) 120ms; }
+.dm-fichier .eg-i { width: 13px; height: 13px; color: var(--eg-c-accent-text); }
+.dm-fichier small { color: var(--eg-c-text-3); }
+.dm[data-e2] .dm-fichier { opacity: 1; translate: 0 0; }
+
+/* ---- Tools : un média, un passage, l'export ------------------------------------------------------------------------ */
+.dm-tl { width: min(470px, 100%); }
+.dm-tl-cadre { display: grid; gap: 9px; padding: 10px; }
+.dm-tl-apercu { position: relative; height: 132px; border-radius: 8px; background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 20%, var(--eg-c-sunken)), var(--eg-c-sunken) 65%); }
+.dm-tl-piste { position: relative; height: 44px; border-radius: 6px; background: var(--eg-c-sunken); }
+.dm-onde { position: absolute; inset: 7px 9px; width: calc(100% - 18px); height: calc(100% - 14px); color: var(--eg-c-text-3); }
+.dm-onde path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+/* La sélection du passage : un seul élément qui se resserre sur le passage choisi. */
+.dm-tl-region { position: absolute; top: 0; bottom: 0; left: 3%; right: 3%; border: 1.5px solid var(--eg-c-accent); border-radius: 6px;
+  background: color-mix(in srgb, var(--eg-c-accent) 14%, transparent); transition: left 620ms var(--eg-e-out), right 620ms var(--eg-e-out); }
+.dm-tl-region > i { position: absolute; top: 50%; width: 6px; height: 22px; translate: 0 -50%; border-radius: 3px; background: var(--eg-c-accent); }
+.dm-tl-region > i:first-child { left: -3.5px; }
+.dm-tl-region > i:last-child { right: -3.5px; }
+.dm[data-e1] .dm-tl-region { left: 30%; right: 34%; }
+.dm-tl-pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dm-tl-pied .dm-tc { opacity: .3; transition: opacity 240ms ease; }
+.dm[data-e1] .dm-tl-pied .dm-tc { opacity: 1; }
+.dm[data-anime][data-e2] .dm-tl-pied .dm-bouton { animation: dm-appui 300ms var(--eg-e-out) both; }
+.dm-tl-export { display: inline-grid; transition: background-color 220ms ease 140ms, border-color 220ms ease 140ms; }
+.dm-tl-export > span { grid-area: 1 / 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: opacity 180ms ease, translate 320ms var(--eg-e-out); }
+.dm-tl-export > span:last-child { opacity: 0; translate: 0 6px; }
+.dm-tl-export small { font-size: 10.5px; font-weight: 400; color: var(--eg-c-text-2); }
+.dm[data-e2] .dm-tl-export { border-color: var(--eg-c-line-strong); background: var(--eg-c-sunken); }
+.dm[data-e2] .dm-tl-export > span:first-child { opacity: 0; translate: 0 -6px; }
+.dm[data-e2] .dm-tl-export > span:last-child { opacity: 1; translate: 0 0; transition-delay: 160ms; }
+
+/* ---- Tablette et téléphone ----------------------------------------------------------------------------------------- */
+@media (max-width: 1023.98px) {
+  .ap-nom > .icone-produit { width: 28px; height: 28px; }
+  .ap-nom > .ap-curseur { display: none; } /* en grille : le nom et l'icône allumés suffisent */
+  .ap-demo { padding: 24px 18px 6px; }
+}
+@media (max-width: 699.98px) { .ap-demo { height: 392px; } } /* sans agrandissement des démonstrations */
+@media (max-width: 559.98px) {
+  /* deux colonnes : le nom tient sur une ligne jusqu'à 320 px */
+  .ap-nom { gap: 10px; white-space: nowrap; font-size: min(var(--at-phrase), 5.2vw); }
+  .ap-demo { padding: 20px 12px 4px; border-radius: 18px; }
+  .dm { font-size: 10.5px; }
+  /* Premiere : le chutier et le panneau restent côte à côte, en plus serré (empilés, la scène serait trop haute). */
+  .dm-pr { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 7px; }
+  .dm-pr .dm-panneau { gap: 7px; padding: 9px 8px; }
+  .dm-pr .dm-marque { gap: 5px; letter-spacing: .16em; }
+  .dm-clip { height: 28px; gap: 6px; padding: 0 6px; font-size: 9px; }
+  .dm-clip > i { width: 18px; height: 12px; }
+  .dm-champ { height: 26px; padding: 0 7px; gap: 5px; }
+  .dm-pr-ligne { flex-wrap: wrap; row-gap: 4px; }
+  .dm-sc-libs { grid-template-rows: 24px 70px; }
+  .dm-sc-zone { grid-template-rows: 24px 70px; }
+  .dm-video { height: 104px; }
+  .dm-toast { right: 0; }
+}
+
+/* ---- Mouvement réduit : la dernière étape, d'emblée ; rien ne glisse ------------------------------------------------ */
+:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.dm, .dm *, .ap-nom > .ap-curseur, .ap-pas-bouton > i) { transition: none !important; animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-eg-motion-explicite="1"]) :is(.dm, .dm *, .ap-nom > .ap-curseur, .ap-pas-bouton > i) { transition: none !important; animation: none !important; }
+}
+
+/* ---- AETHRYON pour Windows : le lien collé, la jauge en briques, le fichier dans l'historique ---------------------- */
+.dm-win-cadre { overflow: hidden; padding: 0; }
+.dm-win-barre { display: flex; align-items: center; justify-content: space-between; height: 36px; padding: 0 12px; }
+.dm-win-fen { display: flex; gap: 12px; }
+.dm-win-fen > i { width: 8px; height: 8px; border: 1.5px solid var(--eg-c-text-3); }
+.dm-win-fen > i:first-child { height: 0; border-width: 1.5px 0 0; align-self: flex-end; }
+.dm-win-fen > i:last-child { border: 0; background: linear-gradient(45deg, transparent 42%, var(--eg-c-text-3) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--eg-c-text-3) 42% 58%, transparent 58%); }
+.dm-win-ciel { position: relative; display: grid; justify-items: center; align-content: end; height: 178px; padding: 0 20px 26px; overflow: hidden; background: var(--eg-c-sunken); }
+.dm-win-lune { position: absolute; left: 50%; bottom: 22px; translate: -50%; fill: color-mix(in srgb, var(--eg-c-accent) 42%, var(--eg-c-sunken)); }
+.dm-win-ciel .dm-win-chouette { position: relative; inset: auto; translate: none; margin-bottom: -3px; z-index: 1; }
+.dm-win-champ { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; max-width: 380px; height: 44px; padding: 0 5px 0 12px; border: 2px solid var(--eg-c-accent); background: var(--eg-c-surface); color: var(--eg-c-text); }
+.dm-win-champ > .eg-i { flex: none; width: 13px; height: 13px; color: var(--eg-c-text-3); }
+.dm-win-champ > .dm-tape { flex: 1; text-align: left; }
+.dm-win-champ > b { flex: none; padding: 7px 12px; background: var(--eg-c-accent); color: var(--eg-c-on-accent, #14110b); font-family: var(--px-f); font-size: 11px; font-weight: 400; -webkit-font-smoothing: none; }
+.dm[data-anime][data-e1]:not([data-e2]) .dm-win-champ > b { animation: dm-appui 300ms var(--eg-e-out) both; }
+.dm-win-ligne { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 0 16px; opacity: 0; translate: 0 8px; transition: opacity 220ms ease, translate 360ms var(--eg-e-out); }
+.dm[data-e1] .dm-win-ligne { opacity: 1; translate: 0 0; }
+.dm-win-ligne > i:first-child { flex: none; width: 48px; height: 28px; background: linear-gradient(180deg, color-mix(in srgb, var(--eg-c-accent) 26%, var(--eg-c-sunken)) 55%, var(--eg-c-sunken) 55%); }
+.dm-win-ligne > span:nth-child(2) { display: grid; gap: 2px; }
+.dm-win-ligne small { color: var(--eg-c-text-3); }
+.dm-win-jauge { flex: 1; max-width: 200px; height: 8px; margin-left: auto; position: relative; background: repeating-linear-gradient(90deg, var(--eg-c-line-strong) 0 8px, transparent 8px 10px); }
+.dm-win-jauge::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, var(--eg-c-accent) 0 8px, transparent 8px 10px); clip-path: inset(0 100% 0 0); }
+.dm[data-e1] .dm-win-jauge::after { clip-path: inset(0 0 0 0); transition: clip-path 1500ms steps(20); }
+.dm-win-ligne > .dm-ok { opacity: 0; transition: opacity 200ms ease; }
+.dm[data-e2] .dm-win-ligne > .dm-ok { opacity: 1; }

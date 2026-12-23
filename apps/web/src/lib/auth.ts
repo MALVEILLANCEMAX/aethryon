@@ -20,7 +20,8 @@ export async function signInWithGoogle(callbackURL = "/dashboard"): Promise<void
 }
 
 /**
- * V3.5 : « Continuer avec Discord » — connexion d'un compte AETHRYON dont Discord est DÉJÀ lié (Espace › Discord).
+ * V3.5 : « Continuer avec Discord » — connexion d'un compte AETHRYON dont Discord est DÉJÀ lié (Espace › Discord) ;
+ * 2026-12 : Discord non lié → création d'un compte avec l'adresse e-mail vérifiée par Discord (jamais si elle est prise).
  * Le serveur pose un jeton du navigateur (cookie) et renvoie l'adresse de Discord ; au retour, la session s'ouvre et
  * l'on arrive sur `retour` (chemin de ce site seulement). Refus : /connexion?discord=<motif> (DISCORD_LOGIN_ERRORS).
  */
@@ -37,6 +38,10 @@ export const DISCORD_LOGIN_ERRORS: Record<string, string> = {
   echec: "Discord n'a pas répondu comme prévu. Réessaie dans un instant.",
   fermee: "La connexion avec Discord n'est pas ouverte sur ce serveur.",
   suspendu: "Ce compte est suspendu. Contacte l'administrateur.",
+  "sans-email": "Ton compte Discord n'a pas d'adresse e-mail vérifiée. Vérifie-la dans Discord (Paramètres › Mon compte), ou crée ton compte avec Google ou ton adresse e-mail.",
+  "compte-existant": "Un compte AETHRYON utilise déjà l'adresse e-mail de ce Discord. Connecte-toi avec Google ou ton adresse e-mail, puis lie Discord depuis ton espace (une seule fois).",
+  "inscriptions-fermees": "Les inscriptions sont fermées pour le moment : seuls les comptes existants peuvent se connecter.",
+  invitation: "Les inscriptions sont réservées aux adresses invitées pour le moment.",
 };
 
 /** Longueur du mot de passe : la politique commune (lib/password.ts, identique à account). */

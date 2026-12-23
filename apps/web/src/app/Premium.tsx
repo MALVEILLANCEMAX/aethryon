@@ -1,8 +1,9 @@
-// Page publique /premium (pré-rendue ; seulement avec les offres affichées : OFFRES=apercu ou vente). Deux cartes de même
-// rang (ui/offres/OfferCards.tsx, le composant des offres de l'accueil et de l'espace) : « Premium » 5 € par an
-// (« S'abonner ») et « Premium à vie » 20 € une seule fois (« Acheter » ; VITE_OFFRE_VIE=0 la masque). Avantages :
-// EXACTEMENT les lignes de lib/offres.ts (mêmes valeurs qu'account/src/plans.ts) où Premium diffère de Gratuit, et
-// seulement celles que le serveur applique (export de Tools : visibleRows, /api/config) ; identiques pour les deux.
+// Page publique /premium (pré-rendue ; seulement avec les offres affichées : OFFRES=apercu ou vente). Cartes de même rang
+// (ui/offres/OfferCards.tsx, le composant des offres de l'accueil et de l'espace) : « Premium » 5 € par an et
+// « Premium+ » 20 € par an (« S'abonner »), « Premium à vie » 20 € une seule fois (« Acheter » ; VITE_OFFRE_VIE=0 la
+// masque). Avantages : EXACTEMENT les lignes de lib/offres.ts (mêmes valeurs qu'account/src/plans.ts) où une offre payante
+// diffère de Gratuit, et seulement celles que le serveur applique (export de Tools : visibleRows, /api/config) ; chaque
+// carte dit SES valeurs (Premium+ a des limites plus hautes).
 // - vente (OFFRES=vente) : sans compte, connexion (ou création du compte) puis retour ici, l'offre présélectionnée ;
 //   connecté, le récapitulatif légal (ui/offres/Recap.tsx, le même que dans l'espace) puis la page de paiement de Stripe ;
 //   offre du compte : « Ton offre actuelle » et « Mon abonnement » ; refus du serveur : message dans la carte.
@@ -15,7 +16,7 @@ import { useNavigate, useSearchParams } from "react-router";
 import { BILLING_URL, type BillingState } from "../lib/facturation.ts";
 import { useConfig, useDocumentTitle, useMe } from "../lib/hooks.ts";
 import {
-  formatEuros, LIFETIME_OFFERED, OFFERED_PLANS, OFFRES_MODE, planById, PREMIUM_TITLE, visibleRows, type OfferPlan, type PaidPlanId, type PlanId,
+  formatEuros, isSubscriptionPlan, LIFETIME_OFFERED, OFFERED_PLANS, OFFRES_MODE, planById, PREMIUM_TITLE, visibleRows, type OfferPlan, type PaidPlanId, type PlanId,
 } from "../lib/offres.ts";
 import { useResource } from "../lib/store.ts";
 import type { Abonnement as AbonnementInfo } from "../lib/types.ts";
@@ -27,13 +28,15 @@ import { PricingCommon, PricingCompare, PricingNote, Waitlist } from "../ui/offr
 import { Recap } from "../ui/offres/Recap.tsx";
 
 const NB = " ";
-const isPaid = (v: string | null): v is PaidPlanId => v === "annuel" || (v === "vie" && LIFETIME_OFFERED);
+const isPaid = (v: string | null): v is PaidPlanId => v === "annuel" || v === "plus" || (v === "vie" && LIFETIME_OFFERED);
+const euros = (v: number) => formatEuros(v).replace(" €", `${NB}€`);
 
 export default function Premium() {
   const premium = planById("annuel");
+  const plus = planById("plus");
   const life = planById("vie");
-  const price = `${formatEuros(premium.price).replace(" €", `${NB}€`)}/an`;
-  useDocumentTitle(LIFETIME_OFFERED ? `${PREMIUM_TITLE} — ${price} ou ${formatEuros(life.price).replace(" €", `${NB}€`)} à vie` : `${PREMIUM_TITLE} — ${price}`);
+  const price = `${euros(premium.price)}/an`;
+  useDocumentTitle(`${PREMIUM_TITLE} — ${price}, ${plus.name} ${euros(plus.price)}/an${LIFETIME_OFFERED ? ` ou ${euros(life.price)} à vie` : ""}`);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const cfg = useConfig();
@@ -65,7 +68,7 @@ export default function Premium() {
     const f = planById("free");
     return q ? { ...f, limits: { ...f.limits, daily: q.daily, maxActive: q.maxActive, exportMinutes: q.exportMinutes ?? f.limits.exportMinutes } } : f;
   })();
-  const rows = visibleRows(q).filter((r) => r.value(premium) !== r.value(free));
+  const rows = visibleRows(q).filter((r) => OFFERED_PLANS.some((p) => p.id !== "free" && r.value(p) !== r.value(free)));
   // Prix : ceux que Stripe facturera quand le serveur les donne, sinon ceux du catalogue (lib/offres.ts).
   const plans = OFFERED_PLANS.filter((p) => p.id !== "free").map((p) => {
     const real = b?.prix[p.id as PaidPlanId];
@@ -93,15 +96,17 @@ export default function Premium() {
     setSelected(id);
     setRecap(true);
   };
-  const recapPlan = recap && selected && current !== selected && !(current === "vie") ? selected : null;
+  // Jamais un second contrat : À vie comprend Premium (pas Premium+) ; un abonnement se change dans l'espace (portail).
+  const blocked = (id: PaidPlanId) => (current === "vie" && id !== "plus") || (isSubscriptionPlan(current) && isSubscriptionPlan(id));
+  const recapPlan = recap && selected && current !== selected && !blocked(selected) ? selected : null;
   const canRecap = !!(recapPlan && b && b.vente !== false && b.prix[recapPlan] && !notes[recapPlan]?.blocks);
 
   return (
     <div className="container-site pb-24 pt-28 sm:pt-36" data-page-premium="" data-offres-mode={OFFRES_MODE}>
       <Frontispice embleme={<TuileGlyphe glyphe="sablier" size={72} />} titre={PREMIUM_TITLE}
         ligne={LIFETIME_OFFERED
-          ? <>Des limites plus larges pour ton compte. Par an, ou une seule fois{NB}: les mêmes avantages.</>
-          : <>Des limites plus larges pour ton compte, renouvelées chaque année.</>} />
+          ? <>Des limites plus larges pour ton compte. Deux abonnements annuels, ou un seul paiement.</>
+          : <>Des limites plus larges pour ton compte. Deux abonnements annuels{NB}: choisis les tiennes.</>} />
 
       {!vente && (
         <div className="premium-apercu" data-premium-apercu="">

@@ -27,7 +27,7 @@
 
     <section class="group" aria-labelledby="t-theme" id="apparence">
       <h2 id="t-theme" class="group-title">Apparence</h2>
-      <div class="card">
+      <div class="card" id="carte-apparence">
         <fieldset id="themes" class="themes-grid" aria-describedby="d-theme"><legend class="sr-only">Thème de l'extension</legend></fieldset>
         <p class="row-foot" id="d-theme">Le popup, ces réglages et le bouton dans les sites suivent ce thème (gardé dans le stockage synchronisé du navigateur).</p>
         <button id="editor-toggle" class="btn btn-secondary btn-sm editor-toggle" type="button" aria-expanded="false" aria-controls="editor-host">Personnaliser un thème</button>
@@ -88,6 +88,7 @@
           </div>
         </div>
         <div class="row" id="dest-link-row" hidden>
+          <span class="row-tuile" id="tuile-desktop"></span>
           <div class="row-text">
             <p class="row-label" id="t-dest-link">Suivi par AETHRYON Desktop</p>
             <p class="row-desc" id="d-dest-link"></p>
@@ -188,6 +189,7 @@
           <p class="row-desc">Chargement…</p>
         </div>
         <div class="row">
+          <span class="row-tuile" id="tuile-extension"></span>
           <div class="row-text">
             <p class="row-label">Accès de l'extension</p>
             <p class="row-desc">L'extension apparaît dans «&nbsp;Mes jetons&nbsp;» sur le site&nbsp;: tu peux y révoquer chaque appareil à tout moment.</p>

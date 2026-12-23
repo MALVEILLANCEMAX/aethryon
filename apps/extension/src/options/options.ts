@@ -4,6 +4,9 @@
 // au moment du clic (geste de l'utilisateur, exigé par Chrome) et la rendent quand on les coupe.
 // « Données et confidentialité » affiche la MÊME notice que la page d'accueil (src/shared/consent.ts) et
 // permet de retirer son accord (déconnexion, puis plus aucune requête).
+// 3.10.0 (« les ailes », docs/DESIGN.md § 0) : ailes de chouette en trame de points dans les coins, tuiles des produits
+// (AETHRYON Desktop, l'extension) et la chouette pixel du site posée sur la première carte : contente pendant que
+// « Enregistré » est affiché (écriture confirmée par le navigateur), triste pendant qu'un échec l'est, neutre sinon.
 import { HELP_URL, KEYS_URL, PRIVACY_URL, VERSION, versionLine } from "../shared/config.ts";
 import { DISCLOSURE, RIGHTS_NOTICE } from "../shared/consent.ts";
 import { askDesktopLink, hasDesktopLink } from "../shared/desktop.ts";
@@ -19,9 +22,14 @@ import { $, bindSiteLink, brandLogo, button, fill, h, icon, platformLogo, setBus
 import { loadHintCard, onUpdateProgress, updateCard } from "../popup/update-ui.ts";
 import { demarrerApparence, NOMS_THEMES } from "../shared/apparence.ts";
 import { ORDRE_THEMES, appliquerTheme, creerEditeurThemes, entreeDePreference, type ThemeId } from "../shared/egide.ts";
+import { ailes } from "../shared/ailes.ts";
+import { chouettePixel } from "../shared/chouette-pixel.ts";
+import { tuileProduit } from "../shared/tuiles.ts";
 
 // Égide (3.9.0) : préférence d'apparence appliquée avant tout rendu (theme-boot.js l'a déjà posée), puis suivie.
 const apparence = demarrerApparence(document.documentElement);
+/** La chouette pixel (60 px), posée sur la carte « Apparence » ; elle suit la confirmation « Enregistré » (état réel). */
+const mascotte = chouettePixel({ taille: 60, className: "p-chouette" });
 
 /** Plateformes prises en charge (une ligne de réglage chacune). */
 const PLATFORMS: readonly Platform[] = BUILD_PLATFORMS;
@@ -104,8 +112,10 @@ function flash(text: string, tone: "ok" | "bad" = "ok"): void {
     fill(s, icon(tone === "ok" ? "check" : "alert", 15), text);
     s.dataset.show = "true";
   });
+  mascotte.humeur(tone === "ok" ? "contente" : "triste");
   hideTimer = setTimeout(() => {
     s.dataset.show = "false";
+    mascotte.humeur("neutre"); // la confirmation s'efface : la chouette revient au repos
     hideTimer = setTimeout(() => { s.textContent = ""; }, 400);
   }, tone === "ok" ? 1800 : 6000);
 }
@@ -410,6 +420,13 @@ function wireEditor(): void {
 // ---- démarrage ----------------------------------------------------------------------------------
 function wireFrame(): void {
   $("brand").append(brandLogo(26));
+  document.body.prepend(ailes(document));
+  const carte = $("carte-apparence");
+  carte.dataset.perchoir = "60";
+  carte.append(mascotte.el);
+  apparence.surChangement(() => mascotte.relire());
+  $("tuile-desktop").append(tuileProduit("desktop", { taille: 36 }));
+  $("tuile-extension").append(tuileProduit("extension", { taille: 36 }));
   renderThemes();
   wireEditor();
   apparence.surChangement(() => renderThemes());

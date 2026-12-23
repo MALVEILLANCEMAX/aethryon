@@ -18,7 +18,7 @@ export const PLANNED: { id: string; title: string; body: string; status: "En dé
 /** Ce qui vient de sortir, avec son statut réel. */
 export const RELEASED: { id: string; title: string; body: string; status: string }[] = [
   // Pas la phrase de la bande Tools (« Quatre façons ») : ici, ce qui est nouveau.
-  { id: "tools", title: "AETHRYON Tools", body: "L'atelier en ligne, ouvert à tous en bêta.", status: "Disponible · bêta" },
+  { id: "tools", title: "AETHRYON Tools", body: "L'atelier en ligne, ouvert à tous.", status: "Disponible" },
   ...(DISCORD_PUBLIC ? [{ id: "discord", title: "Bot Discord", body: "/clip, /gif et ta bibliothèque, avec ton compte.", status: "Disponible" }] : []),
   ...(EXTENSION_AVAILABLE ? [{ id: "extension", title: "Extension navigateur", body: "Extrait, GIF et image depuis la page de la vidéo.", status: "Disponible" }] : []),
   // AETHRYON pour Premiere Pro : disponible depuis le 2026-10-18 (décision du propriétaire) ; nom en texte (docs/MARQUES.md).

@@ -44,6 +44,7 @@ import { Timeline, type TimelineHandle } from "./Timeline.tsx";
 import { Toolbar } from "./Toolbar.tsx";
 import { useAudioGraph } from "./useAudioGraph.ts";
 import { useStudio } from "./useStudio.ts";
+import { LigneEnvoi } from "./UploadDropzone.tsx";
 
 const TOOLS: Record<Tool, { label: string; Icon: typeof IconCut }> = {
   couper: { label: "Couper", Icon: IconCut },
@@ -733,7 +734,7 @@ export default function Studio() {
   ) : <div className="insp insp-skeleton" aria-hidden="true" />;
   const library = info ? (
     <Library items={s.exports} board={s.board} boardUrl={s.board?.image ?? null} wave={s.wave} sourceDuration={info.duration}
-      onDelete={(id) => void s.cancelExport(id)} onRetry={() => openExport("foot")} follow={follow}
+      onRetire={s.retirerExport} onRetry={() => openExport("foot")} follow={follow}
       onLocate={(a, b) => { commit(a, Math.min(d, b)); seek(a); requestAnimationFrame(() => timeline.current?.zoomToSelection()); }} />
   ) : null;
 
@@ -1022,19 +1023,22 @@ function PhaseCard({ phase, limits, onResume, onRetry }: {
   if (phase.kind === "uploading") {
     const pr = phase.progress;
     const pct = pr ? Math.round((pr.sent / Math.max(1, pr.total)) * 100) : 0;
+    // La même ligne que dans la boîte de dépôt (UploadDropzone) : la page du fichier, son nom, ce qui est parti, la barre.
+    const nom = phase.job.upload?.name ?? phase.job.title ?? "Fichier";
+    const total = pr?.total ?? phase.job.upload?.size_bytes ?? 0;
     if (pr?.waiting) {
       return (
         <div className="phase phase-compact">
+          <div className="upl"><span className="upl-boite"><LigneEnvoi nom={nom} taille={total} part={1} fini note="Envoyé" /></span></div>
           <p role="status">Fichier envoyé · en attente</p>
-          <Bar value={100} />
           <p className="phase-sub">Un autre traitement de ton compte se termine&nbsp;; la vérification suit, sans rien renvoyer.</p>
         </div>
       );
     }
     return (
       <div className="phase phase-compact">
-        <p role="status">Envoi · <span className="tabular">{pct}&nbsp;% · {bytes(pr?.sent ?? 0)} / {bytes(pr?.total ?? phase.job.upload?.size_bytes ?? 0)}</span></p>
-        <Bar value={pct} />
+        <div className="upl"><span className="upl-boite"><LigneEnvoi nom={nom} taille={total} part={pr ? pr.sent / Math.max(1, pr.total) : 0} envoye={pr?.sent ?? 0} /></span></div>
+        <p role="status" className="sr-only">Envoi · {pct}&nbsp;% · {bytes(pr?.sent ?? 0)} / {bytes(total)}</p>
         <p className="phase-sub">L'aperçu joue déjà ton fichier&nbsp;; l'export s'ouvre à la fin de l'envoi.</p>
       </div>
     );

@@ -1,6 +1,6 @@
 // Construction de l'extension : node scripts/build.mjs --target=dev|prod [--out=<dossier>]
-// - prod : LA version distribuée (ZIP téléchargé sur https://raccourci.malvu.fr/extension, installé à la main
-//          en mode développeur — aucun store) : https://api.malvu.fr/media et https://raccourci.malvu.fr,
+// - prod : LA version distribuée (ZIP téléchargé sur https://aethryon.fr/extension, installé à la main
+//          en mode développeur — aucun store) : https://api.aethryon.fr/media et https://aethryon.fr,
 //          clé publique « installation locale » (src/manifest-key.prod.json : identifiant stable
 //          necpohicddjeaeaaomaakehcbccapabg, autorisé par le serveur), minifiée, sans carte de sources, sans
 //          aucune adresse de test (vérifié ci-dessous) ;
@@ -30,9 +30,9 @@ const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
 if (!/^\d+\.\d+\.\d+$/.test(pkg.version)) throw new Error(`build : version invalide dans package.json (${pkg.version})`);
 
 const PROD = {
-  api: "https://api.malvu.fr/media",
-  site: "https://raccourci.malvu.fr",
-  update: "https://raccourci.malvu.fr/downloads/extension/latest.json",
+  api: "https://api.aethryon.fr/media",
+  site: "https://aethryon.fr",
+  update: "https://aethryon.fr/downloads/extension/latest.json",
 };
 const ENDPOINTS = target === "dev"
   ? (() => {
@@ -43,6 +43,8 @@ const ENDPOINTS = target === "dev"
 
 // Catalogue des plateformes (copie de docs/api/CATALOGUE-PLATEFORMES.json) : jamais une copie périmée dans un paquet.
 execFileSync(process.execPath, [join(ROOT, "scripts", "catalogue.mjs"), "--check"], { stdio: "inherit" });
+// 3.10.0 : icônes Phosphor (sous-ensemble du jeu du site, src/shared/ph.gen.ts) : jamais une copie périmée non plus.
+execFileSync(process.execPath, [join(ROOT, "scripts", "phosphor.mjs"), "--check"], { stdio: "inherit" });
 
 rmSync(OUT, { recursive: true, force: true });
 mkdirSync(OUT, { recursive: true });
@@ -115,6 +117,8 @@ for (const page of ["popup", "options", "welcome"]) {
 const assets = join(OUT, "assets");
 mkdirSync(join(assets, "icons"), { recursive: true });
 for (const s of [16, 32, 48, 128]) cpSync(join(BRAND_PNG, `aethryon-extension-${s}.png`), join(assets, `icons/icon-${s}.png`));
+// 3.10.0 : licence MIT des icônes Phosphor emballées dans les pages (src/shared/ph.gen.ts), à côté des icônes.
+cpSync(join(ROOT, "..", "web", "src", "ui", "ph", "LICENSE-phosphor.txt"), join(assets, "LICENSE-phosphor.txt"));
 // Égide (paquet partagé design/, lot 3 de la refonte) : feuille du document (minifiée en production), démarrage du
 // thème sans flash (theme-boot.js, script EXTERNE permis par la CSP des pages), polices OFL avec leurs licences (même
 // disposition que dans design/ : egide.css lit ../fonts/), chouette maître (fichier tel quel, contrôlé ci-dessous) et

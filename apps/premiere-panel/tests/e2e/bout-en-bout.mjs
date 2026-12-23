@@ -158,7 +158,13 @@ function fuite(b, cle) {
     const chemin = join(b.medias, fichiers.find((n) => n.endsWith(".mp4")) || "");
     verifier("fichier complet renommé, aucun .part restant", fichiers.length === 1 && statSync(chemin).size === 2 * 1024 * 1024 + 77, fichiers.join(", "));
     verifier("importé dans le projet (Premiere simulé)", (await p.evaluate(() => window.__bancPremiere.importes)).includes(chemin));
-    verifier("toast de succès réel", (await p.textContent(".toast")).includes("Importé dans"));
+    // 2.1 : sur l'accueil, la carte du suivi porte le succès et « Moniteur source » (plus de toast par-dessus).
+    {
+      const carte = await p.textContent(".tache--termine");
+      const moniteur = (await p.$$(".tache__suite >> text=Moniteur source")).length;
+      const toasts = await p.$$eval(".toast", (l) => l.map((x) => x.textContent));
+      verifier("succès réel dans la carte du suivi, avec « Moniteur source », sans toast par-dessus", carte.includes("Importé dans") && moniteur === 1 && !toasts.some((t) => t.includes("Importé dans")), JSON.stringify({ carte: carte.slice(0, 120), moniteur, toasts }));
+    }
     verifier("le fichier n'a pas été demandé ailleurs que sur l'API configurée", fs.journal.some((j) => j.chemin.endsWith("/file") && j.cle) && !fs.journal.some((j) => j.chemin.includes("exemple.invalid")));
     await p.screenshot({ path: join(rendus, "bout-en-bout-A4-importe.png") });
     verifier("import récent listé sous le champ", (await p.textContent(".recents")).includes("Essai"));
@@ -387,7 +393,7 @@ if (PILE) {
     const sonde = mp4.length ? execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name", "-of", "csv=p=0", join(b.medias, mp4[0])], { encoding: "utf8" }).trim().split("\n").join("+") : "";
     verifier("6. fichier téléchargé : MP4 H.264 + AAC (ffprobe), aucun .part", mp4.length === 1 && sonde === "h264+aac" && !readdirSync(b.medias).some((n) => n.endsWith(".part")), `${mp4.join(", ")} · ${sonde}`);
     const chemin = mp4.length ? join(b.medias, mp4[0]) : "";
-    verifier("7. import dans le projet (Premiere simulé) et toast réel", !!chemin && (await p.evaluate(() => window.__bancPremiere.importes)).includes(chemin) && (await p.textContent(".toast")).includes("Importé dans"));
+    verifier("7. import dans le projet (Premiere simulé) et succès réel dans la carte du suivi", !!chemin && (await p.evaluate(() => window.__bancPremiere.importes)).includes(chemin) && (await p.textContent(".tache--termine")).includes("Importé dans"));
     await p.screenshot({ path: join(rendus, "bout-en-bout-C6-importe.png") });
 
     // 8. Déconnexion : révocation sur le serveur, clé effacée, puis refusée par ytapi et par /moi.

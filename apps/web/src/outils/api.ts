@@ -75,6 +75,8 @@ export interface ToolsLimits {
   maxDurationS: number | null;
   videoMaxS: number | null;
   gifMaxS: number | null;
+  /** Durée maximale d'un extrait (startMs/endMs), quelle que soit la longueur de la source ; null si ytapi ne la donne pas. */
+  extraitMaxS?: number | null;
 }
 
 export interface Preview {
@@ -99,12 +101,14 @@ export const getJob = (id: string, waitS = 0, signal?: AbortSignal, follow = fal
   api<ToolsJob>(`/api/outils/medias/${encodeURIComponent(id)}${waitS ? `?attendre=${waitS}${follow ? "&suivi=1" : ""}` : ""}`, { signal });
 export const getInfo = (id: string) => api<MediaInfo>(`/api/outils/medias/${encodeURIComponent(id)}/infos`);
 export const preview = (url: string) => verified((v) => api<Preview>("/api/outils/apercu", { method: "POST", body: { url }, ...v }));
-export const openSource = (body: { url: string; quality?: string; transcode?: boolean; index?: number }) =>
+export const openSource = (body: { url: string; quality?: string; transcode?: boolean; index?: number; startMs?: number; endMs?: number }) =>
   verified((v) => api<ToolsJob>("/api/outils/sources", { method: "POST", body, ...v }));
 export const deriveJob = (id: string, body: Record<string, unknown>) =>
   verified((v) => api<ToolsJob>(`/api/outils/medias/${encodeURIComponent(id)}/exports`, { method: "POST", body, ...v }));
 export const keepJob = (id: string) => api<{ expiresAt: string | null }>(`/api/outils/medias/${encodeURIComponent(id)}/garder`, { method: "POST" });
-export const deleteJob = (id: string) => api<{ deleted: boolean }>(`/api/outils/medias/${encodeURIComponent(id)}`, { method: "DELETE" });
+/** Supprime un média ET ses exports (définitif côté serveur : ytapi efface le dossier). `keepalive` : envoyé pendant que
+ *  la page se ferme (suppression en attente, ui/suppression). */
+export const deleteJob = (id: string, keepalive = false) => api<{ deleted: boolean }>(`/api/outils/medias/${encodeURIComponent(id)}`, { method: "DELETE", keepalive });
 export const redeemRef = (ref: string) => api<{ id: string }>("/api/outils/references", { method: "POST", body: { ref } });
 
 export interface Storyboard { count: number; cols?: number; rows?: number; tile_w?: number; tile_h?: number; interval_s?: number; duration?: number; image?: string | null }

@@ -18,7 +18,7 @@ import { isShortcutKey } from "../lib/onboarding.ts";
 import { ICLOUD_REL, useShortcutUrl } from "../lib/shortcut.ts";
 import type { ActivityItem, ApiKey } from "../lib/types.ts";
 import type { MascotState } from "../ui/brand/AethryonMascot.tsx";
-import { TuileProduit } from "../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { ButtonA, ButtonLink } from "../ui/Button.tsx";
 import { GoogleG, IconArrowUpRight, IconCheck, IconDownload, IconInfo, ShortcutTile } from "../ui/Icon.tsx";
 import { Etiquette, Icone, type NomIcone } from "../ui/egide/Egide.tsx";
@@ -28,6 +28,7 @@ import { QRCode } from "../ui/QRCode.tsx";
 import { useToast } from "../ui/Toasts.tsx";
 import { KeysNotice } from "../ui/KeysNotice.tsx";
 import { ByDevice, NotAppleTouch } from "../ui/ByDevice.tsx";
+import { SETUP_WINDOWS } from "../lib/windows.ts";
 import { COPIED_FLAG } from "./Keys.tsx";
 
 type StepState = "done" | "current" | "todo";
@@ -107,7 +108,7 @@ export default function Installer() {
   return (
     <div className="container-site pb-24 pt-28 sm:pt-36">
       <Frontispice
-        embleme={<TuileProduit produit="iphone" size={72} />}
+        embleme={<IconeProduit produit="iphone" size={72} />}
         titre="Installer le raccourci iPhone"
         ligne="Cinq étapes, une seule fois."
         aside={
@@ -117,6 +118,8 @@ export default function Installer() {
           </div>
         }
       />
+      {/* L'extension envoie ici « Installer AETHRYON Desktop » : sur un ordinateur, l'installateur Windows est à un clic. */}
+      <ByDevice desktop={<p className="mt-6 text-ui text-ink-soft" data-installer-windows="">Tu es sur Windows ? <a href={SETUP_WINDOWS} download className={cn(link, "inline-flex min-h-11 items-center")}>Télécharge AETHRYON</a></p>} />
       <KeysNotice className="mt-6 max-w-xl" />
 
       <div className="ins-grille">

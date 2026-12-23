@@ -68,7 +68,7 @@ const schema = {
   description: "Un thème est une DONNÉE : aucune clé inconnue, aucune URL (sauf $schema), couleurs #RRGGBB uniquement, nombres bornés. Fichier de 16 Ko au plus (contrôlé par le validateur). Validateur de référence : design/src/schema.ts.",
   type: "object", additionalProperties: false, required: ["format", "schemaVersion", "id", "name", "base"],
   properties: {
-    $schema: { const: T.SCHEMA_URL },
+    $schema: { enum: [T.SCHEMA_URL, T.SCHEMA_URL_ANCIEN] },
     format: { const: T.FORMAT },
     schemaVersion: { const: 1 },
     id: { type: "string", pattern: "^[a-z0-9.-]{3,64}$" },

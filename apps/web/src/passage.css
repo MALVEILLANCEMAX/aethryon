@@ -247,6 +247,35 @@ a.pp-porte:active { transform: scale(.985); }
 .aide-histo[open] .aide-histo-ico { transform: rotate(180deg); }
 .aide-histo > ul { display: grid; gap: 14px; padding-bottom: 4px; }
 
+/* ---- Aide : toutes les plateformes (app/Plateformes.tsx ; sur l'accueil jusqu'au 2026-11-18) -------------------------- */
+/* Les plateformes ouvertes en tuiles pleines (nom en lettres, formats ; un format fermé barré), puis le catalogue complet
+   (onglets, légende, une tuile par plateforme) : des pas de ton sur le fond de la page, sans filet, rien sous 14 px. */
+.aide-pf { margin-top: clamp(56px, 7vw, 96px); }
+.aide-pf .pf-noms { max-width: 40ch; margin-top: 14px; font-family: var(--eg-f-display); font-size: var(--at-phrase); line-height: 1.3; color: var(--eg-c-text); text-wrap: balance; }
+.aide-pf .pf-formats { max-width: 62ch; margin-top: 10px; font-size: var(--eg-fs-m); line-height: 1.6; color: var(--eg-c-text-2); text-wrap: pretty; }
+.aide-pf .rg { margin-top: 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr)); gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; }
+.aide-pf .rg-pf, .aide-pf .rg-pf:nth-child(n) { grid-column: auto; padding: 18px 20px; border-radius: var(--eg-r-panel); background: var(--eg-c-surface); }
+.aide-pf .rg-nom { font-size: var(--at-phrase); }
+.aide-pf :is(.rg-fmts, .s-fmts) { gap: 4px 14px; }
+.aide-pf :is(.eg-etiquette, .s-fmt) { height: auto; padding: 0; border: 0; border-radius: 0; background: none; font-family: inherit; font-size: 14px; font-weight: 500; color: var(--eg-c-text); }
+.aide-pf :is(.eg-etiquette, .s-fmt).is-off { color: var(--eg-c-text-2); }
+.aide-pf-sous { display: flex; align-items: baseline; gap: 10px; margin: 40px 0 14px; font-size: var(--eg-fs-l); font-weight: 600; color: var(--eg-c-text); }
+.aide-pf-sous .eg-mono { font-size: 14px; color: var(--eg-c-text-2); }
+.aide-pf .s-catalogue { gap: 16px; }
+.aide-pf .s-onglets { flex-wrap: wrap; gap: 4px; padding: 4px; border: 0; border-radius: var(--eg-r-control); background: var(--eg-c-surface); overflow: visible; }
+.aide-pf .s-onglets [role="tab"] { min-height: 44px; border-radius: calc(var(--eg-r-control) - 2px); font-size: 14px; }
+.aide-pf .s-onglets [role="tab"][aria-selected="true"] { background: var(--eg-c-raised); }
+.aide-pf .s-onglets [role="tab"][aria-selected="true"]::after { content: none; }
+.aide-pf .s-onglets .eg-mono { font-family: inherit; font-size: 14px; }
+.aide-pf .s-legende { gap: 6px 18px; }
+.aide-pf .s-etat-pf { font-size: 14px; }
+.aide-pf .s-pf { border: 0; padding: 14px 16px; background: var(--eg-c-surface); }
+.aide-pf .s-pf-ico { background: var(--eg-c-canvas); }
+.aide-pf .s-pf-nom b { font-size: var(--eg-fs-m); }
+.aide-pf .s-pf-raison { font-size: 14px; line-height: 1.5; }
+.aide-pf .s-pfs-cat h4 { margin: 18px 0 8px; font-size: var(--eg-fs-m); font-weight: 600; color: var(--eg-c-text); }
+.aide-pf .s-pf-note { margin-top: 16px; font-size: 14px; color: var(--eg-c-text-2); }
+
 /* ---- Pages juridiques : en bref, sommaire collant, texte à la bonne mesure ------------------------------------------ */
 .lg-bref { margin-top: clamp(26px, 3.5vw, 40px); padding: clamp(18px, 2.4vw, 26px); border-radius: var(--eg-r-sheet); border: 1px solid var(--eg-c-line);
   background: var(--eg-sheen), var(--eg-c-surface); }

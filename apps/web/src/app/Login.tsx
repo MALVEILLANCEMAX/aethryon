@@ -131,7 +131,7 @@ export default function Login() {
                 )}
               </AnimatePresence>
             </button>
-            {/* V3.5 : compte dont Discord est déjà lié (Espace › Discord) ; jamais de création de compte par Discord. */}
+            {/* V3.5 : compte dont Discord est déjà lié ; 2026-12 : Discord non lié → nouveau compte (adresse vérifiée par Discord). */}
             {discordOn && (
               <BoutonDiscord onClick={goDiscord} disabled={state === "loading" || state === "discord"} chargement={state === "discord"}
                 className="mt-3 h-14 w-full text-corps" data-login-discord="">

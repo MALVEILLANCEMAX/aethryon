@@ -81,3 +81,35 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## Bencho — bloc « Upload dropzone »
+
+Utilisé, adapté, dans `src/outils/UploadDropzone.tsx` et ses styles (`src/outils.css`, section « Zone de dépôt ») :
+boîte qui grandit quand un fichier passe au-dessus et l'avale, ligne d'envoi (page du fichier, pourcentage qui roule,
+barre, coche), refus qui tremble. Adapté aux vrais fichiers de l'appareil et à l'envoi d'AETHRYON Tools, jetons d'Égide,
+`motion` au lieu de framer-motion, icônes Phosphor au lieu de lucide (voir l'en-tête du fichier). Source :
+https://bencho.dev (bloc gratuit, sous MIT selon https://bencho.dev/licence, lu le 2026-10-29).
+
+```
+MIT License
+
+Copyright (c) 2026 Lorenzo Cabra
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

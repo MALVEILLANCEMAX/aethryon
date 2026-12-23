@@ -14,14 +14,15 @@
 // V3 (2026-10-14) : l'ajout du bot SUR TON COMPTE passe devant (grande carte), le serveur reste une option discrète ;
 // la déliaison devient un lien sobre (toujours confirmée) ; ce que le bot voit et conserve, et la livraison des
 // fichiers, sont repliés sous une question.
+// « Les ailes » (2026-10-30, espace.css) : la carte cousue de points d'or ; la liaison dessinée par une frise de points
+// (d'or une fois liés) entre ta tuile — la chouette pixel, contente quand le compte est lié — et celle de Discord ;
+// les commandes en tuiles ; le bouton aux couleurs de Discord (docs/MARQUES.md) ; ailleurs, la bulle neutre.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
-import { motion } from "motion/react";
 import { api } from "../lib/api.ts";
-import { cn } from "../lib/cn.ts";
 import { DISCORD_CONVERTS, DISCORD_INSTALL, DISCORD_MEDIA, DISCORD_PUBLIC } from "../lib/discord.ts";
 import { fmtDate, fmtRelative } from "../lib/format.ts";
-import { useCalm, useDocumentTitle, useMe } from "../lib/hooks.ts";
+import { useDocumentTitle, useMe } from "../lib/hooks.ts";
 import { invalidate, useResource } from "../lib/store.ts";
 import type { DiscordActivity, DiscordLink, DiscordStatus } from "../lib/types.ts";
 import { Alert } from "../ui/Alert.tsx";
@@ -30,7 +31,8 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { IconArrowUpRight, IconLock, IconShield, IconTrash } from "../ui/Icon.tsx";
 import { Skeleton } from "../ui/bits.tsx";
 import { BoutonDiscord } from "../ui/brand/BoutonDiscord.tsx";
-import { OwlMark } from "../ui/brand/OwlMark.tsx";
+import { ChouettePixel, type Humeur } from "../landing/accueil/ChouettePixel.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { PlatformGlyph } from "../ui/brand/PlatformGlyph.tsx";
 import { Icone } from "../ui/egide/Egide.tsx";
 import { DiscordAvatar } from "../ui/DiscordAvatar.tsx";
@@ -38,7 +40,6 @@ import { useToast } from "../ui/Toasts.tsx";
 import { LoadError, PageHeader, toastError } from "./common.tsx";
 import { LEGAL_PUBLISHED } from "../lib/legal.tsx";
 
-const link = "text-gold-text underline decoration-gold/50 underline-offset-4 transition-colors hover:decoration-gold-text";
 
 type Tone = "info" | "ok" | "warn" | "bad";
 /** Retour de Discord (account, GET /api/discord/callback → ?liaison=…). */
@@ -71,20 +72,13 @@ const COMMANDS: { name: string; text: string; icon: "video" | "son" | "gif" | "b
 
 type LinkState = "lie" | "non-lie" | "fermee" | "chargement";
 
-/** Le fil entre les deux comptes : or et continu une fois lié, pointillé sinon (tracé une fois, hors mouvement réduit). */
+/** Le fil entre les deux comptes : une frise de points, d'or une fois liés (le cadenas au milieu), éteinte sinon. */
 function Wire({ state }: { state: LinkState }) {
-  const calm = useCalm();
   const linked = state === "lie";
   return (
-    <span className={cn("dl-wire", linked ? "is-linked" : "is-open")} aria-hidden>
-      <svg viewBox="0 0 120 12" preserveAspectRatio="none" className="dl-wire-svg">
-        <line x1="2" y1="6" x2="118" y2="6" className="dl-wire-base" />
-        {linked && (
-          <motion.line x1="2" y1="6" x2="118" y2="6" className="dl-wire-gold"
-            initial={calm ? false : { pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: [0.22, 0.8, 0.26, 1], delay: 0.15 }} />
-        )}
-      </svg>
-      <span className="dl-wire-node">{linked ? <IconLock size={12} /> : <span className="dl-wire-dot" />}</span>
+    <span className="es-fil" data-lie={linked ? "" : undefined} aria-hidden>
+      <span className="es-fil-points">{Array.from({ length: 11 }, (_, i) => <span key={i} />)}</span>
+      <span className="es-fil-noeud">{linked ? <IconLock size={13} /> : <i />}</span>
     </span>
   );
 }
@@ -92,23 +86,31 @@ function Wire({ state }: { state: LinkState }) {
 /** Nom montré pour le compte Discord : le nom d'affichage s'il existe, sinon le nom d'utilisateur. */
 const shownName = (d: DiscordLink) => d.displayName || d.name;
 
-/** La liaison en image : ton compte AETHRYON, le fil, ton compte Discord (image de profil et nom réels une fois lié). */
-function LinkDiagram({ state, name, discord }: { state: LinkState; name: string; discord: DiscordLink | null }) {
+/** L'humeur de la chouette d'après l'état RÉEL de la liaison (et le retour de Discord, quand il y en a un). */
+function humeurLiaison(state: LinkState, retour: string | null): Humeur {
+  if (retour === "ok") return "joie";
+  if (retour === "echec" || retour === "deja-liee") return "triste";
+  if (retour === "expiree" || retour === "autre-discord") return "perplexe";
+  return state === "lie" ? "contente" : state === "non-lie" ? "curieuse" : "neutre";
+}
+
+/** La liaison en image : ton compte AETHRYON (la chouette pixel), le fil, ton compte Discord (image et nom réels). */
+function LinkDiagram({ state, name, discord, retour }: { state: LinkState; name: string; discord: DiscordLink | null; retour: string | null }) {
   return (
-    <div className="dl-diagram" aria-hidden>
-      <span className="dl-node">
-        <span className="dl-node-tile is-owl"><OwlMark size={26} surface="dark" /></span>
-        <span className="dl-node-text"><b>AETHRYON</b><span>{name}</span></span>
+    <div className="es-schema" aria-hidden>
+      <span className="es-noeud">
+        <span className="es-noeud-tuile"><ChouettePixel humeur={humeurLiaison(state, retour)} taille={40} className="es-chouette--libre" /></span>
+        <span className="es-noeud-texte"><b>AETHRYON</b><span>{name}</span></span>
       </span>
       <Wire state={state} />
-      <span className={cn("dl-node is-right", state !== "lie" && "is-pending")}>
+      <span className="es-noeud" data-attente={state !== "lie" ? "" : undefined}>
         {discord ? (
-          <span className="dl-node-tile is-avatar">
-            <DiscordAvatar version={discord.avatarVersion} name={shownName(discord)} size={58} />
-            <span className="dl-node-badge"><PlatformGlyph id="discord" size={12} /></span>
+          <span className="es-noeud-tuile is-avatar">
+            <DiscordAvatar version={discord.avatarVersion} name={shownName(discord)} size={62} />
+            <span className="es-noeud-insigne"><PlatformGlyph id="discord" size={13} /></span>
           </span>
-        ) : <span className="dl-node-tile"><PlatformGlyph id="discord" size={22} /></span>}
-        <span className="dl-node-text">
+        ) : <span className="es-noeud-tuile"><PlatformGlyph id="discord" size={24} /></span>}
+        <span className="es-noeud-texte">
           <b>{discord ? shownName(discord) : "Discord"}</b>
           <span>{discord ? `@${discord.name}` : state === "fermee" ? "Pas encore ouverte" : "À relier"}</span>
         </span>
@@ -126,7 +128,7 @@ function ActivityStrip({ a }: { a: DiscordActivity }) {
   const fmt = PREF_FMT[a.prefs.fmt] ?? a.prefs.fmt.toUpperCase();
   const prefs = [fmt, a.prefs.fmt === "mp4" ? PREF_QUALITY[a.prefs.quality] : null, PREF_VISIBILITY[a.prefs.visibility]].filter(Boolean).join(", ");
   return (
-    <dl className="dl-stats" data-discord-activite="">
+    <dl className="es-stats" data-discord-activite="">
       <div>
         <dt>Depuis Discord, 30 derniers jours</dt>
         <dd><b data-stat="conversions">{a.conversions30d.toLocaleString("fr-FR")}</b>{a.conversions30d > 1 ? " conversions" : " conversion"}</dd>
@@ -137,7 +139,7 @@ function ActivityStrip({ a }: { a: DiscordActivity }) {
       </div>
       <div>
         <dt>Préférences du bot <code>/settings</code></dt>
-        <dd className="is-text" data-stat="prefs">{prefs}</dd>
+        <dd className="is-texte" data-stat="prefs">{prefs}</dd>
       </div>
     </dl>
   );
@@ -150,34 +152,29 @@ function Install({ compact }: { compact: boolean }) {
   const go = <span className="sr-only"> (discord.com, nouvel onglet)</span>;
   if (compact) {
     return (
-      <section aria-labelledby="discord-ajouter" className="mt-8" data-ajouter="">
-        <div className="dl-add-compact">
-          <span className="dl-add-tile is-small" aria-hidden><PlatformGlyph id="discord" size={17} /></span>
-          <h2 id="discord-ajouter" className="dl-add-compact-title">Ajouter le bot ailleurs</h2>
-          <span className="dl-add-compact-links">
-            <a href={DISCORD_INSTALL.user} target="_blank" rel="noopener noreferrer" data-install="user">Sur ton compte<IconArrowUpRight size={14} />{go}</a>
-            <a href={DISCORD_INSTALL.guild} target="_blank" rel="noopener noreferrer" data-install="guild">Sur un serveur<IconArrowUpRight size={14} />{go}</a>
-          </span>
-        </div>
+      <section aria-labelledby="discord-ajouter" className="es-ajout-compact" data-ajouter="">
+        <h2 id="discord-ajouter">Ajouter le bot ailleurs</h2>
+        <a href={DISCORD_INSTALL.user} target="_blank" rel="noopener noreferrer" data-install="user">Sur ton compte<IconArrowUpRight size={14} />{go}</a>
+        <a href={DISCORD_INSTALL.guild} target="_blank" rel="noopener noreferrer" data-install="guild">Sur un serveur<IconArrowUpRight size={14} />{go}</a>
       </section>
     );
   }
   return (
-    <section aria-labelledby="discord-ajouter" className="mt-10" data-ajouter="">
-      <h2 id="discord-ajouter" className="font-display text-titre-s">Ajouter le bot</h2>
-      <div className="dl-add mt-4">
-        <a href={DISCORD_INSTALL.user} target="_blank" rel="noopener noreferrer" className="dl-add-main" data-install="user">
-          <span className="dl-add-tile" aria-hidden><PlatformGlyph id="discord" size={22} /></span>
-          <span className="dl-add-copy">
-            <span className="dl-add-chip">Conseillé</span>
+    <section aria-labelledby="discord-ajouter" className="es-section" data-ajouter="">
+      <h2 id="discord-ajouter" className="es-groupe">Ajouter le bot</h2>
+      <div className="es-ajout">
+        <a href={DISCORD_INSTALL.user} target="_blank" rel="noopener noreferrer" className="es-ajout-principal" data-install="user">
+          <IconeProduit produit="discord" size={48} />
+          <span className="es-ajout-texte">
+            <span className="es-puce" data-ton="or">Conseillé</span>
             <b>Sur ton compte Discord</b>
-            <span>Partout : tes serveurs et tes messages privés. Aucune permission sur un serveur.</span>
+            <span>Tes serveurs et tes messages privés, sans permission sur un serveur.</span>
           </span>
-          <span className="dl-install-go">Ajouter à mon compte<IconArrowUpRight size={15} />{go}</span>
+          <span className="es-ajout-go">Ajouter à mon compte<IconArrowUpRight size={15} />{go}</span>
         </a>
-        <a href={DISCORD_INSTALL.guild} target="_blank" rel="noopener noreferrer" className="dl-add-alt" data-install="guild">
-          <span className="dl-add-alt-text"><b>Sur un serveur</b>, pour tous ses membres.</span>
-          <span className="dl-add-alt-go">Ajouter à un serveur<IconArrowUpRight size={14} />{go}</span>
+        <a href={DISCORD_INSTALL.guild} target="_blank" rel="noopener noreferrer" className="es-ajout-autre" data-install="guild">
+          <span><b>Sur un serveur</b>, pour tous ses membres.</span>
+          <span>Ajouter à un serveur<IconArrowUpRight size={14} />{go}</span>
         </a>
       </div>
     </section>
@@ -244,101 +241,101 @@ export default function Discord() {
     <div data-discord={state}>
       <PageHeader title="Discord" lead={DISCORD_PUBLIC ? "Le bot AETHRYON dans Discord, avec ton compte." : "Relie ton compte Discord au bot AETHRYON."} />
 
-      {banner && (
-        <div ref={bannerRef} tabIndex={-1} className="mt-6 rounded-panel outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-text" data-liaison={result}>
-          <Alert tone={banner.tone} title={banner.title} live>
-            <p>{banner.text}</p>
-          </Alert>
-        </div>
-      )}
-
-      <section className="dl-panel mt-8" aria-labelledby="discord-etat" data-dl-panel="">
-        <h2 id="discord-etat" className="sr-only">État de la liaison</h2>
-        {st.loading && !data ? (
-          <div className="dl-body" aria-busy="true" aria-label="Chargement de la liaison Discord">
-            <Skeleton night className="h-7 w-56 max-w-full" /><Skeleton night className="mt-3 h-4 w-full max-w-md" /><Skeleton night className="mt-6 h-11 w-60" />
+      <div className="es-pile es-pile--large">
+        {banner && (
+          <div ref={bannerRef} tabIndex={-1} className="rounded-[18px] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-text" data-liaison={result}>
+            <Alert tone={banner.tone} title={banner.title} live>
+              <p>{banner.text}</p>
+            </Alert>
           </div>
-        ) : st.error && !data ? (
-          <div className="dl-body dl-error">
+        )}
+
+        <section className="es-carte" aria-labelledby="discord-etat" data-dl-panel="">
+          <h2 id="discord-etat" className="sr-only">État de la liaison</h2>
+          {st.loading && !data ? (
+            <div className="grid gap-3" aria-busy="true" aria-label="Chargement de la liaison Discord">
+              <Skeleton className="h-7 w-56 max-w-full" /><Skeleton className="h-4 w-full max-w-md" /><Skeleton className="mt-3 h-11 w-60 rounded-full" />
+            </div>
+          ) : st.error && !data ? (
             <LoadError onRetry={() => void st.reload()}>La liaison Discord n'a pas pu être chargée : le serveur n'a pas répondu. Rien n'a changé.</LoadError>
-          </div>
-        ) : data ? (
-          <div className="dl-body">
-            <LinkDiagram state={state} name={who} discord={data.linked ? data.discord : null} />
-            {data.linked && data.discord ? (
-              <div className="dl-copy">
-                <span className="dl-chip is-ok"><span aria-hidden className="dl-chip-dot" />Compte Discord lié</span>
-                <p className="dl-title" data-discord-affichage="">{shownName(data.discord)}</p>
-                <p className="dl-name" data-discord-nom="">@{data.discord.name}</p>
-                <p className="dl-meta">
-                  <span>Lié le {fmtDate(data.discord.linkedAt)}</span>
-                  <span>{data.discord.lastUsedAt ? `Bot utilisé ${fmtRelative(data.discord.lastUsedAt)}` : "Pas encore utilisé par le bot"}</span>
-                </p>
-                {!data.enabled && <p className="dl-text">La liaison est fermée sur le serveur pour le moment : tu peux tout de même délier ton compte.</p>}
-                <button type="button" className="dl-unlink" onClick={() => setConfirm(true)}>
-                  Délier ce compte Discord<span className="sr-only"> (@{data.discord.name})</span>
-                </button>
-              </div>
-            ) : !data.enabled ? (
-              <div className="dl-copy">
-                <span className="dl-chip"><span aria-hidden className="dl-chip-dot" />Pas encore ouverte</span>
-                <p className="dl-title">La liaison n'est pas encore ouverte</p>
-                <p className="dl-text">Le bot AETHRYON pour Discord est en développement. Quand la liaison ouvrira, tu relieras ton compte ici, en un clic. En attendant, rien n'est demandé ni conservé.</p>
-              </div>
-            ) : (
-              <div className="dl-copy">
-                <span className="dl-chip"><span aria-hidden className="dl-chip-dot" />Non lié</span>
-                <p className="dl-title">Aucun compte Discord lié</p>
-                <p className="dl-text">
-                  {DISCORD_CONVERTS ? "Le bot convertit alors avec ton quota et ton historique. Discord ne transmet que ton identifiant." : "Le bot affiche alors ton quota du jour. Discord ne transmet que ton identifiant."}
-                </p>
-                <div className="dl-actions">
-                  <BoutonDiscord onClick={startLink} chargement={starting} disabled={starting} className="h-12 text-ui" data-lier-discord="">
-                    {starting ? "Ouverture de Discord…" : "Lier mon compte Discord"}
-                  </BoutonDiscord>
+          ) : data ? (
+            <div className="es-liaison">
+              <LinkDiagram state={state} name={who} discord={data.linked ? data.discord : null} retour={result} />
+              {data.linked && data.discord ? (
+                <div className="es-liaison-texte">
+                  <span className="es-puce" data-ton="ok">Compte Discord lié</span>
+                  <p className="es-carte-nom" data-discord-affichage="">{shownName(data.discord)}</p>
+                  <p className="es-arobase" data-discord-nom="">@{data.discord.name}</p>
+                  <p className="es-meta">
+                    <span>Lié le {fmtDate(data.discord.linkedAt)}</span>
+                    <span>{data.discord.lastUsedAt ? `Bot utilisé ${fmtRelative(data.discord.lastUsedAt)}` : "Pas encore utilisé par le bot"}</span>
+                  </p>
+                  {!data.enabled && <p className="es-texte">La liaison est fermée sur le serveur pour le moment : tu peux tout de même délier ton compte.</p>}
+                  <button type="button" className="es-delier" onClick={() => setConfirm(true)}>
+                    Délier ce compte Discord<span className="sr-only"> (@{data.discord.name})</span>
+                  </button>
                 </div>
-              </div>
-            )}
-            {data.linked && data.activity && <ActivityStrip a={data.activity} />}
-          </div>
-        ) : null}
-      </section>
-
-      {DISCORD_PUBLIC && <Install compact={!!(data?.linked && data.discord?.lastUsedAt)} />}
-
-      {DISCORD_CONVERTS && (
-        <section aria-labelledby="discord-commandes" className="mt-10" data-commandes="">
-          <h2 id="discord-commandes" className="font-display text-titre-s">Ce que fait le bot</h2>
-          <ul className="dl-commands mt-4">
-            {commands.map((c) => (
-              <li key={c.name}><span className="dl-command-ico" aria-hidden><Icone nom={c.icon} /></span><code>{c.name}</code><span>{c.text}</span></li>
-            ))}
-          </ul>
+              ) : !data.enabled ? (
+                <div className="es-liaison-texte">
+                  <span className="es-puce">Pas encore ouverte</span>
+                  <p className="es-carte-nom">La liaison n'est pas encore ouverte</p>
+                  <p className="es-texte">Le bot est en développement : tu relieras ton compte ici, en un clic. D'ici là, rien n'est demandé ni conservé.</p>
+                </div>
+              ) : (
+                <div className="es-liaison-texte">
+                  <span className="es-puce">Non lié</span>
+                  <p className="es-carte-nom">Aucun compte Discord lié</p>
+                  <p className="es-texte">
+                    {DISCORD_CONVERTS ? "Le bot convertit alors avec ton quota et ton historique. Discord ne transmet que ton identifiant." : "Le bot affiche alors ton quota du jour. Discord ne transmet que ton identifiant."}
+                  </p>
+                  <div className="es-actions mt-2">
+                    <BoutonDiscord onClick={startLink} chargement={starting} disabled={starting} className="min-h-12 text-ui" data-lier-discord="">
+                      {starting ? "Ouverture de Discord…" : "Lier mon compte Discord"}
+                    </BoutonDiscord>
+                  </div>
+                </div>
+              )}
+              {data.linked && data.activity && <ActivityStrip a={data.activity} />}
+            </div>
+          ) : null}
         </section>
-      )}
 
-      <details className="fold mt-8" data-conserve="">
-        <summary>Ce que le bot voit et conserve</summary>
-        <div className="fold-body">
-          <ul className="dl-facts">
-            <li><span className="dl-fact-ico"><IconShield size={18} /></span><b>Ton identifiant, tes noms et la référence de ton image Discord</b><span>mis à jour quand tu utilises le bot, avec les dates de liaison et de dernier usage. L'image passe par le site, pas par Discord.</span></li>
-            <li><span className="dl-fact-ico"><IconLock size={18} /></span><b>Jamais tes messages</b><span>ni ton e-mail, ni tes serveurs ; le jeton de connexion de Discord est jeté dès que ton identifiant est lu.</span></li>
-            <li><span className="dl-fact-ico"><IconTrash size={18} /></span><b>Délier efface tout</b><span>tout de suite, comme la suppression du compte. Tes conversions restent dans ton historique.</span></li>
-          </ul>
-          <p className="mt-5">Avant tout ajout, Discord te montre ce que le bot demande. Sur un serveur, il faut pouvoir le gérer{"\u00a0"}; ses administrateurs règlent le bot avec <code>/config</code>.</p>
-          {DISCORD_CONVERTS && (
-            <p className="mt-3">
-              {DISCORD_MEDIA
-                ? "Le fichier arrive dans la conversation, ou par un lien personnel valable 10 minutes s'il dépasse la limite de Discord. Réponses privées par défaut\u00a0; «\u00a0Partager ici\u00a0» les montre au salon si le serveur le permet."
-                : "Le bot donne un lien de téléchargement personnel, valable 10 minutes. Ses réponses ne sont visibles que par toi."}
-            </p>
-          )}
-          <div className="mt-2 flex flex-wrap gap-x-5 text-ui">
-            <Link to="/confidentialite" className={`${link} inline-flex min-h-11 items-center`}>Confidentialité</Link>
-            {LEGAL_PUBLISHED && <Link to="/conditions" className={`${link} inline-flex min-h-11 items-center`}>Conditions d'utilisation</Link>}
+        {DISCORD_PUBLIC && <Install compact={!!(data?.linked && data.discord?.lastUsedAt)} />}
+
+        {DISCORD_CONVERTS && (
+          <section aria-labelledby="discord-commandes" className="es-section" data-commandes="">
+            <h2 id="discord-commandes" className="es-groupe">Ce que fait le bot</h2>
+            <ul className="es-commandes">
+              {commands.map((c) => (
+                <li key={c.name}><span className="es-tuile-ico" aria-hidden><Icone nom={c.icon} taille="s" /></span><code>{c.name}</code><span>{c.text}</span></li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <details className="fold" data-conserve="">
+          <summary>Ce que le bot voit et conserve</summary>
+          <div className="fold-body">
+            <ul className="es-reperes">
+              <li><span className="es-tuile-ico" aria-hidden><IconShield size={16} /></span><b>Ton identifiant, tes noms et la référence de ton image Discord</b><span>mis à jour quand tu utilises le bot, avec les dates de liaison et de dernier usage. L'image passe par le site, pas par Discord.</span></li>
+              <li><span className="es-tuile-ico" aria-hidden><IconLock size={16} /></span><b>Jamais tes messages</b><span>ni ton e-mail, ni tes serveurs ; le jeton de connexion de Discord est jeté dès que ton identifiant est lu.</span></li>
+              <li><span className="es-tuile-ico" aria-hidden><IconTrash size={16} /></span><b>Délier efface tout</b><span>tout de suite, comme la suppression du compte. Tes conversions restent dans ton historique.</span></li>
+            </ul>
+            <p className="mt-4">Avant tout ajout, Discord te montre ce que le bot demande. Sur un serveur, il faut pouvoir le gérer{"\u00a0"}; ses administrateurs règlent le bot avec <code>/config</code>.</p>
+            {DISCORD_CONVERTS && (
+              <p className="mt-3">
+                {DISCORD_MEDIA
+                  ? "Le fichier arrive dans la conversation, ou par un lien personnel valable 10 minutes s'il dépasse la limite de Discord. Réponses privées par défaut\u00a0; «\u00a0Partager ici\u00a0» les montre au salon si le serveur le permet."
+                  : "Le bot donne un lien de téléchargement personnel, valable 10 minutes. Ses réponses ne sont visibles que par toi."}
+              </p>
+            )}
+            <ul className="es-liens mt-2">
+              <li><Link to="/confidentialite" className="es-lien">Confidentialité</Link></li>
+              {LEGAL_PUBLISHED && <li><Link to="/conditions" className="es-lien">Conditions d'utilisation</Link></li>}
+            </ul>
           </div>
-        </div>
-      </details>
+        </details>
+      </div>
 
       <Dialog
         open={confirm}

@@ -682,7 +682,9 @@ export function creerApp(hote: Hote, config: ConfigServeur) {
         recent.importeDans = bilan.projet;
         await sauverRecents(lire().recents.map((x) => (x.chemin === recent.chemin ? recent : x)));
         maj({ phase: "termine", message: r.deja ? "Déjà dans le projet : aucun second import." : `Importé dans « ${bilan.chutier ?? "AETHRYON"} » · ${bilan.projet ?? ""}` });
-        toast({
+        // Sur l'accueil, la carte du suivi dit déjà le résultat et porte « Moniteur source » : pas de toast par-dessus
+        // (il la recouvrait à 300 px). Ailleurs (bibliothèque, compte), le toast prévient.
+        if (lire().page !== "accueil") toast({
           type: r.horsLigne ? "attention" : "ok",
           titre: r.deja ? "Déjà dans le projet" : `Importé dans « ${bilan.chutier ?? "AETHRYON"} »`,
           texte: typo(`${recent.titre ?? nomDe(fichier.chemin)} · ${bilan.projet ?? ""}`),
@@ -1107,6 +1109,7 @@ export function creerApp(hote: Hote, config: ConfigServeur) {
       rafraichirBibliotheque: () => rafraichirBibliotheque(true),
       demanderMiniature: (id: string) => fileMiniatures.demander(id),
       importerMedias, insererTeteLecture,
+      ouvrirMoniteurSourceChemin: (chemin: string) => void ouvrirMoniteurSourceChemin(chemin),
       ouvrirMoniteurSource: (id: string) => {
         const x = mediaPar(id);
         if (x) void ouvrirMoniteurSourceChemin(x.chemin);

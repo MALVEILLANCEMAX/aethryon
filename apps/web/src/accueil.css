@@ -7,8 +7,18 @@
 /* ---- Barre minimale de l'accueil ------------------------------------------------------------------------------- */
 .s-tete--accueil { background: transparent; border-bottom-color: transparent; }
 .s-tete--accueil.is-defile { background: color-mix(in srgb, var(--eg-c-canvas) 88%, transparent); }
+/* Espace : des listes défilent sous la barre ; elle se fait presque opaque, avec le filet des pages intérieures. */
+.s-tete--espace.is-defile { background: color-mix(in srgb, var(--eg-c-canvas) 97%, transparent); border-bottom-color: var(--eg-c-line); }
 .ac-barre { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 64px; padding: 0 max(12px, 1.4vw); }
 .ac-barre-d { display: flex; align-items: center; gap: 8px; }
+/* Espace personnel (2026-11-03) : la même barre ; à gauche du menu, le nom qui ramène à l'accueil ; « Mon espace » au liseré
+   d'or, comme la page courante de la colonne. */
+.ac-barre-g { display: flex; align-items: center; gap: 18px; min-width: 0; }
+.ac-marque { min-height: 44px; padding: 0 4px; border-radius: 10px; text-decoration: none; }
+.ac-marque:hover { color: var(--eg-c-accent-text); }
+.ac-marque:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
+.ac-pilule.ac-pilule--compte[aria-current] { border-color: color-mix(in srgb, var(--eg-c-accent) 75%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 11%, var(--eg-c-canvas)); color: var(--eg-c-text); }
+.ac-pilule.ac-pilule--compte[aria-current] .eg-i { color: var(--eg-c-accent-text); }
 .ac-pilule { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 15px; border-radius: 999px;
   border: 1px solid var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 90%, transparent); color: var(--eg-c-text-2);
   font-size: 13.5px; font-weight: 500; transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms var(--eg-e-out); }
@@ -48,8 +58,10 @@
 .ac-p1 { stroke: currentColor; stroke-width: 3.1; }
 .ac-p2 { stroke: currentColor; stroke-width: 2.5; opacity: .78; }
 .ac-p3 { stroke: currentColor; stroke-width: 1.9; opacity: .55; }
-.ac-o1 { stroke: var(--eg-c-accent); stroke-width: 3.2; }
-.ac-o2 { stroke: var(--eg-c-accent); stroke-width: 2.6; opacity: .85; }
+/* « Le point décore, le pixel informe » : dans les ailes, les points d'or sont des PIXELS (un trait nul à bout carré
+   dessine un carré) — la plume se fait pixel à la pointe des rémiges, comme la chouette. */
+.ac-o1 { stroke: var(--eg-c-accent); stroke-width: 3.2; stroke-linecap: square; }
+.ac-o2 { stroke: var(--eg-c-accent); stroke-width: 2.6; opacity: .85; stroke-linecap: square; }
 /* Arrivée : chaque aile glisse depuis son coin ; puis deux respirations lentes et le repos. */
 .ac-aile--haut { animation: ac-arrivee-haut 1.1s var(--eg-e-out) both, ac-respire 9s ease-in-out 1.1s 2; }
 .ac-aile--bas { animation: ac-arrivee-bas 1.1s var(--eg-e-out) .08s both, ac-respire 9s ease-in-out 1.2s 2; }
@@ -62,20 +74,33 @@
 .ac-centre::before { content: ""; position: absolute; inset: -160px -260px; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side, color-mix(in srgb, var(--eg-c-accent) 10%, transparent), transparent 72%); /* taste-skill-ignore : halo demandé */ }
 @keyframes ac-entree { from { opacity: 0; translate: 0 10px; } }
-.ac-marque { font-family: var(--eg-f-marque, var(--eg-f-display)); font-size: 15px; letter-spacing: .34em; padding-left: .34em; color: var(--eg-c-accent-text); }
-.ac-titre { margin-top: 14px; font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w); font-size: clamp(30px, 1.25rem + 1.3vw, 40px); line-height: 1.08; letter-spacing: -0.01em; text-wrap: balance; }
-.ac-phrase { max-width: 44ch; margin-top: 12px; font-size: 17px; line-height: 1.5; color: var(--eg-c-text-2); text-wrap: pretty; }
+/* Le nom, en pixel : la signature, à la place du nom doré de l'ancien accueil. 22 px, la grande taille où Departure Mono
+   est nette (deux fois sa grille) ; deux pixels d'or l'encadrent. */
+.ac-enseigne { display: inline-flex; align-items: center; gap: 16px; font-family: var(--px-f); font-size: var(--px-2); line-height: 1; font-weight: 400; letter-spacing: .28em;
+  color: var(--eg-c-accent-text); -webkit-font-smoothing: none; font-kerning: none; }
+.ac-enseigne::before, .ac-enseigne::after { content: ""; width: calc(var(--px-u) * 2); height: calc(var(--px-u) * 2); background: var(--eg-c-accent); opacity: .7; }
+.ac-enseigne::after { margin-left: -.28em; } /* l'interlettrage suit aussi la dernière lettre : le pixel de droite revient à sa place */
+/* Le titre : calme, deux phrases, dans les proportions de l'ancien accueil (le nom, puis le titre, puis la phrase). S'il
+   doit passer sur deux lignes, il se coupe entre elles (chaque phrase est un bloc), jamais au milieu d'une. */
+.ac-titre { width: max-content; max-width: min(calc(100vw - 32px), 1040px); margin-top: 20px; font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w);
+  font-size: clamp(33px, .85rem + 2.1vw, 46px); line-height: 1.04; letter-spacing: var(--eg-f-display-ls); text-wrap: balance; }
+.ac-titre > span { display: inline-block; }
+.ac-phrase { max-width: 42ch; margin-top: 16px; font-size: 17px; line-height: 1.5; color: var(--eg-c-text-2); text-wrap: balance; }
 
 /* Le champ : fond d'un pas au-dessus du fond, liseré discret, focus doré lisible ; le bouton dans la pilule. */
 .ac-champ { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 78px; padding: 5px 5px 5px 18px; border-radius: 999px;
-  background: var(--eg-c-surface); border: 1px solid color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-line));
+  /* le liseré est une variable : la capsule de conversion (ui/pilule), qui sort de ce bord, le prolonge à l'identique */
+  --champ-bord: color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-line));
+  background: var(--eg-c-surface); border: 1px solid var(--champ-bord);
   box-shadow: 0 12px 44px -18px color-mix(in srgb, var(--eg-c-accent) 40%, transparent); /* taste-skill-ignore : halo du champ demandé */
   transition: border-color 160ms ease, box-shadow 200ms ease, outline-color 160ms ease; }
 .ac-champ-icone { flex: none; color: var(--eg-c-text-2); }
-.ac-champ:hover { border-color: var(--eg-c-line-strong); }
-.ac-champ:focus-within { border-color: var(--eg-c-accent); outline: 3px solid color-mix(in srgb, var(--eg-c-accent) 24%, transparent); outline-offset: 1px;
+.ac-champ:hover { --champ-bord: var(--eg-c-line-strong); }
+.ac-champ:focus-within { --champ-bord: var(--eg-c-accent); outline: 3px solid color-mix(in srgb, var(--eg-c-accent) 24%, transparent); outline-offset: 1px;
   box-shadow: 0 14px 52px -14px color-mix(in srgb, var(--eg-c-accent) 55%, transparent); }
-.ac-champ[data-etat="refus"] { border-color: var(--eg-c-err); }
+.ac-champ[data-etat="refus"] { --champ-bord: var(--eg-c-err); }
+/* Capsule sortie : l'anneau de focus du champ couperait sa jonction ; le liseré doré suffit à dire le focus. */
+.ac-champ[data-pilule]:focus-within { outline: none; }
 .ac-champ input { flex: 1; min-width: 0; height: 48px; border: 0; background: transparent; color: var(--eg-c-text); font-size: 17px; }
 .ac-champ input::placeholder { color: var(--eg-c-text-2); }
 .ac-champ input:focus { outline: none; }
@@ -97,7 +122,21 @@
 .ac-chouette { position: absolute; top: 0; right: 208px; display: block; line-height: 0; translate: 0 calc(-100% + 3px); pointer-events: none; }
 .ac-chouette svg { display: block; overflow: visible; pointer-events: visiblePainted; }
 
-.ac-formats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 16px; }
+/* Les trois formats : UN sélecteur. La glissière au liseré d'or va se placer sous le format choisi (220 ms) : on voit le
+   choix changer. Chaque format garde sa cible de 44 px. */
+.ac-formats { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: min(324px, 100%); margin-top: 16px; padding: 4px; border-radius: 999px;
+  border: 1px solid var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); }
+.ac-formats-glissiere { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / 3); border-radius: 999px; pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--eg-c-accent) 75%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 11%, var(--eg-c-canvas));
+  transition: translate 220ms var(--eg-e-out); }
+.ac-formats[data-choix="mp3"] .ac-formats-glissiere { translate: 100% 0; }
+.ac-formats[data-choix="gif"] .ac-formats-glissiere { translate: 200% 0; }
+.ac-formats .ac-format { position: relative; justify-content: center; padding: 0 10px; border-color: transparent; background: none; }
+.ac-formats .ac-format:hover:not(:disabled) { border-color: transparent; color: var(--eg-c-text); }
+.ac-formats .ac-format[aria-pressed="true"] { border-color: transparent; background: none; }
+.ac-formats .ac-format:not([aria-pressed="true"]) b { color: var(--eg-c-text-2); transition: color 160ms ease; }
+.ac-formats .ac-format:not([aria-pressed="true"]):hover b { color: var(--eg-c-text); }
+.ac-formats .ac-format:not([aria-pressed="true"]) .eg-i { color: var(--eg-c-text-3); }
 .ac-format { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px 0 13px; border-radius: 999px; border: 1px solid var(--eg-c-line);
   background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); color: var(--eg-c-text-2); font-size: 13.5px;
   transition: border-color 160ms ease, color 160ms ease, background-color 160ms ease, transform 160ms var(--eg-e-out); }
@@ -162,8 +201,9 @@
   color: var(--eg-c-text); font-size: 14px; font-weight: 600; white-space: nowrap;
   transition: background-color 160ms ease, border-color 160ms ease, transform 160ms var(--eg-e-out); }
 .ac-bouton .eg-i { color: var(--eg-c-accent-text); }
-.ac-bouton:hover { background: color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-canvas)); border-color: var(--eg-c-accent); }
-.ac-bouton:active { transform: scale(.97); }
+.ac-bouton:hover:not(:disabled) { background: color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-canvas)); border-color: var(--eg-c-accent); }
+.ac-bouton:active:not(:disabled) { transform: scale(.97); }
+.ac-bouton:disabled { opacity: .55; cursor: not-allowed; }
 .ac-bouton:focus-visible, .ac-lien:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 3px; }
 .ac-bouton--second { border-color: var(--eg-c-line-strong); background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); }
 .ac-bouton--second:hover { border-color: var(--eg-c-text-2); background: var(--eg-c-surface); }
@@ -173,13 +213,24 @@
 .ac-note { font-size: 13px; line-height: 1.5; color: var(--eg-c-text-2); }
 .ac-progression { display: grid; gap: 12px; }
 .ac-points { display: flex; justify-content: space-between; align-items: center; height: 12px; }
-.ac-points span { width: 5px; height: 5px; border-radius: 50%; background: color-mix(in srgb, var(--eg-c-text) 22%, transparent); transition: background-color 240ms ease; }
+/* La progression est une information : des pixels carrés (le point rond reste au décor). */
+.ac-points span { width: 5px; height: 5px; background: color-mix(in srgb, var(--eg-c-text) 22%, transparent); transition: background-color 240ms ease; }
 .ac-points span[data-on] { background: var(--eg-c-accent); }
 .ac-points span[data-suivant] { animation: ac-attente 1s ease-in-out infinite alternate; }
 @keyframes ac-attente { to { background: color-mix(in srgb, var(--eg-c-accent) 60%, transparent); } }
 .ac-progression-ligne { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--eg-c-text); }
 .ac-progression .ac-lien { justify-self: start; }
-.ac-resultat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 14px; align-items: center; }
+.ac-resultat { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+.ac-fichier { position: relative; display: block; width: 42px; height: 48px; }
+.ac-fichier svg { display: block; overflow: visible; }
+.ac-fichier-fond { fill: var(--eg-c-raised); }
+.ac-fichier-trait { fill: var(--eg-c-text-2); }
+.ac-fichier-coche { fill: var(--eg-c-accent); }
+.ac-fichier-fmt { position: absolute; left: 6px; right: 9px; bottom: 9px; text-align: center; font-family: var(--px-f); font-size: var(--px-1); line-height: 1;
+  color: var(--eg-c-accent-text); -webkit-font-smoothing: none; font-kerning: none; }
+/* Il arrive par trois sauts d'un pixel, comme la chouette. */
+.ac-resultat .ac-fichier { animation: ac-fichier 300ms steps(3, end) 80ms both; }
+@keyframes ac-fichier { from { translate: 0 -9px; opacity: 0; } 34% { opacity: 1; } }
 .ac-actions--plein { grid-column: 1 / -1; }
 .ac-resultat .ac-note { grid-column: 1 / -1; }
 .ac-echec { display: grid; gap: 12px; }
@@ -270,6 +321,9 @@
   .ac-forfait-court { display: inline; }
 }
 @media (max-width: 560px) {
+  .ac-marque { display: none; } /* téléphone : le panneau du menu mène à l'accueil (« Nouvelle conversion ») */
+  .ac-enseigne { gap: 14px; letter-spacing: .26em; }
+  .ac-enseigne::after { margin-left: -.26em; }
   .ac-barre { padding: 0 10px; }
   .ac-barre-d { gap: 6px; }
   .ac-pilule { padding: 0 12px; }
@@ -277,8 +331,8 @@
   .ac-aile { width: 520px; opacity: .3; }
   .ac-aile--haut { top: -30px; right: -190px; }
   .ac-aile--bas { bottom: -40px; left: -200px; }
-  .ac-titre { font-size: 30px; }
-  .ac-phrase { font-size: 16px; }
+  .ac-titre { margin-top: 18px; font-size: clamp(32px, 9vw, 38px); }
+  .ac-phrase { margin-top: 14px; font-size: 16px; }
   .ac-champ { margin-top: 60px; padding-left: 16px; } /* la chouette (40 px au-dessus du bord) ne touche jamais la phrase */
   .ac-chouette { right: 132px; translate: 0 calc(-100% + 2px); }
   .ac-champ .ac-chouette svg { width: 40px; height: 40px; } /* 2 px par point */
@@ -293,10 +347,14 @@
 
 /* ---- Mouvement réduit : tout est en place, rien ne glisse, ne respire ni ne saute -------------------------------- */
 :is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.ac-aile, .ac-centre) { animation: none; }
+:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) .ac-formats-glissiere { transition: none; }
+:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.ac-resultat .ac-fichier, .ac-points span[data-suivant]) { animation: none; }
 :is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) .ac-veille { animation-duration: 2.4s; }
 :is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.ac-panneau, .ac-panneau::backdrop) { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-eg-motion-explicite="1"]) :is(.ac-aile, .ac-centre) { animation: none; }
+  :root:not([data-eg-motion-explicite="1"]) .ac-formats-glissiere { transition: none; }
+  :root:not([data-eg-motion-explicite="1"]) :is(.ac-resultat .ac-fichier, .ac-points span[data-suivant]) { animation: none; }
   :root:not([data-eg-motion-explicite="1"]) .ac-veille { animation-duration: 2.4s; }
   :root:not([data-eg-motion-explicite="1"]) :is(.ac-panneau, .ac-panneau::backdrop) { transition: none; }
 }

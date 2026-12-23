@@ -35,7 +35,7 @@ export function Apercu({ id, lateral, onFermer }: { id: string; lateral: boolean
     return (
       <aside class={`apercu${lateral ? " apercu--lateral" : ""}`}>
         <div class="apercu__barre">
-          <BoutonIcone icone="chevron-left" libelle="Retour à la bibliothèque" onClick={onFermer} />
+          <BoutonIcone icone="arrow-left" libelle="Retour à la bibliothèque" onClick={onFermer} />
           <span class="c3">Média disparu de la bibliothèque.</span>
         </div>
       </aside>
@@ -69,10 +69,10 @@ export function Apercu({ id, lateral, onFermer }: { id: string; lateral: boolean
     >
       <div class="apercu__barre">
         {lateral ? <b class="apercu__lib">Aperçu</b> : (
-          <button type="button" class="retour" onClick={onFermer}>
-            <Icone nom="chevron-left" taille={16} />
-            Bibliothèque
-          </button>
+          <>
+            <BoutonIcone icone="arrow-left" libelle="Retour à la bibliothèque" onClick={onFermer} />
+            <b class="apercu__lib">Aperçu</b>
+          </>
         )}
         <span class="grow" />
         {rang >= 0 && <span class="c3 micro tab">{rang + 1} sur {visibles.length}</span>}
@@ -105,18 +105,20 @@ export function Apercu({ id, lateral, onFermer }: { id: string; lateral: boolean
           </Bouton>
           <p class="cible petit c3">{projet ? <>dans {nomChutier} · <b>{projet.nom}</b></> : "Aucun projet ouvert dans Premiere."}</p>
           <div class="apercu__actions">
-            <Bouton petit icone="frame-fwd" desactive={!pret || !projet?.sequenceActive} raison={!projet?.sequenceActive ? "Aucune séquence active" : "Fichier indisponible"} onClick={() => void actions.insererTeteLecture(m.id)}>
+            <Bouton bloc icone="frame-fwd" desactive={!pret || !projet?.sequenceActive} raison={!projet?.sequenceActive ? "Aucune séquence active" : "Fichier indisponible"} onClick={() => void actions.insererTeteLecture(m.id)}>
               Insérer à la tête de lecture
             </Bouton>
-            <Bouton petit variante="discret" icone="monitor" desactive={!pret} onClick={() => actions.ouvrirMoniteurSource(m.id)}>Moniteur source</Bouton>
-            <Bouton petit variante="discret" icone="reveal" desactive={m.etatSource === "introuvable"} onClick={() => actions.afficherDansExplorateur(m.chemin)}>Explorateur</Bouton>
-            <Bouton petit variante="discret" icone="copy" onClick={() => actions.copierChemin(m.chemin)}>Copier le chemin</Bouton>
+          </div>
+          <div class="apercu__outils" role="group" aria-label="Autres actions">
+            <button type="button" class="outil" aria-disabled={!pret ? "true" : undefined} onClick={pret ? () => actions.ouvrirMoniteurSource(m.id) : undefined} title="Ouvrir dans le Moniteur source"><Icone nom="monitor" taille={16} /><span>Moniteur</span></button>
+            <button type="button" class="outil" aria-disabled={m.etatSource === "introuvable" ? "true" : undefined} onClick={m.etatSource === "introuvable" ? undefined : () => actions.afficherDansExplorateur(m.chemin)} title="Afficher dans l’Explorateur"><Icone nom="reveal" taille={16} /><span>Explorateur</span></button>
+            <button type="button" class="outil" onClick={() => actions.copierChemin(m.chemin)} title="Copier le chemin du fichier"><Icone nom="copy" taille={16} /><span>Chemin</span></button>
           </div>
           <dl class="kv">
             {m.type === "video" && <Kv k="Vidéo" v={[m.codecVideo ? CODECS[m.codecVideo.toLowerCase()] || m.codecVideo.toUpperCase() : null, definition(m.largeur, m.hauteur), m.ips ? `${Math.round(m.ips)} i/s` : null].filter(Boolean).join(" · ") || "non mesuré"} />}
             {m.type !== "image" && <Kv k="Audio" v={m.codecAudio ? CODECS[m.codecAudio.toLowerCase()] || m.codecAudio.toUpperCase() : "non mesuré"} />}
             {m.type === "image" && <Kv k="Image" v={definition(m.largeur, m.hauteur) || "non mesurée"} />}
-            <Kv k="Premiere" v={m.premiereCompatible === false ? "Format non pris en charge" : m.premiereCompatible === true ? "Prêt : importé tel quel" : "Dépend du codec (non mesuré)"} classe={m.premiereCompatible === false ? "st-erreur" : m.premiereCompatible ? "st-importe" : ""} />
+            <Kv k="Premiere" v={m.premiereCompatible === false ? "Format non pris en charge" : m.premiereCompatible === true ? "Prêt : s’importe tel quel" : "Dépend du codec (non mesuré)"} classe={m.premiereCompatible === false ? "st-erreur" : m.premiereCompatible ? "st-importe" : ""} />
             {m.origine?.plateforme && <Kv k="Origine" v={NOM_PLATEFORME[(m.origine.plateforme === "x" ? "twitter" : m.origine.plateforme) as Plateforme] || m.origine.plateforme} />}
             {m.ajouteLe && <Kv k="Ajouté" v={dateRelative(m.ajouteLe)} />}
             <Kv k="Fichier" v={m.chemin} mono />

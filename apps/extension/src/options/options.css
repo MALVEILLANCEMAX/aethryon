@@ -1,11 +1,14 @@
-/* AETHRYON — page de réglages (onglet), en Égide (3.9.0). Feuilles liées avant celle-ci : egide/genere/egide.css (jetons,
-   six thèmes, polices, composants, éditeur de thèmes) et egide/extension.css (boutons, segments, interrupteurs…). Ici :
-   mise en page, lignes de réglage, apparence, notice sur les données. Marges ≥ 16 px à toute largeur. */
+/* AETHRYON — page de réglages (onglet), en Égide (3.9.0), au thème « les ailes » du site (3.10.0, docs/DESIGN.md § 0).
+   Feuilles liées avant celle-ci : egide/genere/egide.css (jetons, six thèmes, polices, composants, éditeur de thèmes) et
+   egide/extension.css (pilules, cartes à couture de points, ailes, chouette pixel, tuiles…). Ici : mise en page, lignes
+   de réglage, apparence, notice sur les données. Marges ≥ 16 px à toute largeur. */
 
 html.options { scroll-padding-top: 80px; }
 
 /* En-tête */
-.opt-bar { position: sticky; top: 0; z-index: 10; border-bottom: var(--eg-b-fine) solid var(--eg-c-line); background: var(--eg-c-surface); }
+.opt-bar { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--eg-c-canvas) 88%, transparent); backdrop-filter: blur(8px); }
+.opt-bar::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 3px; opacity: .6; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--eg-c-text) 38%, transparent) 1px, transparent 1.4px) 0 50% / 7px 3px repeat-x; }
 .opt-bar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 760px; min-height: 60px; margin: 0 auto; padding: 0 max(16px, 3vw); }
 .options .brand { display: flex; align-items: center; margin: 0; }
 .options .brand .eg-chouette { width: 26px; height: 26px; }
@@ -21,14 +24,22 @@ html.options { scroll-padding-top: 80px; }
 .save-status[data-tone="bad"] { background: var(--eg-c-err-soft); border-color: var(--eg-c-err); color: var(--eg-c-err); }
 .save-status:empty { padding: 0; }
 
-/* Contenu */
+/* Contenu (devant les ailes, calque fixe derrière : extension.css) */
+.opt-main, .opt-foot { position: relative; z-index: 1; }
 .opt-main { max-width: 760px; margin: 0 auto; padding: 36px max(16px, 3vw) 8px; }
 .opt-intro { margin-bottom: 28px; }
 .opt-intro .display { font-size: var(--eg-fs-d-m); }
 .lead { max-width: 52ch; margin-top: 10px; color: var(--eg-c-text-2); font-size: var(--eg-fs-m); }
 
 .group { margin-top: 28px; }
-.group-title { margin: 0 0 10px 4px; font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w); letter-spacing: var(--eg-f-display-ls); font-size: var(--eg-fs-l); color: var(--eg-c-text); }
+.group-title { display: flex; align-items: center; gap: 12px; margin: 0 0 10px 4px; font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w); letter-spacing: var(--eg-f-display-ls); font-size: var(--eg-fs-l); color: var(--eg-c-text); }
+/* le titre de groupe se prolonge d'un fil de points (la trame des ailes, comme les groupes du panneau du site) */
+.group-title::after { content: ""; flex: 1; height: 3px; opacity: .7; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--eg-c-text) 38%, transparent) 1px, transparent 1.4px) 0 50% / 7px 3px repeat-x; }
+/* la chouette se pose sur la carte « Apparence » : le titre lui laisse la place à droite */
+#apparence .group-title { margin-right: 120px; min-height: 40px; }
+#apparence { margin-top: 44px; }
+.row-tuile { display: grid; place-items: center; flex: none; }
 .rows { padding: 4px 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 60px; padding: 14px 20px; }
 .row + .row { border-top: var(--eg-b-fine) solid var(--eg-c-line); }
@@ -39,7 +50,7 @@ html.options { scroll-padding-top: 80px; }
 p.row-desc.row-text { margin: 0; }
 .row-sub { min-height: 52px; padding-top: 10px; padding-bottom: 10px; }
 .row-sub .row-label { flex: 1; font-weight: 500; }
-.pf-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: var(--eg-r-control); background: var(--eg-c-raised); color: var(--eg-c-text); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
+.pf-icon { display: inline-grid; place-items: center; width: 30px; height: 30px; flex: none; border-radius: 50%; background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); color: var(--eg-c-text-2); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
 .row-sub:has(.switch:disabled) .row-label { color: var(--eg-c-text-3); }
 .row-foot { padding: 4px 20px 14px; font-size: var(--eg-fs-xs); color: var(--eg-c-text-2); }
 .row-foot:empty { display: none; }
@@ -52,14 +63,14 @@ p.row-desc.row-text { margin: 0; }
 .themes-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 16px 20px; border: 0; }
 .theme-opt { position: relative; display: grid; cursor: pointer; }
 .theme-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
-.theme-card { display: grid; gap: 8px; padding: 10px; border-radius: var(--eg-r-control); border: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-raised); transition: border-color var(--eg-d-court) ease, transform var(--eg-d-micro) var(--eg-e-out); }
-.theme-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; height: 64px; border-radius: max(calc(var(--eg-r-control) - 2px), 2px); background: var(--eg-c-canvas); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
+.theme-card { display: grid; gap: 8px; padding: 10px; border-radius: 18px; border: var(--eg-b-fine) solid var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); transition: border-color var(--eg-d-court) ease, transform var(--eg-d-micro) var(--eg-e-out); }
+.theme-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 8px; height: 64px; border-radius: 12px; background: var(--eg-c-canvas); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
 .theme-preview i { border-radius: 4px; background: var(--eg-c-surface); }
 .theme-preview i:nth-child(2) { background: var(--eg-c-accent); }
 .theme-preview i:nth-child(3) { grid-column: 1 / -1; background: var(--eg-c-thread); height: 3px; align-self: end; }
 .theme-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; font-size: var(--eg-fs-s); color: var(--eg-c-text); }
 .theme-opt .tick { color: var(--eg-c-accent-text); opacity: 0; transition: opacity var(--eg-d-court) ease; }
-.theme-opt input:checked + .theme-card { border-color: var(--eg-c-accent-text); box-shadow: inset 0 0 0 .5px var(--eg-c-accent-text); }
+.theme-opt input:checked + .theme-card { border-color: color-mix(in srgb, var(--eg-c-accent) 75%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 11%, var(--eg-c-canvas)); box-shadow: none; }
 .theme-opt input:checked + .theme-card .tick { opacity: 1; }
 .theme-opt input:focus-visible + .theme-card { outline: var(--eg-b-focus) solid var(--eg-c-focus); outline-offset: var(--eg-b-focus-decalage); }
 .theme-opt input:active + .theme-card { transform: scale(calc(1 - .02 * var(--eg-move))); }
@@ -80,9 +91,9 @@ p.row-desc.row-text { margin: 0; }
 .facts { display: grid; gap: 4px 0; }
 .facts dt { position: relative; margin-top: 8px; padding-left: 18px; font-size: var(--eg-fs-s); font-weight: 650; color: var(--eg-c-text); }
 .facts dt:first-child { margin-top: 0; }
-.facts dt::before { content: ""; position: absolute; top: .5em; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--eg-c-thread); }
+.facts dt::before { content: ""; position: absolute; top: .5em; left: 2px; width: 7px; height: 7px; border-radius: 50%; background: var(--eg-c-accent); }
 .facts dd { margin: 0; padding-left: 18px; font-size: var(--eg-fs-s); color: var(--eg-c-text-2); }
-.rights { padding: 10px 12px; border-radius: var(--eg-r-control); background: var(--eg-c-accent-soft); color: var(--eg-c-text); font-size: var(--eg-fs-s); }
+.rights { padding: 12px 16px; border-radius: 16px; background: var(--eg-c-accent-soft); color: var(--eg-c-text); font-size: var(--eg-fs-s); }
 .consent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .consent-actions .confirm { width: 100%; }
 .prose .row-desc { margin: 0; }
@@ -101,6 +112,8 @@ p.row-desc.row-text { margin: 0; }
   .seg-fixed, .select-fixed, .seg-fixed.seg-dest { width: 100%; }
   .row-foot { padding: 4px 16px 14px; }
   .themes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 14px 16px; }
+  #apparence .group-title { margin-right: 96px; }
+  #carte-apparence[data-perchoir="60"] > .px-chouette { right: 20px; }
   .editor-toggle { margin: 0 16px 14px; }
   .editor-host { padding: 0 16px 16px; }
 }

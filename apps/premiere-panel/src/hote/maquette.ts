@@ -142,7 +142,7 @@ export function creerHoteMaquette(): Hote & { simulerDepotProjet(chemin: string)
       // ?serveur=ferme : connexion pas encore ouverte (comme la production tant que le compte n'est pas déployé).
       if (q.get("serveur") === "ferme") return repondre(404, { error: "premiere_closed", message: "La connexion de Premiere Pro n'est pas encore ouverte sur ce serveur." });
       pollsJeton = 0;
-      return repondre(200, { codeAppareil: "maquette-appareil-0000000000000000000000000", codeUtilisateur: "KXRT-7Q2M", urlVerification: "https://raccourci.malvu.fr/premiere/connecter", expireDans: 600, intervalle: 1 });
+      return repondre(200, { codeAppareil: "maquette-appareil-0000000000000000000000000", codeUtilisateur: "KXRT-7Q2M", urlVerification: "https://aethryon.fr/premiere/connecter", expireDans: 600, intervalle: 1 });
     }
     if (p === "/api/premiere/jeton") {
       pollsJeton++;

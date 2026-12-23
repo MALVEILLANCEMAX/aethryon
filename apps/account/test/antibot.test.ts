@@ -349,7 +349,7 @@ test("migration 016 : tables créées, retour arrière propre, remontée", async
     assert.ok(appliedVersions(db).includes(16));
     await t.h.s.antibot.flush();
     t.h.s.antibot.stop();
-    migrateDown(db, 1);
+    migrateDown(db, 2); // Premium+ (017) est au-dessus
     assert.ok(!appliedVersions(db).includes(16));
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name LIKE 'ytc_security%'").get()!.n, 0);
     migrateUp(db);

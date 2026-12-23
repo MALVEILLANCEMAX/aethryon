@@ -9,6 +9,12 @@
 // page de réglages (une seule source). Vérifiée par tests/unit/consent.test.ts.
 // 2 (V3, 2026-10-15) : extraits, GIF, image de la vidéo, miniature, lien « Ouvrir dans Tools ».
 export const CONSENT_VERSION = 2;
+
+// Noms d'hôte affichés dans la notice : dérivés des adresses de la construction (production : aethryon.fr et
+// api.aethryon.fr ; développement : l'adresse de la pile d'essai), jamais écrits en dur.
+const hoteDe = (url: string): string => { try { return new URL(url).host; } catch { return url; } };
+const SITE_HOTE = hoteDe(__SITE_BASE__);
+const API_HOTE = hoteDe(__API_BASE__);
 export const CONSENT_KEY = "consent";
 
 export interface ConsentRecord { version: number; at: string }
@@ -27,12 +33,12 @@ export const DISCLOSURE: readonly DisclosureItem[] = [
   {
     id: "connexion",
     title: "Envoyé à la connexion",
-    text: `Au site AETHRYON (raccourci.malvu.fr)${NB}: le nom de l'appareil, c'est-à-dire le navigateur et le système (par exemple «${NB}Chrome · Windows${NB}»), affiché dans «${NB}Mes jetons${NB}», puis un code de connexion à usage unique et sa preuve (PKCE). Ensuite, avec la clé${NB}: la lecture de ton quota et de tes 5 dernières conversions, et la révocation de la clé quand tu te déconnectes. Si la connexion n'aboutit pas (fenêtre fermée, page qui ne se charge pas), l'extension vérifie seulement si la page du site répond, pour t'en dire la raison.`,
+    text: `Au site AETHRYON (${SITE_HOTE})${NB}: le nom de l'appareil, c'est-à-dire le navigateur et le système (par exemple «${NB}Chrome · Windows${NB}»), affiché dans «${NB}Mes jetons${NB}», puis un code de connexion à usage unique et sa preuve (PKCE). Ensuite, avec la clé${NB}: la lecture de ton quota et de tes 5 dernières conversions, et la révocation de la clé quand tu te déconnectes. Si la connexion n'aboutit pas (fenêtre fermée, page qui ne se charge pas), l'extension vérifie seulement si la page du site répond, pour t'en dire la raison.`,
   },
   {
     id: "conversion",
     title: "Envoyé quand tu télécharges ou crées un extrait",
-    text: `Au serveur de conversion AETHRYON (api.malvu.fr)${NB}: le lien canonique de la vidéo que tu as choisie, le format (MP4 ou MP3), la qualité ou le débit, pour X le numéro de la vidéo dans la publication, et pour un extrait son début et sa fin en secondes (pour un GIF, la demande de le tirer de l'extrait). Puis le suivi de la conversion, son annulation si tu la demandes, et le téléchargement du fichier converti par ton navigateur (avant une relance, une requête d'un octet vérifie que le fichier est encore là). «${NB}Ouvrir dans Tools${NB}» envoie au site AETHRYON l'identifiant du fichier déjà converti, pour l'ouvrir dans l'éditeur. La clé voyage dans l'en-tête des requêtes, jamais dans une adresse.`,
+    text: `Au serveur de conversion AETHRYON (${API_HOTE})${NB}: le lien canonique de la vidéo que tu as choisie, le format (MP4 ou MP3), la qualité ou le débit, pour X le numéro de la vidéo dans la publication, et pour un extrait son début et sa fin en secondes (pour un GIF, la demande de le tirer de l'extrait). Puis le suivi de la conversion, son annulation si tu la demandes, et le téléchargement du fichier converti par ton navigateur (avant une relance, une requête d'un octet vérifie que le fichier est encore là). «${NB}Ouvrir dans Tools${NB}» envoie au site AETHRYON l'identifiant du fichier déjà converti, pour l'ouvrir dans l'éditeur. La clé voyage dans l'en-tête des requêtes, jamais dans une adresse.`,
   },
   {
     id: "page",
@@ -52,7 +58,7 @@ export const DISCLOSURE: readonly DisclosureItem[] = [
   {
     id: "mise-a-jour",
     title: "Vérification de mise à jour",
-    text: `Au plus toutes les 12${NB}heures, l'extension lit le fichier public latest.json sur raccourci.malvu.fr, sans clé ni donnée de compte, pour te signaler une nouvelle version. Elle ne télécharge et n'installe jamais rien d'elle-même.`,
+    text: `Au plus toutes les 12${NB}heures, l'extension lit le fichier public latest.json sur ${SITE_HOTE}, sans clé ni donnée de compte, pour te signaler une nouvelle version. Elle ne télécharge et n'installe jamais rien d'elle-même.`,
   },
   {
     id: "jamais",

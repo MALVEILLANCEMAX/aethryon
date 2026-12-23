@@ -138,15 +138,18 @@ export const Timeline = forwardRef<TimelineHandle, Props>(function Timeline(p, r
       r.clearRect(0, 0, w, rh);
       const step = STEPS.find((s) => s * pxPerS >= 72) ?? 3600;
       const minor = step / 5;
-      r.fillStyle = "rgba(179,169,153,0.55)";
+      // Encre et police du thème (Pixel Atelier : les temps en Geist Mono), lues sur la toile de la règle elle-même.
+      const cs = getComputedStyle(rc);
+      r.fillStyle = cs.getPropertyValue("--eg-c-text-3").trim() || "#8E887C";
+      r.globalAlpha = 0.6;
       for (let t = Math.floor(t0 / minor) * minor; t <= t1 + minor; t += minor) {
         const x = (t / d) * total - left;
         if (x < -1 || x > w + 1) continue;
         const major = Math.abs(t / step - Math.round(t / step)) < 1e-6;
         r.fillRect(Math.round(x), major ? rh - 9 : rh - 5, 1, major ? 9 : 5);
       }
-      r.fillStyle = "rgba(179,169,153,0.95)";
-      r.font = "500 10.5px 'Hanken Grotesk', system-ui, sans-serif";
+      r.globalAlpha = 1;
+      r.font = `500 10px ${cs.fontFamily}`;
       r.textBaseline = "top";
       for (let t = Math.floor(t0 / step) * step; t <= t1 + step; t += step) {
         const x = (t / d) * total - left;

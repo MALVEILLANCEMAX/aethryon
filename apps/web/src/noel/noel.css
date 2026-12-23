@@ -1,0 +1,87 @@
+/* Décor de Noël (src/lib/noel.ts, noel/amorce.js) : tout est derrière [data-saison="noel"], posé sur <html> avant le premier
+   rendu. Hors de cette période, cette feuille ne fait rien. Aucune animation sans fin : la guirlande clignote quelques
+   fois, la neige s'arrête, puis la page se repose. En dernier dans main.tsx : elle prime. */
+
+/* ---- La nuit de sapin : le thème par défaut seulement (Obsidian). Les autres thèmes gardent leurs couleurs. Mêmes clartés
+   qu'Obsidian, teinte verte : les contrastes restent ceux du socle (contrôlés par scripts/lisibilite.mjs). */
+:root[data-saison="noel"][data-eg-theme="obsidian"] {
+  --eg-c-canvas: #0B1613;
+  --eg-c-surface: #11201B;
+  --eg-c-raised: #182A24;
+  --eg-c-sunken: #07100D;
+  --eg-c-line: #243A32;
+  --eg-c-line-strong: #365247;
+  --eg-c-control: #6C7A70;
+  --eg-c-text: #F1ECE1;
+  --eg-c-text-2: #B1B2A4;
+  --eg-c-text-3: #929687;
+  --eg-c-hover: #1F342C;
+  --eg-c-accent-soft: #2B3122;
+  --eg-c-ok-soft: #1A332A;
+  --eg-c-err-soft: #33241F;
+}
+:root[data-saison="noel"] { --no-rouge: #d2493c; --no-vert: #6fae84; --no-or: #e0b765; }
+
+/* ---- Textes de saison : les deux versions sont dans le HTML pré-rendu, la bonne se montre sans attendre JavaScript. */
+.en-noel { display: none; }
+[data-saison="noel"] .en-noel { display: inline; }
+[data-saison="noel"] .hors-noel { display: none; }
+
+/* ---- La guirlande : sous le bandeau, au ras de la barre (10 px : l'espace libre au-dessus des pilules de 44 px). */
+[data-saison="noel"] :is(.ac-barre, .s-tete-barre) { position: relative; }
+[data-saison="noel"] .s-tete > nav::before, [data-saison="noel"] .s-tete > nav::after {
+  content: ""; position: absolute; top: 0; left: 50%; width: 100vw; height: 10px; translate: -50% 0; pointer-events: none;
+  background: url("./guirlande.svg") 50% 0 / 56px 10px repeat-x; image-rendering: pixelated;
+}
+/* L'éclat : une ampoule sur deux, tuile double. */
+[data-saison="noel"] .s-tete > nav::after { background-image: url("./guirlande-eclat.svg"); background-size: 112px 10px; opacity: 0; animation: no-eclat 1.8s steps(1, end) .6s 8; }
+@keyframes no-eclat { 0% { opacity: .95; } 50% { opacity: 0; } }
+/* Le filet d'or du bandeau laisse la place à la guirlande. */
+[data-saison="noel"] .s-bandeau { background: #4a1814; }
+[data-saison="noel"] .s-bandeau :is(.s-bandeau-ligne, .s-bandeau-fermer) { color: #f6efe3; }
+[data-saison="noel"] .s-bandeau :is(.s-bandeau-pastille, .s-bandeau-icone, .s-bandeau-lien) { color: #f0cf8e; }
+[data-saison="noel"] .s-bandeau-pastille { border-color: #b98a4a; }
+[data-saison="noel"] .s-bandeau .icone-produit .ip-or { fill: #e0b765; }
+@media (hover: hover) and (pointer: fine) { [data-saison="noel"] .s-bandeau-fermer:hover { color: #fff; background: #66241e; } }
+
+/* ---- L'accueil */
+.no-neige { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; color: var(--eg-c-text); }
+/* Les pixels d'or des ailes : des lumières, rouges et or ; elles clignotent un moment, puis restent allumées. */
+/* L'aile garde sa douceur (.38 en tout) ; seules les lumières ressortent. */
+[data-saison="noel"] .ac-aile { opacity: .9; }
+[data-saison="noel"] .ac-p1 { opacity: .42; }
+[data-saison="noel"] .ac-p2 { opacity: .33; }
+[data-saison="noel"] .ac-p3 { opacity: .23; }
+[data-saison="noel"] .ac-o1 { stroke: var(--no-rouge); animation: no-lueur 2.4s steps(1, end) 1.4s 6; }
+[data-saison="noel"] .ac-o2 { stroke: var(--no-or); opacity: 1; animation: no-lueur 2.4s steps(1, end) 2.6s 6; }
+@keyframes no-lueur { 0% { opacity: .3; } 50% { opacity: 1; } }
+[data-saison="noel"] .ac-enseigne::before { background: var(--no-rouge); opacity: 1; }
+[data-saison="noel"] .ac-enseigne::after { background: var(--no-vert); opacity: 1; }
+
+/* La neige posée sur le champ : sur la partie droite de la pilule, de part et d'autre de la chouette. */
+.no-posee { position: absolute; inset: 0; pointer-events: none; }
+.no-tas { position: absolute; top: -12px; display: block; fill: #f6f3ea; }
+.no-cran { animation: no-pose 1ms linear both; }
+.no-cran--1 { animation-delay: 3.5s; }
+.no-cran--2 { animation-delay: 8s; }
+.no-cran--3 { animation-delay: 14s; }
+.no-tas--g { left: 34px; }
+.no-tas--m { left: 39%; }
+.no-tas--d { right: 74px; }
+@keyframes no-pose { from { opacity: 0; } to { opacity: 1; } }
+/* Thèmes clairs : la neige est bleu-gris (blanche, elle disparaîtrait ; à l'encre, elle ferait de la cendre). */
+:root:is([data-eg-theme="ivory"], [data-eg-theme="minimal"]) .no-neige { color: #6f8d9b; }
+:root:is([data-eg-theme="ivory"], [data-eg-theme="minimal"]) .no-tas { fill: #c3d3da; }
+@media (max-width: 640px) { .no-tas--m { display: none; } .no-tas--d { right: 40px; } }
+
+/* ---- Le réglage : une ligne du menu du thème et du panneau. */
+.no-pastille { display: grid; place-items: center; flex: none; width: 22px; height: 22px; }
+.no-pastille svg { display: block; }
+.ac-theme--noel { grid-column: 1 / -1; }
+.s-tete-themes .no-reglage { grid-column: 1 / -1; }
+
+/* Mouvement réduit (système ou réglage Égide) : tout est posé d'emblée. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-eg-motion-explicite="1"]) :is(.ac-o1, .ac-o2, .no-cran), :root:not([data-eg-motion-explicite="1"]) .s-tete > nav::after { animation: none; }
+}
+:root:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.ac-o1, .ac-o2, .no-cran), :root:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) .s-tete > nav::after { animation: none; }

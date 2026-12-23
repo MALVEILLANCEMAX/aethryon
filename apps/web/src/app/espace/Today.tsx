@@ -1,30 +1,33 @@
-// « Aujourd'hui » : le quota du jour (unités réelles, remise à zéro au minuit de Paris calculé par le
-// serveur), la dernière conversion suivie en direct avec la chouette, et l'état du service en tête (une pastille ;
-// son message seulement quand tout ne va pas bien). Les jetons, l'offre et la sécurité sont dans la vue d'ensemble
-// (Ensemble.tsx). Aucune donnée inventée : tant qu'une valeur n'est pas arrivée, un emplacement de chargement la
-// remplace.
+// « Aujourd'hui » : le quota du jour (unités réelles, remise à zéro au minuit de Paris calculé par le serveur), la
+// dernière conversion suivie en direct, et l'état du service en tête (une pastille ; son message seulement quand tout ne
+// va pas bien). La carte de l'accueil, dans l'espace : couture de points d'or, frise de points pour le quota, et la
+// chouette pixel posée sur le bord, dont l'émotion suit la dernière conversion RÉELLE (elle se concentre pendant une
+// conversion, se réjouit d'une conversion terminée, s'attriste d'un échec, et sinon regarde et finit par s'endormir).
+// Aucune donnée inventée : tant qu'une valeur n'est pas arrivée, un emplacement de chargement la remplace.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { cn } from "../../lib/cn.ts";
 import { fmtRelative } from "../../lib/format.ts";
 import { LIVE_PATH, type LiveConversion } from "../../lib/live.ts";
 import { invalidate } from "../../lib/store.ts";
 import type { QuotaView } from "../../lib/onboarding.ts";
 import type { ServiceStatus } from "../../lib/types.ts";
 import type { ApiError } from "../../lib/api.ts";
-import { AethryonMascot, type MascotState } from "../../ui/brand/AethryonMascot.tsx";
-import { Badge, Skeleton, StatusDot } from "../../ui/bits.tsx";
+import type { MascotState } from "../../ui/brand/AethryonMascot.tsx";
+import { Skeleton, StatusDot } from "../../ui/bits.tsx";
 import { IconArrowRight } from "../../ui/Icon.tsx";
 import { NumberTicker } from "../../ui/NumberTicker.tsx";
+import { ChouettePixel, type Humeur } from "../../landing/accueil/ChouettePixel.tsx";
 import { fmtUntil, parisToday, Pips, PLATFORM_NAME } from "./parts.tsx";
 
-const link = "text-gold-text underline decoration-gold/50 underline-offset-4 transition-colors hover:decoration-gold-text";
 const STATE = {
   ok: { tone: "ok", label: "Service opérationnel" },
   degraded: { tone: "warn", label: "Service ralenti" },
   paused: { tone: "warn", label: "Conversions suspendues" },
   down: { tone: "bad", label: "Service indisponible" },
 } as const;
+
+/** L'état réel de la dernière conversion, dit par la chouette pixel (mêmes émotions que sur l'accueil). */
+const HUMEUR: Record<MascotState, Humeur> = { idle: "neutre", curious: "curieuse", processing: "concentree", success: "joie", error: "triste" };
 
 interface Props {
   quota: QuotaView;
@@ -33,8 +36,6 @@ interface Props {
   replayKey: string | number;
   status: { data?: ServiceStatus; error?: ApiError };
 }
-
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Re-rendu chaque minute (« dans 6 h 05 » reste juste), seulement si la page est visible. */
 function useMinuteTick() {
@@ -47,9 +48,9 @@ function useMinuteTick() {
 
 /** État du quota (principe « Usage meter » d'Arc UI) : à 2 restantes ou moins, puis à l'épuisement. */
 type QuotaState = "ok" | "low" | "out";
-const QUOTA_BADGE: Record<Exclude<QuotaState, "ok">, { tone: "warn" | "bad"; label: string }> = {
-  low: { tone: "warn", label: "Bientôt atteint" },
-  out: { tone: "bad", label: "Atteint" },
+const QUOTA_BADGE: Record<Exclude<QuotaState, "ok">, { ton: "warn" | "err"; label: string }> = {
+  low: { ton: "warn", label: "Bientôt atteint" },
+  out: { ton: "err", label: "Atteint" },
 };
 function quotaState(q: QuotaView): QuotaState {
   if (q.unlimited) return "ok";
@@ -82,82 +83,83 @@ export function Today({ quota, live, mascot, replayKey, status }: Props) {
   const said = useQuotaAnnouncement(qState, quota.remaining);
   const st = status.data ? STATE[status.data.state] : null;
   const latest = live.latest;
+  // Une conversion qui se termine PENDANT la visite (la clé de rejeu change) : un saut et quelques battements d'ailes,
+  // comme le fichier prêt de l'accueil. Rien au chargement de la page.
+  const [saut, setSaut] = useState(0);
+  const cle = useRef(replayKey);
+  useEffect(() => {
+    if (cle.current === replayKey) return;
+    cle.current = replayKey;
+    if (replayKey) setSaut((n) => n + 1);
+  }, [replayKey]);
   return (
-    <section aria-labelledby="today-title" className="overflow-hidden rounded-panel border border-line bg-pearl/50 shadow-card" data-today="">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pt-5 sm:px-7 sm:pt-6">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 id="today-title" className="font-display text-titre-m leading-tight">Aujourd’hui</h2>
-          <p className="text-ui text-muted">{capitalize(parisToday())}</p>
-        </div>
+    <section aria-labelledby="today-title" className="es-carte es-carte--perchee" data-today="">
+      <ChouettePixel humeur={HUMEUR[mascot]} saut={saut} taille={60} className="es-chouette" />
+      <div className="es-jour-tete">
+        <h2 id="today-title" className="es-groupe">Aujourd’hui<span className="es-jour-date">{parisToday()}</span></h2>
         {st ? (
-          <p className="today-service" data-service={status.data!.state}><StatusDot tone={st.tone} />{st.label}</p>
+          <p className="es-service" data-service={status.data!.state}><StatusDot tone={st.tone} />{st.label}</p>
         ) : status.error ? (
-          <p className="today-service" data-service="inconnu"><StatusDot tone="muted" />Service : vérification impossible</p>
-        ) : <Skeleton className="h-8 w-44 rounded-full" />}
+          <p className="es-service" data-service="inconnu"><StatusDot tone="muted" />Service : vérification impossible</p>
+        ) : <Skeleton className="h-[30px] w-44 rounded-full" />}
       </div>
-      {status.data && status.data.state !== "ok" && <p className="px-5 pt-2 text-ui leading-relaxed text-ink-soft sm:px-7" data-service-message="">{status.data.message}</p>}
+      {status.data && status.data.state !== "ok" && <p className="es-texte" data-service-message="">{status.data.message}</p>}
 
-      <div className="mt-2 grid divide-y divide-line lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:divide-x lg:divide-y-0">
+      <div className="es-jour">
         {/* Quota du jour */}
-        <div className="px-5 pb-6 pt-4 sm:px-7" data-quota="">
-          <div className="flex min-h-6 items-center justify-between gap-3">
-            <p className="text-ui font-medium text-ink-soft">Quota du jour</p>
-            {qState !== "ok" && <Badge tone={QUOTA_BADGE[qState].tone}>{QUOTA_BADGE[qState].label}</Badge>}
+        <div className="es-jour-bloc" data-quota="">
+          <div className="flex min-h-7 items-center justify-between gap-3">
+            <p className="es-etiquette">Quota du jour</p>
+            {qState !== "ok" && <span className="es-puce" data-ton={QUOTA_BADGE[qState].ton}>{QUOTA_BADGE[qState].label}</span>}
           </div>
           <span role="status" className="sr-only">{said}</span>
           {quota.unlimited ? (
             <>
-              <p className="font-display tabular mt-2 text-[44px] leading-none">{quota.used}<span className="font-sans text-corps text-muted"> {quota.used > 1 ? "conversions" : "conversion"}</span></p>
-              <p className="mt-4 text-ui leading-relaxed text-ink-soft">Sans limite quotidienne sur ce compte.</p>
+              <p className="es-chiffre">{quota.used}<span className="es-chiffre-sur">{quota.used > 1 ? "conversions" : "conversion"}</span></p>
+              <p className="es-texte">Sans limite quotidienne sur ce compte.</p>
             </>
           ) : (
             <>
-              <p className="font-display tabular mt-2 text-[44px] leading-none" data-quota-used={quota.used} data-quota-limit={quota.limit}>
-                <NumberTicker value={quota.used} from="previous" /><span className="font-sans text-corps text-muted"> sur {quota.limit}</span>
+              <p className="es-chiffre" data-quota-used={quota.used} data-quota-limit={quota.limit}>
+                <NumberTicker value={quota.used} from="previous" /><span className="es-chiffre-sur">sur {quota.limit}</span>
               </p>
-              <Pips used={quota.used} total={quota.limit ?? 0} className="mt-4 max-w-[360px]" />
-              <p className={cn("mt-3.5 text-ui leading-relaxed", quota.exhausted ? "font-medium text-warn" : "text-ink-soft")}>
+              <Pips used={quota.used} total={quota.limit ?? 0} className="my-1 max-w-[360px]" />
+              <p className={quota.exhausted ? "es-texte es-texte--alerte" : "es-texte"}>
                 {quota.exhausted ? "Limite du jour atteinte." : `Il t'en reste ${quota.remaining}.`}
                 {" "}Nouveau quota à minuit, heure de Paris{until ? `, ${until}` : ""}.
               </p>
-              {quota.bonus > 0 && <p className="mt-1 text-note text-muted">Dont {quota.bonus} {quota.bonus > 1 ? "offertes" : "offerte"} pour aujourd'hui.</p>}
+              {quota.bonus > 0 && <p className="es-note">Dont {quota.bonus} {quota.bonus > 1 ? "offertes" : "offerte"} pour aujourd'hui.</p>}
             </>
           )}
         </div>
 
         {/* Dernière conversion : état réel, suivi en direct */}
-        <div className="flex items-start gap-4 px-5 py-5 sm:gap-5 sm:px-7 sm:py-6" data-derniere="">
-          <div className="relative shrink-0">
-            <AethryonMascot state={mascot} size={120} replayKey={replayKey} look={1} className="relative w-full" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-ui font-medium text-ink-soft">Dernière conversion</p>
-            {live.loading && !live.items ? (
-              <div aria-hidden><Skeleton className="mt-3 h-6 w-4/5" /><Skeleton className="mt-2.5 h-4 w-1/2" /></div>
-            ) : live.error && !live.items ? (
-              <p className="mt-2 text-ui leading-relaxed text-ink-soft">Impossible de la lire pour l'instant. Elle reviendra dès que le serveur répond.</p>
-            ) : (
-              <>
-                <div role="status" aria-live="polite">
-                  <p className="font-display mt-1.5 text-sous leading-snug">{live.label}</p>
-                  {live.detail && <p className="mt-1 text-ui leading-relaxed text-ink-soft">{live.detail}</p>}
-                  {!latest && <p className="mt-1 text-ui leading-relaxed text-ink-soft">Elle apparaîtra ici dès que ton raccourci l'enverra.</p>}
+        <div className="es-jour-bloc" data-derniere="">
+          <p className="es-etiquette">Dernière conversion</p>
+          {live.loading && !live.items ? (
+            <div aria-hidden><Skeleton className="mt-1 h-6 w-4/5" /><Skeleton className="mt-2.5 h-4 w-1/2" /></div>
+          ) : live.error && !live.items ? (
+            <p className="es-texte">Impossible de la lire pour l'instant. Elle reviendra dès que le serveur répond.</p>
+          ) : (
+            <>
+              <div role="status" aria-live="polite">
+                <p className="es-derniere-etat">{live.label}</p>
+                {live.detail && <p className="es-texte mt-1">{live.detail}</p>}
+                {!latest && <p className="es-texte mt-1">Elle apparaîtra ici dès que ton raccourci l'enverra.</p>}
+              </div>
+              {latest && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="es-puce es-puce--sans">{latest.fmt.toUpperCase()}</span>
+                  {latest.platform && <span className="es-puce es-puce--sans">{PLATFORM_NAME[latest.platform] ?? latest.platform}</span>}
+                  <span className="es-note">{fmtRelative(latest.finishedAt ?? latest.createdAt)}</span>
+                  {live.busy && <span className="es-direct"><StatusDot tone="busy" />Suivi en direct</span>}
                 </div>
-                {latest && (
-                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                    <Badge tone="neutral">{latest.fmt.toUpperCase()}</Badge>
-                    {latest.platform && <Badge tone="neutral">{PLATFORM_NAME[latest.platform] ?? latest.platform}</Badge>}
-                    <span className="text-note text-muted">{fmtRelative(latest.finishedAt ?? latest.createdAt)}</span>
-                    {live.busy && <span className="inline-flex items-center gap-2 text-note text-gold-text"><StatusDot tone="busy" />Suivi en direct</span>}
-                  </div>
-                )}
-              </>
-            )}
-            <Link to="/dashboard/activite" className={cn(link, "mt-2 inline-flex min-h-11 items-center gap-1.5 text-ui")}>Toute l'activité<IconArrowRight size={15} /></Link>
-          </div>
+              )}
+            </>
+          )}
+          <Link to="/dashboard/activite" className="es-lien justify-self-start">Toute l'activité<IconArrowRight size={15} /></Link>
         </div>
       </div>
-
     </section>
   );
 }
@@ -165,11 +167,11 @@ export function Today({ quota, live, mascot, replayKey, status }: Props) {
 /** Silhouette du relevé pendant le premier chargement (mêmes proportions, aucun texte qui saute). */
 export function TodaySkeleton() {
   return (
-    <div aria-hidden className="overflow-hidden rounded-panel border border-line bg-pearl/50" data-today-chargement="">
-      <div className="px-5 pt-5 sm:px-7 sm:pt-6"><Skeleton className="h-8 w-40" /></div>
-      <div className="mt-2 grid gap-6 px-5 py-6 sm:px-7 lg:grid-cols-2">
-        <div><Skeleton className="h-4 w-28" /><Skeleton className="mt-3 h-11 w-32" /><Skeleton className="mt-4 h-2 w-full max-w-[360px]" /><Skeleton className="mt-4 h-4 w-3/4" /></div>
-        <div className="flex gap-5"><Skeleton className="size-[84px] shrink-0 rounded-full sm:size-[120px]" /><div className="flex-1"><Skeleton className="h-4 w-32" /><Skeleton className="mt-3 h-6 w-4/5" /><Skeleton className="mt-3 h-4 w-1/2" /></div></div>
+    <div aria-hidden className="es-carte es-carte--perchee" data-today-chargement="">
+      <Skeleton className="h-5 w-56" />
+      <div className="es-jour">
+        <div className="es-jour-bloc"><Skeleton className="h-4 w-28" /><Skeleton className="h-11 w-32" /><Skeleton className="h-2 w-full max-w-[360px]" /><Skeleton className="h-4 w-3/4" /></div>
+        <div className="es-jour-bloc"><Skeleton className="h-4 w-32" /><Skeleton className="h-6 w-4/5" /><Skeleton className="h-4 w-1/2" /></div>
       </div>
     </div>
   );

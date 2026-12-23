@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PLANS, effectivePlan, exportMinutes, exportWeight, fromDiscordEntitlement, planForSku, youtubeAllowed, type Entitlement } from "../src/plans.ts";
+import { isPaidPlan, isSubscriptionPlan, PAID_PLANS, PLANS, effectivePlan, exportMinutes, exportWeight, fromDiscordEntitlement, planForSku, youtubeAllowed, type Entitlement } from "../src/plans.ts";
 import { exportCost, seconds } from "../src/outils.ts";
 
-test("catalogue V2 : Gratuit 0 €, Annuel 5 € par an, À vie 20 € une fois ; limites payantes identiques et plus larges ; rien d'illimité", () => {
+test("catalogue : Gratuit 0 €, Premium 5 € par an, Premium à vie 20 € une fois, Premium+ 20 € par an ; limites payantes plus larges ; rien d'illimité", () => {
   assert.deepEqual(Object.values(PLANS).map((p) => [p.id, p.name, p.priceEur, p.billing]),
-    [["free", "Gratuit", 0, "none"], ["annuel", "Premium", 5, "year"], ["vie", "Premium à vie", 20, "once"]]);
+    [["free", "Gratuit", 0, "none"], ["annuel", "Premium", 5, "year"], ["vie", "Premium à vie", 20, "once"], ["plus", "Premium+", 20, "year"]]);
+  assert.deepEqual(PAID_PLANS, ["annuel", "plus", "vie"]);
+  assert.deepEqual(["annuel", "plus", "vie", "free", "pro", "", null].map(isPaidPlan), [true, true, true, false, false, false, false]);
+  assert.deepEqual(["annuel", "plus", "vie", "free"].map(isSubscriptionPlan), [true, true, false, false]);
   assert.deepEqual(PLANS.annuel.limits, PLANS.vie.limits, "seule la façon de payer change");
   for (const k of Object.keys(PLANS.free.limits) as (keyof typeof PLANS.free.limits)[]) {
     const f = PLANS.free.limits[k], a = PLANS.annuel.limits[k];
@@ -20,15 +23,26 @@ test("catalogue V2 : Gratuit 0 €, Annuel 5 € par an, À vie 20 € une fois 
   assert.deepEqual([PLANS.free.limits.maxQuality, PLANS.free.limits.maxBitrate, PLANS.free.limits.clipMaxS, PLANS.free.limits.gifMaxS, PLANS.free.limits.exportMaxS, PLANS.free.limits.maxFileMb],
     [2160, 320, 180, 30, 900, 1500]);
   assert.deepEqual([PLANS.free.limits.savedMax, PLANS.free.limits.historyDays], [200, 90]);
+  // Premium+ (2026-11-23) : 150 par jour, 2 500 sur 30 jours, 3 à la fois, 300 min d'export ; tout le reste comme Premium.
+  const P = PLANS.plus.limits, A = PLANS.annuel.limits;
+  assert.deepEqual([P.daily, P.monthly, P.maxActive, P.exportMinutesDaily], [150, 2500, 3, 300]);
+  assert.deepEqual({ ...P, daily: A.daily, monthly: A.monthly, maxActive: A.maxActive, exportMinutesDaily: A.exportMinutesDaily }, A, "autres limites : celles de Premium");
+  for (const k of Object.keys(A) as (keyof typeof A)[]) { const a = A[k], p = P[k]; if (a !== null && p !== null) assert.ok(a <= p, k); }
+  // Premium et Gratuit inchangés (décision : Premium+ ne retire rien aux autres offres).
+  assert.deepEqual([A.daily, A.monthly, A.maxActive, A.exportMinutesDaily, PLANS.annuel.priceEur], [40, 600, 2, 120, 5]);
 });
 
 test("offre effective : le plus haut droit actif (À vie avant Annuel) ; expiré, futur ou révoqué ne compte pas", () => {
   const now = new Date("2026-11-01T12:00:00Z");
-  const e = (plan: "annuel" | "vie", startsAt: string, endsAt: string | null, revoked = false): Entitlement => ({ plan, source: "web", startsAt, endsAt, revoked });
+  const e = (plan: "annuel" | "vie" | "plus", startsAt: string, endsAt: string | null, revoked = false): Entitlement => ({ plan, source: "web", startsAt, endsAt, revoked });
   assert.equal(effectivePlan([], now).id, "free");
   assert.equal(effectivePlan([e("annuel", "2026-10-01T00:00:00Z", "2027-10-03T00:00:00Z")], now).id, "annuel");
   assert.equal(effectivePlan([e("annuel", "2026-10-01T00:00:00Z", "2027-10-03T00:00:00Z"), e("vie", "2026-10-15T00:00:00Z", null)], now).id, "vie");
   assert.equal(effectivePlan([e("annuel", "2025-10-01T00:00:00Z", "2026-10-03T00:00:00Z")], now).id, "free", "expiré");
+  // Premium+ passe devant À vie (limites plus hautes) ; à sa fin, À vie revient.
+  assert.equal(effectivePlan([e("vie", "2026-10-15T00:00:00Z", null), e("plus", "2026-10-20T00:00:00Z", "2027-10-22T00:00:00Z")], now).id, "plus");
+  assert.equal(effectivePlan([e("vie", "2026-10-15T00:00:00Z", null), e("plus", "2025-10-20T00:00:00Z", "2026-10-22T00:00:00Z")], now).id, "vie");
+  assert.equal(effectivePlan([e("plus", "2026-10-20T00:00:00Z", "2027-10-22T00:00:00Z", true), e("annuel", "2026-10-01T00:00:00Z", "2027-10-03T00:00:00Z")], now).id, "annuel");
   assert.equal(effectivePlan([e("vie", "2026-12-01T00:00:00Z", null)], now).id, "free", "pas encore commencé");
   assert.equal(effectivePlan([e("vie", "2026-10-01T00:00:00Z", null, true)], now).id, "free", "révoqué (remboursé, litige)");
 });
@@ -91,6 +105,15 @@ test("site et serveur d'accord : limites affichées (web/src/lib/offres.ts) et v
     [F.daily, F.maxActive, F.exportMinutesDaily, F.savedMax, F.historyDays], "Gratuit : mêmes limites des deux côtés");
   assert.equal(L.savedMax, F.savedMax, "bibliothèque (bot Discord) : même plafond pour toutes les offres, jamais vendue");
   assert.doesNotMatch(offres, /id: "library"/, "aucune ligne « Bibliothèque » dans les offres");
+  // Premium+ : ses valeurs propres (le reste vient de PAID, « ...PAID »), prix et nom.
+  const plus = /const PLUS: PlanLimits = \{([^}]+)\}/.exec(offres)?.[1] ?? "";
+  const P = PLANS.plus.limits;
+  assert.match(plus, /\.\.\.PAID/, "Premium+ part des limites de Premium");
+  assert.deepEqual([num(plus, /daily: (\d+)/), num(plus, /monthly: (\d+)/), num(plus, /maxActive: (\d+)/), num(plus, /exportMinutes: (\d+)/)],
+    [P.daily, P.monthly, P.maxActive, P.exportMinutesDaily], "Premium+ : mêmes limites des deux côtés");
+  for (const p of Object.values(PLANS)) {
+    assert.ok(offres.includes(`{ id: "${p.id}", name: "${p.name}", price: ${p.priceEur}, billing: "${p.billing}"`), `offre ${p.id} : même nom, prix et paiement sur le site`);
+  }
   const legal = readFileSync(new URL("../../web/src/lib/legal.tsx", import.meta.url), "utf8");
   assert.equal(/export const CGV_VERSION = "([^"]+)"/.exec(legal)?.[1], CGV_VERSION, "version des CGV : la même sur le site et le serveur");
 });

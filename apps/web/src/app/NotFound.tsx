@@ -2,7 +2,7 @@
 // (le cube grec au sceau, objet 3D PS1 qui se tourne vers le pointeur, image fixe sans WebGL ni mouvement) ; puis les
 // portes principales en tuiles. Aucune trace technique.
 import { useDocumentTitle } from "../lib/hooks.ts";
-import { TuileGlyphe, TuileProduit } from "../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { Etiquette } from "../ui/egide/Egide.tsx";
 import { Portes } from "../ui/passage/Passage.tsx";
 import { RetroObject } from "../ui/retro/RetroObject.tsx";
@@ -25,11 +25,11 @@ export default function NotFound() {
       <h1 className="page-title mt-4">Cette page n’existe pas.</h1>
       <p className="mt-3 max-w-md text-corps leading-relaxed text-ink-soft">Le lien est peut-être incomplet. Reprends par l'une de ces portes.</p>
       <Portes label="Pages principales" className="mt-8 max-w-4xl" items={[
-        { to: "/", titre: "Accueil", note: "Un lien entre, un fichier sort", tuile: <TuileProduit produit="web" size={44} /> },
-        { to: "/installer", titre: "Raccourci iPhone", note: "Installer en cinq étapes", tuile: <TuileProduit produit="iphone" size={44} /> },
-        { to: "/extension", titre: "Extension navigateur", note: "Chrome, Edge, Brave", tuile: <TuileProduit produit="extension" size={44} /> },
-        { to: "/outils", titre: "AETHRYON Tools", note: "Couper, recadrer, GIF", tuile: <TuileProduit produit="tools" size={44} /> },
-        { to: "/aide", titre: "Aide", note: "Problèmes courants", tuile: <TuileGlyphe glyphe="bouee" size={44} /> },
+        { to: "/", titre: "Accueil", note: "Un lien entre, un fichier sort", tuile: <IconeProduit produit="web" size={44} /> },
+        { to: "/installer", titre: "Raccourci iPhone", note: "Installer en cinq étapes", tuile: <IconeProduit produit="iphone" size={44} /> },
+        { to: "/extension", titre: "Extension navigateur", note: "Chrome, Edge, Brave", tuile: <IconeProduit produit="extension" size={44} /> },
+        { to: "/outils", titre: "AETHRYON Tools", note: "Couper, recadrer, GIF", tuile: <IconeProduit produit="tools" size={44} /> },
+        { to: "/aide", titre: "Aide", note: "Problèmes courants", tuile: <IconeProduit produit="aide" size={44} /> },
       ]} />
     </section>
   );

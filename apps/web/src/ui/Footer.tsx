@@ -16,6 +16,8 @@ import { IconCup } from "./Icon.tsx";
 import { Icone } from "./egide/Egide.tsx";
 import { useLangue } from "../lib/langue.ts";
 import { useT } from "../i18n/accueil.ts";
+import { VIDEO_NOUVEAUTES } from "./VideoNouveautes.tsx";
+import { ChampPied } from "./pied/ChampPied.tsx";
 
 const TON = { ok: "ok", degraded: "warn", paused: "warn", down: "err" } as const;
 // Mention des marques : le texte de référence est le français (lib/platforms.ts) ; ses traductions disent la même chose.
@@ -30,8 +32,8 @@ export function Footer() {
   const t = useT();
   const langue = useLangue();
   const f = t.pied;
-  const produit: [string, string][] = [["/", f.convertir], ["/#applications", t.applications], ["/outils", f.outils],
-    ["/installer", f.installerRaccourci], ["/#plateformes", t.plateformes], ["/#tarifs", langue === "fr" ? TARIFS_LABEL : t.tarifs]];
+  const produit: [string, string][] = [["/", f.convertir], ["/#applications", t.applications], ["/outils", f.outils], ["/smartcut", "SmartCut"],
+    ["/installer", f.installerRaccourci], ["/aide#plateformes", t.plateformes], ["/#tarifs", langue === "fr" ? TARIFS_LABEL : t.tarifs]];
   const compte: [string, string][] = connecte
     ? [["/dashboard", t.monEspace], ["/dashboard/cles", f.jetons], ["/dashboard/activite", f.activite], ["/dashboard/apparence", f.apparence]]
     : [["/commencer", t.creerCompte], ["/connexion", t.seConnecter]];
@@ -65,6 +67,7 @@ export function Footer() {
             {/* Préférences de confidentialité, Nouveautés de la version, film de lancement : à rouvrir. */}
             <li><button type="button" onClick={ouvrirPreferences} data-ouvrir-preferences="">{t.confidentialite}</button></li>
             <li><button type="button" onClick={ouvrirNouveautes} data-ouvrir-nouveautes="">{t.nouveautes(VERSION_SITE)}</button></li>
+            <li><a href={VIDEO_NOUVEAUTES}>{f.video}</a></li>
             <li><a href="/media/film/aethryon-v35-1080.mp4" data-film-lien="">{f.film}</a></li>
           </ul>
         </nav>
@@ -85,7 +88,8 @@ export function Footer() {
             )}
           </div>
         </div>
-        <div className="pd-tuile pd-nom" aria-hidden="true"><span>AETHRYON</span></div>
+        {/* Un relief de points qui répond au pointeur : une onde d'or part du clic (ui/pied/). Décor seul, sans texte. */}
+        <ChampPied className="pd-tuile pd-relief" />
       </div>
       {/* Non-affiliation et propriété des marques citées (registre lib/platforms.ts, docs/MARQUES.md). */}
       <p className="s-pied-marques pd-marques" data-marques="">{langue === "en" ? MARQUES_EN : langue === "es" ? MARQUES_ES : TRADEMARK_NOTICE}</p>

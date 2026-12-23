@@ -37,10 +37,10 @@ mkdirSync(join(ext, "jsx"), { recursive: true });
 cpSync(join(racine, "cep", "jsx", "aethryon.jsx"), join(ext, "jsx", "aethryon.jsx"));
 cpSync(join(racine, "cep", "icons"), join(ext, "icons"), { recursive: true });
 mkdirSync(join(ext, "LICENCES"), { recursive: true });
-for (const f of ["LICENSE-Inter.txt", "LICENSE-PlayfairDisplay.txt"]) cpSync(join(racine, "src", "assets", "fonts", f), join(ext, "LICENCES", f));
+for (const f of ["LICENSE-bricolage-grotesque.txt", "LICENSE-geist.txt", "LICENSE-geist-mono.txt", "LICENSE-departure-mono.txt"]) cpSync(join(racine, "src", "assets", "fonts", f), join(ext, "LICENCES", f));
 const preact = readFileSync(join(racine, "node_modules", "preact", "LICENSE"), "utf8");
 writeFileSync(join(ext, "LICENCES", "LICENSE-preact.txt"), `Preact ${JSON.parse(readFileSync(join(racine, "node_modules", "preact", "package.json"), "utf8")).version} (MIT)\n\n${preact}`);
-writeFileSync(join(ext, "LICENCES", "MARQUE.txt"), "Logo et logotype AETHRYON : marque du propriétaire d'AETHRYON (fichiers officiels copiés sans modification).\nPolices Inter et Playfair Display : SIL Open Font License 1.1 (fichiers ci-contre).\n");
+writeFileSync(join(ext, "LICENCES", "MARQUE.txt"), "Logo et logotype AETHRYON : marque du propriétaire d'AETHRYON (fichiers officiels copiés sans modification).\nPolices Bricolage Grotesque, Geist, Geist Mono et Departure Mono : SIL Open Font License 1.1 (LICENCES/).\n");
 
 console.log("3. Contrôles");
 const tous = [];
@@ -73,7 +73,7 @@ if (/type="module"|https?:\/\/(?!www\.w3\.org)/.test(html.replace(/<meta http-eq
 const js = readFileSync(join(ext, "client", "assets", "aethryon.js"), "utf8");
 if (/\beval\(|new Function\(/.test(js)) throw new Error("eval ou new Function dans le script livré");
 if (/creerHoteMaquette|__banc|maquette\/medias/.test(js)) throw new Error("Code de maquette ou de banc dans le paquet");
-for (const attendu of ["com.adobe.cep.dnd.file.", "AETHRYON.appel(", "/api/premiere/appairage", "raccourci.malvu.fr", "api.malvu.fr/media"]) {
+for (const attendu of ["com.adobe.cep.dnd.file.", "AETHRYON.appel(", "/api/premiere/appairage", "aethryon.fr", "api.aethryon.fr/media"]) {
   if (!js.includes(attendu)) throw new Error("Script livré incomplet : " + attendu + " absent");
 }
 

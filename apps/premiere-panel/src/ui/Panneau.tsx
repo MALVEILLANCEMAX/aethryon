@@ -1,4 +1,5 @@
-// Coquille du panneau : en-tête (logo officiel, nom, connexion, réglages), onglets, ligne « Importer dans »,
+// Coquille du panneau : en-tête (logo officiel, nom AETHRYON en pixel comme sur le site, connexion, réglages), onglets,
+// ligne « Importer dans »,
 // la vue courante (fondu de 160 ms) et le toast unique (DESIGN-SYSTEM §6, §7.2).
 
 import { useEffect, useRef } from "preact/hooks";
@@ -8,7 +9,8 @@ import { Bibliotheque } from "./pages/Bibliotheque";
 import { Compte } from "./pages/Compte";
 import { Reglages } from "./pages/Reglages";
 import { Diagnostic } from "./pages/Diagnostic";
-import { Bouton, BoutonIcone, Chouette, Choix, Fil, Icone, Logotype } from "./composants/base";
+import { Bouton, BoutonIcone, Chouette, Choix, Fil, Icone } from "./composants/base";
+import { NomPixel } from "./pixel";
 import { classeLargeur, useApp, useEtat } from "./contexte";
 import type { ModeChutier } from "../hote/types";
 
@@ -92,7 +94,7 @@ function EnTete() {
     <header class="tete">
       <button type="button" class="tete__marque" onClick={() => actions.naviguer("accueil")} aria-label="AETHRYON — Accueil">
         <Chouette taille={20} />
-        {largeur >= 300 && <Logotype capitales={largeur < 360 ? 8.5 : 9.5} />}
+        {largeur >= 300 && <NomPixel />}
       </button>
       <span class="grow" />
       <button type="button" class={`connexion${relie ? " connexion--relie" : ""}`} onClick={() => actions.naviguer("compte")} title={relie ? "Compte connecté" : "Se connecter au compte AETHRYON"}>
@@ -130,10 +132,8 @@ function TitrePage({ page }: { page: Page }) {
   const titre = page === "reglages" ? "Réglages" : "Diagnostic";
   return (
     <div class="titre-page">
-      <BoutonIcone icone="chevron-left" libelle={page === "diagnostic" ? "Retour aux réglages" : "Retour"} onClick={() => actions.naviguer(page === "diagnostic" ? "reglages" : retour)} />
+      <BoutonIcone icone="arrow-left" libelle={page === "diagnostic" ? "Retour aux réglages" : "Retour"} onClick={() => actions.naviguer(page === "diagnostic" ? "reglages" : retour)} />
       <h1>{titre}</h1>
-      <span class="grow" />
-      <BoutonIcone icone="close" libelle="Fermer" onClick={() => actions.naviguer(retour)} />
     </div>
   );
 }

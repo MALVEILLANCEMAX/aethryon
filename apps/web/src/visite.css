@@ -8,16 +8,16 @@
      sur toute la largeur en bas du téléphone ; une seule colonne depuis le retrait du cookie au pixel. Il flotte
      vraiment : l'ombre reste, le filet part (un pas de ton suffit). */
   position: fixed; z-index: 60; right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom));
-  width: min(400px, calc(100vw - 24px));
-  display: grid; row-gap: 12px;
-  padding: 16px 18px; border-radius: var(--eg-r-sheet);
+  width: min(340px, calc(100vw - 24px));
+  display: grid; row-gap: 10px;
+  padding: 14px 16px; border-radius: var(--eg-r-sheet);
   background: var(--eg-c-raised); color: var(--eg-c-text);
   box-shadow: var(--shadow-night); /* taste-skill-ignore : panneau fixe, il flotte au-dessus de la page */
   --focus: var(--eg-c-accent);
 }
 .cookie-texte { min-width: 0; }
-.cookie-titre { font-family: var(--font-display); font-size: 20px; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; }
-.cookie-texte p { margin-top: 4px; font-size: 14px; line-height: 1.5; color: var(--eg-c-text-2); text-wrap: pretty; }
+.cookie-titre { font-family: var(--font-display); font-size: 17px; line-height: 1.2; font-weight: 400; letter-spacing: -0.01em; }
+.cookie-texte p { margin-top: 3px; font-size: 13.5px; line-height: 1.4; color: var(--eg-c-text-2); text-wrap: pretty; }
 .cookie-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 /* Cibles de 44 px au moins, comme partout sur le site (e2e/ui.test.mjs). */
 .cookie-actions > button { min-height: 44px; }
@@ -28,8 +28,8 @@
 .cookie-lien:hover { color: var(--eg-c-text); }
 .cookie-lien:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
 @media (max-width: 480px) {
-  .cookie-panel { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; padding: 14px 16px; }
-  .cookie-actions > button { flex: 1 1 120px; }
+  .cookie-panel { left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); width: auto; padding: 12px 14px; }
+  .cookie-actions > button { flex: 1 1 100px; }
 }
 /* ---- préférences ------------------------------------------------------------------------------------------- */
 
@@ -73,6 +73,10 @@
 .nouveautes-fermer:hover { background: var(--eg-c-hover); color: var(--eg-c-text); }
 .nouveautes-fermer:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
 .nouveautes-chouette { margin: 0 auto 10px; }
+.nouveautes--video { width: min(720px, calc(100vw - 24px)); }
+.nouveautes-video { margin: 34px 0 20px; }
+/* La fenêtre du logiciel : une capture d'interface en pixels, jamais agrandie. */
+.nouveautes-fenetre { display: block; width: 100%; max-width: 560px; height: auto; margin: 34px auto 20px; border: 1px solid var(--eg-c-line-strong); }
 .nouveautes-version { font-size: var(--eg-fs-s); letter-spacing: 0.06em; color: var(--eg-c-accent); }
 .nouveautes-titre { margin-top: 6px; font-family: var(--font-display); font-size: var(--eg-fs-d-m); line-height: 1.1; font-weight: 400; letter-spacing: -0.015em; }
 .nouveautes-accroche { margin-top: 6px; font-family: var(--font-display); font-style: italic; font-size: var(--eg-fs-xl); color: var(--eg-c-accent-hover); }
@@ -84,6 +88,6 @@
 @media (max-width: 480px) {
   .nouveautes-panneau { padding: 26px 18px 20px; border-radius: var(--eg-r-sheet); }
   .nouveautes-titre { font-size: 26px; }
-  .nouveautes-actions > button { flex: 1 1 100%; }
+  .nouveautes-actions > :is(a, button) { flex: 1 1 100%; }
 }
 .nouveautes-note { margin: 14px auto 0; max-width: 410px; font-size: var(--eg-fs-s); line-height: 1.5; color: var(--eg-c-text-2); }

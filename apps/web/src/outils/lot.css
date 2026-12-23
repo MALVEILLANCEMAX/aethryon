@@ -1,0 +1,40 @@
+/* « Plusieurs liens » (outils/Lot.tsx). Jetons Égide ; mêmes boutons que l'entrée de Tools. L'état se lit d'un pixel
+   (creux, or, vert, rouge) et s'écrit toujours en texte. */
+.lot-ouvrir { display: flex; width: fit-content; align-items: center; gap: 8px; min-height: 44px; margin: 6px auto 0; padding: 0 14px; border-radius: 999px; font-size: 15px; font-weight: 500; color: var(--eg-c-text-2); }
+.lot-ouvrir:hover { color: var(--eg-c-text); background: var(--eg-c-surface); }
+.lot-ouvrir:focus-visible, .lot-lien:focus-visible, .lot-action:focus-visible, .lot-formats button:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
+.lot { display: grid; gap: 16px; margin-top: 14px; padding: 20px; text-align: left; }
+.lot-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.lot-titre { font-family: var(--eg-f-display); font-size: 22px; line-height: 1.2; color: var(--eg-c-text); }
+.lot-lien { min-height: 44px; padding: 0 8px; border-radius: 8px; font-size: 14px; color: var(--eg-c-text-2); text-decoration: underline; text-underline-offset: 3px; }
+.lot-lien:hover { color: var(--eg-c-text); }
+.lot-saisie { display: grid; justify-items: start; gap: 10px; }
+.lot-note { font-size: 14px; line-height: 1.5; color: var(--eg-c-text-2); }
+.lot-champ { width: 100%; min-height: 132px; padding: 12px 14px; border: 1px solid var(--eg-c-line-field, var(--eg-c-line-strong)); border-radius: var(--eg-r-panel); background: var(--eg-c-sunken); color: var(--eg-c-text);
+  font-family: var(--eg-f-mono); font-size: 16px; line-height: 1.6; resize: vertical; white-space: pre; overflow-x: auto; }
+.lot-champ::placeholder { color: var(--eg-c-text-2); }
+.lot-champ:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
+.lot-liste { display: grid; margin: 0; padding: 0; list-style: none; }
+.lot-ligne { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; min-height: 60px; border-top: 1px solid var(--eg-c-line); }
+.lot-ligne:last-child { border-bottom: 1px solid var(--eg-c-line); }
+.lot-case { display: grid; place-items: center; width: 44px; height: 44px; margin-left: -12px; cursor: pointer; }
+.lot-case input { width: 20px; height: 20px; accent-color: var(--eg-c-accent); cursor: pointer; }
+.lot-point { width: 9px; height: 9px; margin-left: 6px; border: 1.5px solid var(--eg-c-line-strong); }
+.lot-ligne:is([data-etat="verification"], [data-etat="encours"]) .lot-point { border-color: var(--eg-c-accent); background: var(--eg-c-accent); animation: lot-pixel 900ms steps(2, jump-none) infinite; }
+.lot-ligne[data-etat="faite"] .lot-point { border-color: var(--eg-c-ok); background: var(--eg-c-ok); }
+.lot-ligne:is([data-etat="echec"], [data-etat="refus"]) .lot-point { border-color: var(--eg-c-err); background: var(--eg-c-err); }
+@keyframes lot-pixel { from { opacity: 1; } to { opacity: .35; } }
+.lot-texte { min-width: 0; padding: 10px 0; }
+.lot-nom { overflow: hidden; font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--eg-c-text); text-overflow: ellipsis; white-space: nowrap; }
+.lot-nom.est-exclu { color: var(--eg-c-text-2); }
+.lot-etat { margin-top: 2px; font-size: 14px; line-height: 1.4; color: var(--eg-c-text-2); font-variant-numeric: tabular-nums; }
+.lot-action { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; color: var(--eg-c-text); }
+.lot-action:hover { background: var(--eg-c-raised); color: var(--eg-c-accent-text); }
+.lot-pied { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; }
+.lot-pied > .lot-note { flex: 1 1 220px; }
+.lot-formats { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: var(--eg-c-sunken); }
+.lot-formats button { min-width: 58px; min-height: 44px; padding: 0 12px; border-radius: 999px; font-size: 14px; font-weight: 600; color: var(--eg-c-text-2); }
+.lot-formats button[aria-checked="true"] { background: var(--eg-c-raised); color: var(--eg-c-text); box-shadow: inset 0 0 0 1.5px var(--eg-c-accent); }
+@media (max-width: 480px) { .lot { padding: 16px 14px; } .lot-pied > .intake-btn { flex: 1 1 auto; } }
+:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) .lot-point { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { :root:not([data-eg-motion-explicite="1"]) .lot-point { animation: none !important; } }

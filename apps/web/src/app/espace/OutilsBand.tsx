@@ -1,10 +1,12 @@
-// Espace › AETHRYON Tools : une bande sobre qui mène aux outils, avec les médias encore gardés sur le serveur (lus
-// dans /api/outils/medias ; absente si les outils ne sont pas ouverts sur ce serveur).
-import { Link } from "react-router";
+// Espace › AETHRYON Tools : une tuile sobre qui mène aux outils — la tuile du produit (celle de l'accueil), une ligne, une
+// action en pilule —, avec les médias encore gardés sur le serveur (lus dans /api/outils/medias ; absente si les outils
+// ne sont pas ouverts sur ce serveur).
 import { useResource } from "../../lib/store.ts";
 import type { ToolsJob } from "../../outils/api.ts";
-import { IconCompress, IconCrop, IconCut, IconGif, IconWave } from "../../outils/icons.tsx";
 import { remaining } from "../../outils/format.ts";
+import { ButtonLink } from "../../ui/Button.tsx";
+import { IconArrowRight } from "../../ui/Icon.tsx";
+import { IconeProduit } from "../../ui/brand/IconeProduit.tsx";
 
 export function OutilsBand() {
   const res = useResource<{ items: ToolsJob[] }>("/api/outils/medias", 30_000);
@@ -12,19 +14,19 @@ export function OutilsBand() {
   const sources = (res.data?.items ?? []).filter((j) => j.kind !== "derive" && j.status === "done");
   const last = sources[0];
   return (
-    <section className="outils-band" aria-labelledby="outils-band-title" data-outils-band="">
-      <div className="outils-band-icons" aria-hidden="true">
-        <IconCut size={18} /><IconCrop size={18} /><IconWave size={18} /><IconGif size={18} /><IconCompress size={18} />
-      </div>
-      <div className="min-w-0">
-        <h2 id="outils-band-title" className="outils-band-title">AETHRYON Tools</h2>
-        <p className="outils-band-text">
+    <section className="es-tuile es-outils" aria-labelledby="outils-band-title" data-outils-band="">
+      <IconeProduit produit="tools" size={44} />
+      <div className="es-outils-texte">
+        <h2 id="outils-band-title" className="es-carte-titre">AETHRYON Tools</h2>
+        <p className="es-note">
           {sources.length
             ? `${sources.length === 1 ? "1 média gardé" : `${sources.length} médias gardés`}${last?.expiresAt ? ` · le dernier ${remaining(last.expiresAt)}` : ""}.`
-            : "Coupe, recadre, extrais le son, fais un GIF ou compresse, depuis un lien ou un fichier."}
+            : "Couper, recadrer, extraire le son, faire un GIF, compresser."}
         </p>
       </div>
-      <Link to={last ? `/outils/studio/${encodeURIComponent(last.id)}` : "/outils"} className="outils-band-go">{last ? "Reprendre" : "Ouvrir Tools"}</Link>
+      <ButtonLink to={last ? `/outils/studio/${encodeURIComponent(last.id)}` : "/outils"} variant="secondary" size="sm" trailing={<IconArrowRight size={16} />}>
+        {last ? "Reprendre" : "Ouvrir Tools"}
+      </ButtonLink>
     </section>
   );
 }

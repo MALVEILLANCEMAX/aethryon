@@ -1,8 +1,8 @@
 // Relais TLS de DÉMONSTRATION (127.0.0.1:18199) : fait passer la pile jetable ytc2-dx pour la production auprès du
-// navigateur de test, qui résout raccourci.malvu.fr et api.malvu.fr vers ce relais (--host-resolver-rules) et
+// navigateur de test, qui résout aethryon.fr et api.aethryon.fr vers ce relais (--host-resolver-rules) et
 // accepte son certificat de test (--ignore-certificate-errors). Rien ne sort de la machine :
-//   raccourci.malvu.fr/*       → site de la pile (127.0.0.1:18190)
-//   api.malvu.fr/media/*       → ytapi à faux worker (127.0.0.1:18191), préfixe /media retiré comme Traefik
+//   aethryon.fr/*       → site de la pile (127.0.0.1:18190)
+//   api.aethryon.fr/media/*       → ytapi à faux worker (127.0.0.1:18191), préfixe /media retiré comme Traefik
 // États de démonstration pilotés par mode.json (relu à chaque requête) : {"apiDown":503|"close"|false,
 // "siteApiDown":503|false, "latest":{...}|null}. Journal : méthode, hôte, chemin SANS paramètres, statut.
 import { createServer } from "node:https";
@@ -18,7 +18,7 @@ mkdirSync(L, { recursive: true });
 const key = join(L, "proxy-key.pem"), cert = join(L, "proxy-cert.pem");
 if (!existsSync(cert)) {
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", key, "-out", cert, "-days", "2",
-    "-subj", "/CN=raccourci.malvu.fr", "-addext", "subjectAltName=DNS:raccourci.malvu.fr,DNS:api.malvu.fr"], { stdio: "ignore" });
+    "-subj", "/CN=aethryon.fr", "-addext", "subjectAltName=DNS:aethryon.fr,DNS:api.aethryon.fr"], { stdio: "ignore" });
 }
 const mode = () => { try { return JSON.parse(readFileSync(join(L, "mode.json"), "utf8")); } catch { return {}; } };
 const log = (line) => appendFileSync(join(L, "proxy.log"), `${new Date().toISOString()} ${line}\n`);
@@ -38,7 +38,7 @@ createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) =>
   const host = (req.headers.host ?? "").split(":")[0];
   const m = mode();
   const path = req.url ?? "/";
-  if (host === "raccourci.malvu.fr") {
+  if (host === "aethryon.fr") {
     if (m.latest && path.split("?")[0] === "/downloads/extension/latest.json") {
       log(`GET ${host}/downloads/extension/latest.json → 200 (latest.json de TEST ${m.latest.version})`);
       res.writeHead(200, { "content-type": "application/json" });
@@ -51,7 +51,7 @@ createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (req, res) =>
     }
     return forward(req, res, 18190, path, host);
   }
-  if (host === "api.malvu.fr" && (path === "/media" || path.startsWith("/media/") || path.startsWith("/media?"))) {
+  if (host === "api.aethryon.fr" && (path === "/media" || path.startsWith("/media/") || path.startsWith("/media?"))) {
     if (m.apiDown === "close") { log(`${req.method} ${host}${path.split("?")[0]} → connexion coupée (panne simulée)`); return req.socket.destroy(); }
     if (m.apiDown) { log(`${req.method} ${host}${path.split("?")[0]} → ${m.apiDown} (panne simulée)`); res.writeHead(m.apiDown); return res.end(); }
     return forward(req, res, 18191, path.slice("/media".length) || "/", host);

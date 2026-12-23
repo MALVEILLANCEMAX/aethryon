@@ -11,7 +11,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 import { motion } from "motion/react";
-import { TuileProduit, type Produit } from "../ui/brand/TuileProduit.tsx";
+import { type Produit } from "../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { Seuil } from "../ui/passage/Passage.tsx";
 import { api, ApiError } from "../lib/api.ts";
 import { useDocumentTitle, useMe } from "../lib/hooks.ts";
@@ -100,7 +101,7 @@ export function Frame({ children, label, produit }: { children: React.ReactNode;
       <div aria-hidden className="pointer-events-none absolute inset-0" />
       <div className="container-site relative flex min-h-dvh flex-col items-center justify-center py-8 sm:py-14">
         <BrandLogo size="md" className={produit ? "mb-14" : "mb-7"} />
-        {produit ? <Seuil className="max-w-[540px]" couronne={<TuileProduit produit={produit} size={46} />}>{carte}</Seuil> : carte}
+        {produit ? <Seuil className="max-w-[540px]" couronne={<IconeProduit produit={produit} size={46} />}>{carte}</Seuil> : carte}
       </div>
     </main>
   );

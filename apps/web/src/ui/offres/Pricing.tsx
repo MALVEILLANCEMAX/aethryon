@@ -1,7 +1,8 @@
 // Offres V2, UNE composition pour l'accueil (landing/v2/Tarifs.tsx) et l'espace (app/Abonnement.tsx) :
-// Gratuit à gauche, sur ivoire ; à droite, UN panneau obsidienne « Premium » : ses limites dites une fois, puis les deux
-// billets de même rang (ui/offres/OfferCards.tsx, le composant de la page /premium) : Premium (5 € par an, renouvelé,
-// « S'abonner ») et Premium à vie (20 € une seule fois, « Acheter » ; VITE_OFFRE_VIE). Ventes fermées : les mêmes boutons,
+// Gratuit à gauche, sur ivoire ; à droite, UN panneau obsidienne « Premium » puis les billets de même rang
+// (ui/offres/OfferCards.tsx, le composant de la page /premium) : Premium (5 € par an, renouvelé, « S'abonner »),
+// Premium+ (20 € par an, limites plus hautes, « S'abonner ») et Premium à vie (20 € une seule fois, « Acheter » ;
+// VITE_OFFRE_VIE). Limites dites une fois au-dessus quand les billets les partagent, sinon sur chaque billet. Ventes fermées : les mêmes boutons,
 // inactifs, avec leur raison, et « Me prévenir ». Ni série de cartes, ni
 // sélecteur de période, ni lumière ou animation décorative : les prix en grand, la façon de payer en clair, ce que
 // « à vie » veut dire AVANT tout achat. Comparatif détaillé replié dessous. Valeurs : lib/offres.ts (Gratuit : quota et
@@ -11,7 +12,7 @@ import { Link } from "react-router";
 import { api } from "../../lib/api.ts";
 import { cn } from "../../lib/cn.ts";
 import { useConfig, useMe } from "../../lib/hooks.ts";
-import { DISCORD_LINE, EVERYWHERE_LINE, exportLimitApplies, formatEuros, HOW, LIFETIME_LINE, LIFETIME_OFFERED, OFFERED_PLANS, OFFRES_MODE, PAY_LINE, PERIOD, VAT_NOTE, visibleRows, type FeatureRow, type OfferPlan, type PaidPlanId, type PlanId } from "../../lib/offres.ts";
+import { DISCORD_LINE, EVERYWHERE_LINE, exportLimitApplies, formatEuros, HOW, LIFETIME_LINE, LIFETIME_OFFERED, OFFERED_PLANS, OFFRES_MODE, PAY_LINE, PERIOD, sameLimits, VAT_NOTE, visibleRows, type FeatureRow, type OfferPlan, type PaidPlanId, type PlanId } from "../../lib/offres.ts";
 import { invalidate, useResource } from "../../lib/store.ts";
 import type { Abonnement } from "../../lib/types.ts";
 import { Button, ButtonLink } from "../Button.tsx";
@@ -93,6 +94,9 @@ export function PricingPlans({ context, only, currentPlan = "free", prices, onCh
   const rows = visibleRows(q);
   const free = plans.find((p) => p.id === "free");
   const paid = plans.filter((p) => p.id !== "free");
+  // Premium et Premium+ n'ont pas les mêmes limites : chaque billet dit les siennes.
+  const shared = sameLimits(paid);
+  const cardRows = rows.filter((r) => r.card).slice(0, 3);
   const isCurrent = (p: OfferPlan) => signedIn && p.id === accountPlan;
   return (
     <div className={cn("tarif", !paid.length && "is-single")} data-offres={context}>
@@ -102,8 +106,11 @@ export function PricingPlans({ context, only, currentPlan = "free", prices, onCh
             <h3 id={`tarif-${context}-free`} className="tarif-name">{free.name}</h3>
             {isCurrent(free) && <span className="tarif-chip">Ton offre</span>}
           </header>
-          <Price plan={free} />
-          {context !== "accueil" && <p className="tarif-how">{HOW.none}</p>}
+          {/* L'offre gratuite se dit en un mot, comme sur l'accueil (« Gratuit », jamais « 0 € », 2026-10-29) : dans
+              l'espace, son nom suffit ; dessous, la durée et l'absence de carte. */}
+          {context === "espace"
+            ? <p className="tarif-how" data-offre-gratuite="">{PERIOD.none.charAt(0).toUpperCase() + PERIOD.none.slice(1)}. {HOW.none}</p>
+            : <Price plan={free} />}
           <Limits plan={free} rows={rows} />
           {/* Accueil (« Le Passage », étape 2) : l'offre gratuite, c'est un quota qui revient chaque jour ; le sablier 3D
               occupe la place que la carte, alignée sur sa voisine, laissait vide. */}
@@ -128,9 +135,11 @@ export function PricingPlans({ context, only, currentPlan = "free", prices, onCh
             <h3 id={`tarif-${context}-payantes`} className="tarif-name is-dark">Premium</h3>
             {!sale && <span className="tarif-chip is-soon">Bientôt</span>}
           </header>
-          {context !== "accueil" && <p className="tarif-paid-lead">{paid.length > 1 ? "Les mêmes limites. Par an, ou une seule fois." : "Des limites plus larges, renouvelées chaque année."}</p>}
-          <Limits plan={paid[0]!} dark rows={rows} />
-          <OfferCards context={context} look="billet" plans={paid} currentPlan={signedIn ? accountPlan : "free"} signedIn={signedIn}
+          {context !== "accueil" && <p className="tarif-paid-lead">{!shared
+            ? (paid.some((p) => p.id === "vie") ? "Deux abonnements annuels, ou un seul paiement." : "Deux abonnements annuels\u00a0: choisis tes limites.")
+            : paid.length > 1 ? "Les mêmes limites. Par an, ou une seule fois." : "Des limites plus larges, renouvelées chaque année."}</p>}
+          {shared && <Limits plan={paid[0]!} dark rows={rows} />}
+          <OfferCards context={context} look="billet" plans={paid} limits={shared ? undefined : cardRows} currentPlan={signedIn ? accountPlan : "free"} signedIn={signedIn}
             sale={sale} onChoose={onChoose} apercuId={sale || context === "accueil" ? undefined : `tarif-${context}-apercu`} />
           {paid.some((p) => p.id === "vie") && <p className="tarif-life">{LIFETIME_LINE}</p>}
           {!sale && (
@@ -151,7 +160,7 @@ export function PricingNote({ className, vente = OFFRES_MODE === "vente", court 
   return (
     <p className={cn("offers-note", className)} data-offres-note="">
       {vente
-        ? <>{VAT_NOTE}. Premium{" "}: prélevé le jour de la souscription puis chaque année à la même date, résiliable en ligne, actif jusqu'à la fin de l'année payée.{LIFETIME_OFFERED ? <> Premium à vie{" "}: payé une fois.</> : null} Rétractation possible pendant 14{" "}jours, remboursement intégral. {PAY_LINE}{" "}
+        ? <>{VAT_NOTE}. Premium et Premium+{" "}: prélevés le jour de la souscription puis chaque année à la même date, résiliables en ligne, actifs jusqu'à la fin de l'année payée{" "}; passage de l'un à l'autre depuis ton espace, au prorata calculé par Stripe.{LIFETIME_OFFERED ? <> Premium à vie{" "}: payé une fois.</> : null} Rétractation possible pendant 14{" "}jours, remboursement intégral. {PAY_LINE}{" "}
           <Link to="/cgv" className="underline decoration-gold/50 underline-offset-4">Conditions générales de vente</Link>.</>
         : court ? <>Prix TTC. Aucun paiement n'est possible aujourd'hui.</>
         : <>Prix TTC. Aucun paiement n'est possible aujourd'hui{" "}: «{" "}Me prévenir{" "}» enregistre seulement ton souhait.</>}

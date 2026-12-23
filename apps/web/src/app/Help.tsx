@@ -1,4 +1,5 @@
-// Centre d'aide : diagnostics, état réel du service, vérification du jeton, version et nouveautés.
+// Centre d'aide : diagnostics, état réel du service, vérification du jeton, version et nouveautés ; toutes les plateformes
+// et leurs exceptions (#plateformes, depuis le 2026-11-18 : l'accueil montre à leur place le comparatif).
 // « Le Passage » (pages, 2026-10-28) : l'état du service dans l'en-tête, les problèmes groupés par produit (tuile du
 // produit, icône du symptôme), une recherche instantanée (avec JavaScript), l'historique des versions replié.
 import { useState } from "react";
@@ -10,7 +11,8 @@ import { useConfig, useDocumentTitle, useMe, useStatus } from "../lib/hooks.ts";
 import { Button } from "../ui/Button.tsx";
 import { ShortcutTile } from "../ui/Icon.tsx";
 import { StatusDot } from "../ui/bits.tsx";
-import { TuileGlyphe, TuileProduit, type Produit } from "../ui/brand/TuileProduit.tsx";
+import { type Produit } from "../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { Icone, type NomIcone } from "../ui/egide/Egide.tsx";
 import { Frontispice } from "../ui/passage/Passage.tsx";
 import { useToast } from "../ui/Toasts.tsx";
@@ -20,6 +22,7 @@ import { useShortcutUrl } from "../lib/shortcut.ts";
 import { InstallButtons, InstallTextLink } from "../ui/InstallLinks.tsx";
 import { CHANGELOG } from "../lib/changelog.ts";
 import { usePrerender } from "../lib/prerender.ts";
+import { Plateformes } from "./Plateformes.tsx";
 
 const link = "text-gold-text underline decoration-gold/50 underline-offset-4 transition-colors hover:decoration-gold-text";
 
@@ -165,7 +168,7 @@ export default function Help() {
   return (
     <div className="container-site pb-24 pt-28 sm:pt-36">
       <Frontispice
-        embleme={<TuileGlyphe glyphe="bouee" size={72} />}
+        embleme={<IconeProduit produit="aide" size={72} />}
         titre="Aide et documentation"
         ligne="Une réponse pour chaque problème courant."
         aside={<EtatService />}
@@ -188,7 +191,7 @@ export default function Help() {
             if (!items.length) return null;
             return (
               <section key={g.id} aria-labelledby={`aide-${g.id}`} className="aide-groupe">
-                <h3 id={`aide-${g.id}`} className="aide-groupe-titre"><TuileProduit produit={g.produit} size={34} />{g.titre}</h3>
+                <h3 id={`aide-${g.id}`} className="aide-groupe-titre"><IconeProduit produit={g.produit} size={34} />{g.titre}</h3>
                 <div className="aide-liste">{items.map((d) => <Diag key={d.q} q={d.q} a={d.a} ico={d.ico} />)}</div>
               </section>
             );
@@ -236,6 +239,8 @@ export default function Help() {
           </section>
         </div>
       </div>
+
+      <Plateformes />
     </div>
   );
 }

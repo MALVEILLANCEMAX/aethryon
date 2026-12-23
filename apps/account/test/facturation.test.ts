@@ -22,9 +22,14 @@ import { Browser, fakeMailer, harness, internalCall, newUser, type FakeMailer, t
 import { CGV_VERSION, entitlementFor, purchaseRight, renewalDeadline, sessionGrantsLifetime, withdrawalRefund, WEBHOOK_PATH } from "../src/facturation.ts";
 import { checkoutSessionParams } from "../src/checkout-params.ts";
 import { ConfigError, loadBilling } from "../src/config.ts";
+import { tx } from "../src/db.ts";
 
 const WHSEC = "whsec_" + "essai".repeat(8);
-const PRICES = { annuel: { id: "price_annuelEssai01", amount: 500, interval: "year" as const }, vie: { id: "price_vieEssai01", amount: 2000 } };
+const PRICES = {
+  annuel: { id: "price_annuelEssai01", amount: 500, interval: "year" as const },
+  plus: { id: "price_plusEssai01", amount: 2000, interval: "year" as const },
+  vie: { id: "price_vieEssai01", amount: 2000 },
+};
 const SELLER = {
   BILLING_SELLER_NAME: "Vendeur d'essai", BILLING_SELLER_ADDRESS: "1 rue de l'Essai, 75000 Paris", BILLING_SELLER_EMAIL: "contact@example.test",
   BILLING_SELLER_PHONE: "01 23 45 67 89", BILLING_MEDIATOR: "Médiateur d'essai, 2 place de l'Essai, 75000 Paris, https://mediateur.example.test",
@@ -53,7 +58,7 @@ async function setup(extra: Record<string, string> = {}, prices: Record<string, 
   const mails = fakeMailer();
   const h = await harness({
     BILLING: "test", STRIPE_SECRET_KEY_FILE: w("sk", "sk_test_simulateur0000000001"), STRIPE_WEBHOOK_SECRET_FILE: w("wh", WHSEC),
-    STRIPE_PRICE_ANNUEL: PRICES.annuel.id, STRIPE_PRICE_VIE: PRICES.vie.id, STRIPE_API_BASE: `http://127.0.0.1:${port}`,
+    STRIPE_PRICE_ANNUEL: PRICES.annuel.id, STRIPE_PRICE_PLUS: PRICES.plus.id, STRIPE_PRICE_VIE: PRICES.vie.id, STRIPE_API_BASE: `http://127.0.0.1:${port}`,
     PLANS_ACTIVE: "1", BILLING_TERMS_URL: cgv.url, ...SELLER, ...extra,
   }, { mailer: mails });
   return { h, fake, mails, async close() { h.close(); await fake.close(); await cgv.close(); } };
@@ -71,17 +76,18 @@ async function deliver(env: Env, events: { id: string }[], opts: { secret?: stri
 }
 
 const sessionOf = (url: string) => new URL(url).pathname.split("/").pop()!;
-const pay = async (b: Browser, plan: "annuel" | "vie") => {
+type Offre = "annuel" | "plus" | "vie";
+const pay = async (b: Browser, plan: Offre) => {
   const r = await b.json("/api/facturation/paiement", { method: "POST", body: { offre: plan, executionImmediate: true, cgv: CGV_VERSION } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   return sessionOf(r.body.url);
 };
 /** Compte connecté qui paie une offre (page de paiement simulée), événements livrés. */
-async function buy(env: Env, email: string, plan: "annuel" | "vie", b?: Browser, country?: string) {
+async function buy(env: Env, email: string, plan: Offre, b?: Browser, country?: string) {
   b = b ?? await newUser(env.h, email);
   const sessionId = await pay(b, plan);
   await deliver(env, env.fake.simu.complete(sessionId, country ? { country } : {}));
-  const sub = plan === "annuel" ? [...env.fake.state.subs.values()].at(-1)! : null;
+  const sub = plan !== "vie" ? [...env.fake.state.subs.values()].at(-1)! : null;
   return { b, sessionId, sub };
 }
 const state = async (b: Browser) => (await b.json("/api/facturation")).body;
@@ -91,7 +97,7 @@ const settle = () => new Promise((x) => setTimeout(x, 40));
 test("configuration : fermée par défaut ; test exige une clé de TEST ; réel refusé sans clé réelle, sans confirmation, sans vendeur", () => {
   const dir = mkdtempSync(join(tmpdir(), "aethryon-conf-"));
   const w = (n: string, v: string) => { const p = join(dir, n); writeFileSync(p, v); return p; };
-  const base = { STRIPE_WEBHOOK_SECRET_FILE: w("wh", WHSEC), STRIPE_PRICE_ANNUEL: PRICES.annuel.id, STRIPE_PRICE_VIE: PRICES.vie.id };
+  const base = { STRIPE_WEBHOOK_SECRET_FILE: w("wh", WHSEC), STRIPE_PRICE_ANNUEL: PRICES.annuel.id, STRIPE_PRICE_PLUS: PRICES.plus.id, STRIPE_PRICE_VIE: PRICES.vie.id };
   assert.equal(loadBilling({}), null);
   assert.equal(loadBilling({ BILLING: "off" }), null);
   const live = w("live", "sk_live_" + "x".repeat(24)), testKey = w("test", "sk_test_" + "x".repeat(24));
@@ -109,8 +115,13 @@ test("configuration : fermée par défaut ; test exige une clé de TEST ; réel 
   const real = loadBilling({ ...base, BILLING: "live", STRIPE_SECRET_KEY_FILE: live, BILLING_LIVE_CONFIRMED: "oui", ...SELLER, BILLING_VAT_MENTION: VAT })!;
   assert.deepEqual([real.mode, real.seller?.phone, real.seller?.mediator, real.vatMention, real.termsUrl], ["live", SELLER.BILLING_SELLER_PHONE, SELLER.BILLING_MEDIATOR, VAT, null]);
   assert.throws(() => loadBilling({ ...base, BILLING: "test", STRIPE_SECRET_KEY_FILE: testKey, STRIPE_PRICE_VIE: PRICES.annuel.id }), /différer/);
+  // Premium+ : son prix est obligatoire et distinct des deux autres.
+  const { STRIPE_PRICE_PLUS: _plus, ...noPlus } = base;
+  assert.throws(() => loadBilling({ ...noPlus, BILLING: "test", STRIPE_SECRET_KEY_FILE: testKey }), /STRIPE_PRICE_PLUS : identifiant de prix Stripe attendu/);
+  assert.throws(() => loadBilling({ ...base, BILLING: "test", STRIPE_SECRET_KEY_FILE: testKey, STRIPE_PRICE_PLUS: PRICES.annuel.id }), /STRIPE_PRICE_PLUS doit différer/);
+  assert.throws(() => loadBilling({ ...base, BILLING: "test", STRIPE_SECRET_KEY_FILE: testKey, STRIPE_PRICE_PLUS: PRICES.vie.id }), /STRIPE_PRICE_PLUS doit différer/);
   const ok = loadBilling({ ...base, BILLING: "test", STRIPE_SECRET_KEY_FILE: testKey })!;
-  assert.deepEqual([ok.mode, ok.prices.annuel, ok.prices.vie, ok.seller, ok.vatMention], ["test", PRICES.annuel.id, PRICES.vie.id, null, VAT]);
+  assert.deepEqual([ok.mode, ok.prices.annuel, ok.prices.plus, ok.prices.vie, ok.seller, ok.vatMention], ["test", PRICES.annuel.id, PRICES.plus.id, PRICES.vie.id, null, VAT]);
 });
 
 test("droit d'un abonnement annuel (calcul pur) : actif, résilié à l'échéance, impayé dans et après le délai de grâce, terminé, litige", () => {
@@ -173,7 +184,8 @@ test("Annuel : page Stripe hébergée (abonnement d'un an), client unique, conse
     assert.equal(s.abonnement.etat, "actif");
     const year = Date.parse(s.abonnement.renouvellement) - Date.now();
     assert.ok(year > 364 * 86_400_000 && year < 366 * 86_400_000, "renouvellement dans un an");
-    assert.deepEqual(s.prix, { annuel: { montant: 500, devise: "eur", type: "annuel" }, vie: { montant: 2000, devise: "eur", type: "unique" } }, "prix RÉELS lus chez Stripe");
+    assert.deepEqual(s.prix, { annuel: { montant: 500, devise: "eur", type: "annuel" }, plus: { montant: 2000, devise: "eur", type: "annuel" }, vie: { montant: 2000, devise: "eur", type: "unique" } }, "prix RÉELS lus chez Stripe");
+    assert.equal(s.abonnement.offre, "annuel");
     assert.equal(s.retractation.contrat, "annuel");
     assert.equal((await b.json("/api/me")).body.today.limit, 40, "quotas d'Annuel");
     assert.equal(env.fake.state.customers.size, 1);
@@ -567,7 +579,7 @@ test("facturation fermée (BILLING=off) : aucune route d'achat, webhook 404, ét
   try {
     const b = await newUser(h, "ferme@example.test");
     const s = await b.json("/api/facturation");
-    assert.deepEqual([s.body.disponible, s.body.offre.id, s.body.prix], [false, "free", { annuel: null, vie: null }]);
+    assert.deepEqual([s.body.disponible, s.body.offre.id, s.body.prix], [false, "free", { annuel: null, plus: null, vie: null }]);
     assert.equal((await b.json("/api/facturation/paiement", { method: "POST", body: { offre: "vie", executionImmediate: true, cgv: CGV_VERSION } })).status, 404);
     const res = await h.s.publicApp.request(WEBHOOK_PATH, { method: "POST", headers: { "content-type": "application/json", "stripe-signature": "t=1,v1=0" }, body: "{}" });
     assert.equal(res.status, 404);
@@ -730,7 +742,7 @@ test("page de paiement : paramètres « Checkout Studio » exacts (abonnement et
     const vie = await b.json("/api/facturation/paiement", { method: "POST", body: { offre: "vie", executionImmediate: true, cgv: CGV_VERSION } });
     assert.deepEqual([vie.status, vie.body.error], [503, "offer_unavailable"], "BILLING_OFFRE_VIE=0 : vente de Premium à vie fermée");
     const s = await state(b);
-    assert.deepEqual([s.prix.vie, s.prix.annuel?.montant], [null, 500], "Premium reste en vente");
+    assert.deepEqual([s.prix.vie, s.prix.annuel?.montant, s.prix.plus?.montant], [null, 500, 2000], "Premium et Premium+ restent en vente");
   } finally { await env2.close(); }
 });
 
@@ -919,5 +931,199 @@ test("accès Premium sans abonnement (scénario 10) : aucune route ni aucun év�
     assert.deepEqual([s.offre.id, s.abonnement, s.vie], ["free", null, null]);
     assert.equal((await b.json("/api/me")).body.today.limit, 10, "limites de Gratuit");
     assert.equal(env.h.s.db.prepare("SELECT COUNT(*) AS n FROM ytc_entitlement WHERE user_id = ?").get(uid)!.n, 0, "aucun droit enregistré");
+  } finally { await env.close(); }
+});
+
+// ---- Premium+ (décision du 2026-11-23) : troisième offre, abonnement annuel à 20 €, limites plus hautes ----------------
+
+test("Premium+ : abonnement d'un an à 20 € (page Stripe en mode abonnement), droit « plus », quotas 150/jour, 3 à la fois, 2 500 sur 30 jours, 300 min d'export ; confirmation, renouvellement et rappel au prix de Premium+", async () => {
+  const env = await setup();
+  try {
+    const { b, sessionId, sub } = await buy(env, "plus@example.test", "plus");
+    const uid = userId(env, "plus@example.test");
+    const cs = env.fake.state.sessions.get(sessionId);
+    assert.deepEqual([cs.mode, cs.metadata.aethryon_plan, cs._price, cs._subMeta.aethryon_plan], ["subscription", "plus", PRICES.plus.id, "plus"]);
+    assert.equal(cs._params.payment_method_collection, "always");
+    assert.match(cs._custom.submit.message, /Abonnement annuel de 20,00\s€, renouvelé automatiquement chaque année/);
+    assert.equal((env.h.s.db.prepare("SELECT plan FROM ytc_billing_consent WHERE user_id = ?").get(uid) as { plan: string }).plan, "plus", "demande expresse enregistrée pour Premium+");
+    const s = await state(b);
+    assert.deepEqual([s.offre.id, s.offre.nom, s.abonnement.offre, s.abonnement.etat, s.retractation.contrat], ["plus", "Premium+", "plus", "actif", "plus"]);
+    assert.deepEqual(env.h.s.db.prepare("SELECT plan, source FROM ytc_entitlement WHERE user_id = ?").all(uid).map((r) => ({ ...r })), [{ plan: "plus", source: "web" }]);
+    // Quotas de Premium+ partout (web, raccourci) ; Discord : limites de Gratuit (parité Premium Apps).
+    const me = (await b.json("/api/me")).body;
+    assert.deepEqual([me.today.limit, me.exportMinutes.limit], [150, 300]);
+    assert.equal(env.h.s.usage.exportLimit(uid), 300);
+    const shortcut = await env.h.s.keys.create(uid, "iPhone", null);
+    const job = (secret: string) => internalCall(env.h, "/internal/v1/authorize", { key: secret, action: "create_job", fmt: "mp4", platform: "tiktok" });
+    const r = await job(shortcut.secret);
+    assert.deepEqual([r.body.allow, r.body.limits], [true, { daily: 150, max_active: 3 }], "3 conversions en même temps (appliqué par ytapi)");
+    const discord = await env.h.s.keys.createDiscordKey(uid, "session");
+    assert.deepEqual((await internalCall(env.h, "/internal/v1/authorize", { key: discord.secret, action: "access" })).body.limits, { daily: 10, max_active: 1 }, "Discord : Gratuit");
+    // Plafond de 30 jours glissants : 2 500.
+    const ins = env.h.s.db.prepare("INSERT INTO ytc_usage (id, user_id, key_id, day, fmt, platform, state, created_at, updated_at) VALUES (?, ?, ?, ?, 'mp4', 'tiktok', 'done', ?, ?)");
+    const t = new Date(Date.now() - 5 * 86_400_000).toISOString();
+    tx(env.h.s.db, () => { for (let i = 0; i < 2498; i++) ins.run(`ancien-${i}`, uid, shortcut.key.id, "2026-01-01", t, t); });
+    assert.equal((await job(shortcut.secret)).body.allow, true, "2 500e conversion sur 30 jours : acceptée");
+    const refus = await job(shortcut.secret);
+    assert.deepEqual([refus.body.allow, refus.body.reason], [false, "quota_exceeded"], "2 501e : refusée");
+    // Confirmation du contrat : Premium+, 20 € par an.
+    await settle();
+    const conf = env.mails.sent.filter((m) => m.subject === "Confirmation : AETHRYON Premium+");
+    assert.equal(conf.length, 1);
+    assert.match(conf[0]!.text, /Abonnement annuel de 20,00\s€ \(TVA non applicable, art\. 293 B du CGI\), renouvelé automatiquement/);
+    // Rappel de reconduction : Premium+, au prix de Premium+.
+    const end = (env.h.s.db.prepare("SELECT current_period_end AS e FROM ytc_billing_subscription WHERE stripe_subscription_id = ?").get(sub!.id) as { e: string }).e;
+    assert.equal(await env.h.s.billing.renewalNotices(Date.parse(end) - 45 * 86_400_000), 1);
+    await settle();
+    const notice = env.mails.sent.find((m) => m.subject.startsWith("Ton abonnement AETHRYON Premium+ se renouvelle"))!;
+    assert.match(notice.text, /au prix de 20,00\s€ \(TVA/);
+    // Renouvellement payé : toujours Premium+, facture au prix de Premium+.
+    const out = await deliver(env, env.fake.simu.endPeriod(sub!.id));
+    assert.deepEqual(out.map((x) => x.status), [200, 200]);
+    assert.equal((await state(b)).offre.id, "plus");
+    const factures = (await b.json("/api/facturation/factures")).body.factures as { montant: number; objet: string }[];
+    assert.deepEqual(factures.map((f) => [f.montant, f.objet]), [[2000, "Premium+"], [2000, "Premium+"]]);
+    // Un second abonnement (Premium ou Premium+) est refusé : on change d'offre dans le portail.
+    env.fake.state.idem.clear();
+    for (const offre of ["annuel", "plus"]) {
+      const again = await b.json("/api/facturation/paiement", { method: "POST", body: { offre, executionImmediate: true, cgv: CGV_VERSION } });
+      assert.deepEqual([again.status, again.body.error], [409, "already_subscribed"], offre);
+      assert.match(again.body.message, /change d'offre depuis ton espace/);
+    }
+  } finally { await env.close(); }
+});
+
+test("Premium ↔ Premium+ par le portail : le droit suit le PRIX (customer.subscription.updated), changement confirmé une fois, prorata de Stripe sur la facture ; action « changer »", async () => {
+  const env = await setup();
+  try {
+    const { b, sub } = await buy(env, "change@example.test", "annuel");
+    assert.equal((await b.json("/api/me")).body.today.limit, 40);
+    // Lien direct vers le changement d'offre du portail (flux subscription_update de CET abonnement).
+    const portail = await b.json("/api/facturation/portail", { method: "POST", body: { action: "changer" } });
+    assert.equal(portail.status, 200, JSON.stringify(portail.body));
+    const ps = [...env.fake.state.portals.values()].at(-1);
+    assert.deepEqual([ps.flow.type, ps.flow.subscription_update.subscription, ps.flow.after_completion.redirect.return_url.endsWith("/dashboard/abonnement?changement=fait")],
+      ["subscription_update", sub!.id, true]);
+    // Premium → Premium+ (prorata par défaut de Stripe : régularisé à la prochaine facture).
+    const up = env.fake.simu.portalSwitch(sub!.id, PRICES.plus.id);
+    assert.deepEqual((await deliver(env, up)).map((x) => x.body.outcome), ["synchronise"]);
+    let s = await state(b);
+    assert.deepEqual([s.offre.id, s.abonnement.offre, s.abonnement.reference, s.abonnement.etat], ["plus", "plus", sub!.id, "actif"]);
+    assert.deepEqual([(await b.json("/api/me")).body.today.limit, (await b.json("/api/me")).body.exportMinutes.limit], [150, 300]);
+    const uid = userId(env, "change@example.test");
+    assert.deepEqual(env.h.s.db.prepare("SELECT plan, external_id FROM ytc_entitlement WHERE user_id = ?").all(uid).map((r) => ({ ...r })), [{ plan: "plus", external_id: sub!.id }], "le même droit, offre mise à jour");
+    await deliver(env, up.map((e) => ({ ...e, id: `${e.id}-rejeu` }))); // même état relu : aucun second changement
+    await env.h.s.billing.reconcile();
+    await settle();
+    const changes = () => env.mails.sent.filter((m) => m.subject.startsWith("Ton abonnement AETHRYON passe à"));
+    assert.equal(changes().length, 1, "un e-mail par changement");
+    assert.equal(changes()[0]!.subject, "Ton abonnement AETHRYON passe à Premium+");
+    assert.match(changes()[0]!.text, /est passé de Premium à Premium\+/);
+    assert.match(changes()[0]!.text, /Prix : 20,00\s€ \(TVA non applicable, art\. 293 B du CGI\) par an, puis chaque année à la même date \(prochain renouvellement : /);
+    assert.match(changes()[0]!.text, /prorata .*calculée par Stripe/);
+    assert.equal(env.mails.sent.filter((m) => m.subject.startsWith("Confirmation")).length, 1, "aucune seconde confirmation de contrat");
+    // Renouvellement : Premium+ au prix plein, plus la régularisation au prorata (calculée par le simulateur comme Stripe).
+    await deliver(env, env.fake.simu.endPeriod(sub!.id));
+    const last = [...env.fake.state.invoices.values()].at(-1);
+    assert.ok(last.amount_paid > 2000 && last.amount_paid <= 3500, `prorata ajouté au renouvellement (${last.amount_paid})`);
+    const factures = (await b.json("/api/facturation/factures")).body.factures as { objet: string }[];
+    assert.deepEqual(factures.map((f) => f.objet), ["Premium+", "Premium"], "chaque facture garde l'offre de sa période");
+    // Premium+ → Premium (facturé tout de suite si le portail le règle ainsi ; ici un crédit, reporté).
+    await deliver(env, env.fake.simu.portalSwitch(sub!.id, PRICES.annuel.id, "always_invoice"));
+    s = await state(b);
+    assert.deepEqual([s.offre.id, s.abonnement.offre], ["annuel", "annuel"]);
+    assert.equal((await b.json("/api/me")).body.today.limit, 40, "limites de Premium");
+    await settle();
+    assert.equal(changes().at(-1)!.subject, "Ton abonnement AETHRYON passe à Premium");
+    assert.match(changes().at(-1)!.text, /Prix : 5,00\s€/);
+    // Prix inconnu de ce serveur (changé à la main chez Stripe) : aucun droit.
+    env.fake.state.subs.get(sub!.id).items.data[0].price = { id: "price_inconnu01", object: "price", unit_amount: 100, currency: "eur", type: "recurring", recurring: { interval: "year", interval_count: 1 } };
+    await deliver(env, [env.fake.emit("customer.subscription.updated", env.fake.state.subs.get(sub!.id))]);
+    assert.equal((await state(b)).offre.id, "free", "prix inconnu : Gratuit");
+    // Abonnement résilié : le changement d'offre attend la reprise ; ventes fermées : aucun changement.
+    env.fake.state.subs.get(sub!.id).items.data[0].price = { ...env.fake.state.subs.get(sub!.id).items.data[0].price, id: PRICES.annuel.id, unit_amount: 500 };
+    await deliver(env, env.fake.simu.portalCancel(sub!.id));
+    const resilie = await b.json("/api/facturation/portail", { method: "POST", body: { action: "changer" } });
+    assert.deepEqual([resilie.status, resilie.body.error], [409, "subscription_ending"]);
+    const gratuit = await newUser(env.h, "gratuit-change@example.test");
+    assert.deepEqual((await gratuit.json("/api/facturation/portail", { method: "POST", body: { action: "changer" } })).body.error, "no_customer");
+  } finally { await env.close(); }
+  const closed = await setup({ BILLING_SALES: "fermees" });
+  try {
+    const b = await newUser(closed.h, "ferme-change@example.test");
+    await closed.h.s.billing.ensureCustomer({ id: userId(closed, "ferme-change@example.test"), email: "ferme-change@example.test" });
+    const r = await b.json("/api/facturation/portail", { method: "POST", body: { action: "changer" } });
+    assert.deepEqual([r.status, r.body.error], [403, "sales_closed"], "ventes fermées : pas de changement d'offre");
+  } finally { await closed.close(); }
+});
+
+test("Premium+ : résiliation (accusé « Premium+ », accès jusqu'à l'échéance) ; rétractation sous 14 jours remboursée en entier ; puis Gratuit", async () => {
+  const env = await setup();
+  try {
+    const r = await buy(env, "plus-resilie@example.test", "plus");
+    const t = await r.b.json("/api/facturation/resilier", { method: "POST", body: { confirme: true } });
+    assert.deepEqual([t.status, t.body.abonnement.etat, t.body.offre.id], [200, "resilie", "plus"]);
+    await settle();
+    const ack = env.mails.sent.find((m) => m.subject.startsWith("Résiliation"))!;
+    assert.match(ack.text, /abonnement AETHRYON Premium\+ \(référence /);
+    assert.match(ack.text, /Ton offre Premium\+ reste active jusqu'au/);
+    assert.equal((await r.b.json("/api/facturation/reprendre", { method: "POST" })).body.abonnement.etat, "actif", "reprise");
+    await r.b.json("/api/facturation/resilier", { method: "POST", body: { confirme: true } });
+    await deliver(env, env.fake.simu.endPeriod(r.sub!.id));
+    assert.equal((await state(r.b)).offre.id, "free");
+
+    const w = await buy(env, "plus-retracte@example.test", "plus");
+    const out = await w.b.json("/api/facturation/retracter", { method: "POST", body: { confirme: true, contrat: "plus" } });
+    assert.equal(out.status, 200, JSON.stringify(out.body));
+    assert.equal(out.body.offre.id, "free");
+    const refund = [...env.fake.state.refunds.values()].filter((x) => x.metadata?.aethryon_motif === "retractation").at(-1)!;
+    assert.equal(refund.amount, 2000, "intégral (CGV 8.4)");
+    assert.equal(env.fake.state.subs.get(w.sub!.id).status, "canceled");
+    await settle();
+    const wd = env.mails.sent.find((m) => m.subject === "Rétractation de ton offre AETHRYON Premium+ enregistrée")!;
+    assert.match(wd.text, new RegExp(`se rétracte du contrat AETHRYON Premium\\+, référence ${w.sub!.id}, conclu le `));
+    assert.match(wd.text, /Remboursement : 20,00/);
+  } finally { await env.close(); }
+});
+
+test("Premium à vie fermé à la vente (BILLING_OFFRE_VIE=0) : offer_unavailable, prix masqué ; achats passés gardés ; un compte À vie peut prendre Premium+ (jamais arrêté par À vie), puis retrouve À vie", async () => {
+  const env = await setup();
+  try {
+    const v = await buy(env, "vie-avant@example.test", "vie");
+    assert.equal((await state(v.b)).offre.id, "vie");
+    // Réglage changé (équivaut à un redémarrage avec BILLING_OFFRE_VIE=0) : la vente ferme, rien d'autre ne bouge.
+    env.h.s.cfg.billing!.lifetimeOpen = false;
+    const n = await newUser(env.h, "vie-apres@example.test");
+    const refus = await n.json("/api/facturation/paiement", { method: "POST", body: { offre: "vie", executionImmediate: true, cgv: CGV_VERSION } });
+    assert.deepEqual([refus.status, refus.body.error], [503, "offer_unavailable"]);
+    assert.equal((await state(n)).prix.vie, null, "prix d'À vie masqué");
+    await env.h.s.billing.reconcile();
+    let s = await state(v.b);
+    assert.deepEqual([s.offre.id, s.vie.etat, s.prix.vie], ["vie", "actif", null], "achat passé : toujours valable");
+    // Premium (mêmes limites) reste refusé à un compte À vie ; Premium+ est permis (limites plus hautes).
+    const annuel = await v.b.json("/api/facturation/paiement", { method: "POST", body: { offre: "annuel", executionImmediate: true, cgv: CGV_VERSION } });
+    assert.deepEqual([annuel.status, annuel.body.error], [409, "already_lifetime"]);
+    const plus = await buy(env, "vie-avant@example.test", "plus", v.b);
+    s = await state(v.b);
+    assert.deepEqual([s.offre.id, s.abonnement.offre, s.abonnement.etat, s.abonnement.arretParVie, s.vie.etat], ["plus", "plus", "actif", false, "actif"]);
+    const st = env.fake.state.subs.get(plus.sub!.id);
+    assert.deepEqual([st.status, st.cancel_at_period_end, st.metadata.aethryon_arret], ["active", false, undefined], "Premium+ n'est ni remboursé ni arrêté par À vie");
+    assert.equal((await v.b.json("/api/me")).body.today.limit, 150);
+    // Premium+ résilié puis terminé : le compte retrouve À vie.
+    await v.b.json("/api/facturation/resilier", { method: "POST", body: { confirme: true } });
+    assert.equal((await v.b.json("/api/facturation/reprendre", { method: "POST" })).status, 200, "reprise de Premium+ permise malgré À vie");
+    await v.b.json("/api/facturation/resilier", { method: "POST", body: { confirme: true } });
+    await deliver(env, env.fake.simu.endPeriod(plus.sub!.id));
+    s = await state(v.b);
+    assert.deepEqual([s.offre.id, s.vie.etat], ["vie", "actif"]);
+    assert.equal((await v.b.json("/api/me")).body.today.limit, 40);
+    // Né Premium+ puis passé à Premium dans le portail par un compte À vie : jamais remboursé comme doublon ; son
+    // renouvellement est seulement arrêté (À vie couvre déjà Premium).
+    env.fake.state.idem.clear(); // même compte, même offre, même tranche de 10 min : clé d'idempotence de la page déjà servie
+    const again = await buy(env, "vie-avant@example.test", "plus", v.b);
+    await deliver(env, env.fake.simu.portalSwitch(again.sub!.id, PRICES.annuel.id));
+    const sw = env.fake.state.subs.get(again.sub!.id);
+    assert.deepEqual([sw.status, sw.cancel_at_period_end, sw.metadata.aethryon_arret], ["active", true, "vie"]);
+    assert.equal([...env.fake.state.refunds.values()].filter((r) => r.reason === "duplicate").length, 0, "aucun remboursement de doublon");
   } finally { await env.close(); }
 });

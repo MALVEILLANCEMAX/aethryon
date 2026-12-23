@@ -1,0 +1,71 @@
+/* =====================================================================================================================
+   « Pixel Atelier » des panneaux Premiere (ui/pixel.tsx) — même règle que le site (docs/DESIGN.md §P) : le pixel
+   informe (nom, état, étape, progression, icône), il ne décore pas. Departure Mono seulement à 11 px (sa grille), sans
+   lissage. Aucun color-mix (Chromium 99 de CEP 12) : les teintes mêlées sont calculées ici.
+   ===================================================================================================================== */
+
+.pix { font-family: var(--font-pixel); font-size: var(--px-1); line-height: 16px; font-weight: 400; letter-spacing: 0.04em;
+  -webkit-font-smoothing: none; font-kerning: none; font-variant-ligatures: none; text-rendering: optimizeSpeed; }
+
+/* Le nom : en capitales espacées, entre deux pixels d'or de 3 px. */
+.pix-nom { display: inline-flex; align-items: center; gap: 7px; font-family: var(--font-pixel); font-size: var(--px-1); line-height: 1;
+  font-weight: 400; letter-spacing: 0.3em; text-transform: uppercase; color: var(--text-1); white-space: nowrap;
+  -webkit-font-smoothing: none; font-kerning: none; }
+.pix-nom::before, .pix-nom::after { content: ""; flex: none; width: var(--px-u); height: var(--px-u); background: var(--accent); }
+.pix-nom::after { margin-left: -0.3em; } /* l'espacement suit aussi la dernière lettre */
+
+/* Badge : un liseré, pas d'aplat. */
+.pix-badge { display: inline-flex; align-items: center; flex: none; height: 18px; padding: 0 6px; border-radius: 4px; border: 1px solid rgb(212 175 124 / 0.5);
+  color: var(--ae-gold-light); font-family: var(--font-pixel); font-size: var(--px-1); line-height: 1; font-weight: 400; letter-spacing: 0.06em;
+  white-space: nowrap; -webkit-font-smoothing: none; font-kerning: none; }
+.pix-badge[data-ton="calme"] { border-color: var(--line-3); color: var(--text-2); }
+.pix-badge[data-ton="ok"] { border-color: rgb(148 199 163 / 0.5); color: var(--state-ok); }
+.pix-badge[data-ton="erreur"] { border-color: rgb(238 155 139 / 0.5); color: var(--state-bad); }
+
+/* Le pixel seul : témoin d'état (deux pixels de la signature : 6 px). */
+.pix-point { display: inline-block; flex: none; width: 6px; height: 6px; background: var(--state-idle); }
+.pix-point[data-ton="ok"] { background: var(--state-ok); }
+.pix-point[data-ton="or"] { background: var(--accent); }
+.pix-point[data-ton="erreur"] { background: var(--state-bad); }
+
+/* Icônes des produits. */
+.pix-icone { display: block; flex: none; color: var(--text-1); }
+.pix-icone__forme { fill: currentColor; }
+.pix-icone__demi { fill: currentColor; fill-opacity: 0.45; }
+.pix-icone__or { fill: var(--accent); }
+
+/* Progression : des cases carrées, l'or pour le fait ; la case courante luit tant que le travail donne des nouvelles. */
+.pix-progression { display: flex; gap: 3px; justify-content: center; width: 100%; }
+.pix-progression i { flex: 1 1 0; max-width: 10px; min-width: 4px; aspect-ratio: 1 / 1; background: var(--ae-graphite); }
+.pix-progression i.est-pleine { background: var(--accent); }
+.pix-progression[data-etat="actif"] i.est-courante { animation: pix-luit 900ms steps(2, jump-none) infinite; }
+.pix-progression[data-etat="erreur"] i.est-pleine { background: var(--state-bad); }
+.pix-progression[data-etat="fige"] i.est-pleine { background: var(--ae-gold-press); opacity: 0.6; }
+@keyframes pix-luit { from { background: var(--ae-graphite); } to { background: rgb(212 175 124 / 0.55); } }
+
+/* Étapes d'un parcours : un carré par étape, reliés par un filet ; l'or pour l'étape courante. */
+.pix-etapes { display: flex; align-items: center; margin: 0; padding: 0; list-style: none; min-width: 0; }
+.pix-etapes__etape { display: flex; align-items: center; flex: 0 0 auto; min-width: 0; }
+.pix-etapes__etape + .pix-etapes__etape { flex: 1 1 0; }
+.pix-etapes__lien { flex: 1 1 auto; height: 1px; min-width: 8px; margin: 0 8px; background: var(--line-2); }
+.pix-etapes__etape.est-faite .pix-etapes__lien, .pix-etapes__etape.est-courante .pix-etapes__lien { background: rgb(212 175 124 / 0.42); }
+.pix-etapes__bouton { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 3px; margin: 0 -3px; border-radius: 4px;
+  font-family: var(--font-pixel); font-size: var(--px-1); line-height: 1; font-weight: 400; letter-spacing: 0.04em; color: var(--text-3);
+  white-space: nowrap; -webkit-font-smoothing: none; font-kerning: none; background: none; border: 0; }
+button.pix-etapes__bouton { cursor: pointer; }
+button.pix-etapes__bouton:hover { color: var(--text-1); background: var(--bg-hover); }
+.pix-etapes__carre { flex: none; width: 6px; height: 6px; box-shadow: inset 0 0 0 1px currentColor; }
+/* Faite : ivoire, carré plein, on peut y revenir ; courante : or ; à venir : gris, carré vide. */
+.est-faite > .pix-etapes__bouton { color: var(--text-1); }
+.est-faite .pix-etapes__carre { background: currentColor; box-shadow: none; }
+.est-courante > .pix-etapes__bouton { color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent); border-radius: 0; }
+.est-courante .pix-etapes__carre { background: var(--accent); box-shadow: none; }
+
+/* La chouette pixel. */
+.pix-chouette { display: inline-block; flex: none; line-height: 0; }
+.pix-chouette svg { display: block; overflow: visible; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pix-progression[data-etat="actif"] i.est-courante { animation: none; background: rgb(212 175 124 / 0.4); }
+}
+:root[data-motion="reduced"] .pix-progression[data-etat="actif"] i.est-courante { animation: none; background: rgb(212 175 124 / 0.4); }

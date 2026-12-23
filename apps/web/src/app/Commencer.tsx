@@ -1,5 +1,5 @@
 // « Commencer » : la création du compte, distincte de « Se connecter » (compte existant, /connexion).
-// Deux façons : Google, ou une adresse e-mail — parcours en trois étapes SANS quitter la page (app/inscription/
+// Trois façons : Google, Discord (2026-12 : compte créé avec l'adresse vérifiée par Discord), ou une adresse e-mail — parcours en trois étapes SANS quitter la page (app/inscription/
 // Parcours.tsx) : l'adresse, le code à 6 chiffres reçu par e-mail (l'adresse est vérifiée AVANT que le compte n'existe),
 // puis le nom et le mot de passe. Pendant les étapes 2 et 3, Google s'efface. Le lien de l'e-mail mène à la même étape 3
 // (/inscription). Sans relais d'e-mails sur le serveur (/api/config emailEnabled faux), l'e-mail reste « Bientôt ».
@@ -9,14 +9,16 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
-import { signInWithGoogle } from "../lib/auth.ts";
+import { signInWithDiscord, signInWithGoogle } from "../lib/auth.ts";
 import { safeReturnPath } from "../lib/safe.ts";
 import { ApiError } from "../lib/api.ts";
 import { useConfig, useDocumentTitle, useMe } from "../lib/hooks.ts";
 import { DUR, EASE } from "../lib/motion.ts";
 import { isStaticBoot } from "../lib/prerender.ts";
 import { OwlMark } from "../ui/brand/OwlMark.tsx";
-import { TuileProduit, type Produit } from "../ui/brand/TuileProduit.tsx";
+import { BoutonDiscord } from "../ui/brand/BoutonDiscord.tsx";
+import { type Produit } from "../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { GoogleG, IconAlert, IconInfo, IconLock } from "../ui/Icon.tsx";
 import { Etiquette, Icone } from "../ui/egide/Egide.tsx";
 import { Seuil } from "../ui/passage/Passage.tsx";
@@ -33,7 +35,7 @@ export default function Commencer() {
   const next = safeReturnPath(params.get("suite")) ?? "/dashboard";
   const cfg = useConfig();
   const me = useMe();
-  const [state, setState] = useState<"idle" | "loading" | "error">("idle");
+  const [state, setState] = useState<"idle" | "loading" | "discord" | "error">("idle");
   const [message, setMessage] = useState<string | null>(null);
   // Étape du parcours par e-mail : au-delà de l'adresse, Google et le séparateur s'effacent.
   const [emailStep, setEmailStep] = useState<"email" | "code" | "profil">("email");
@@ -56,6 +58,18 @@ export default function Commencer() {
       setMessage(e instanceof ApiError && !e.isNetwork ? e.message : "La création du compte n'a pas pu démarrer. Vérifie ta connexion et réessaie.");
     }
   };
+  const discordOn = cfg.data?.discordLogin === true;
+  const goDiscord = async () => {
+    setState("discord");
+    setMessage(null);
+    try {
+      await signInWithDiscord(next);
+    } catch (e) {
+      setState("error");
+      setMessage(e instanceof ApiError && !e.isNetwork ? e.message : "La création du compte n'a pas pu démarrer. Vérifie ta connexion et réessaie.");
+    }
+  };
+  const busy = state === "loading" || state === "discord";
   const q = cfg.data?.quotas;
 
   return (
@@ -75,7 +89,7 @@ export default function Commencer() {
             <button
               type="button"
               onClick={go}
-              disabled={state === "loading" || closed || googleOff || cfg.loading}
+              disabled={busy || closed || googleOff || cfg.loading}
               aria-busy={state === "loading" || undefined}
               className="relative flex h-14 w-full items-center justify-center gap-3 rounded-full border border-[#747775] bg-[#fff] text-corps font-medium text-[#1f1f1f] shadow-card transition-[translate,box-shadow] duration-200 hover:-translate-y-px hover:shadow-raised active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-60"
               data-commencer-google=""
@@ -84,6 +98,12 @@ export default function Commencer() {
                 ? <><span className="size-5 animate-spin rounded-full border-2 border-[#1f1f1f] border-r-transparent motion-reduce:animate-none" />Redirection vers Google…</>
                 : <><GoogleG size={20} />Créer mon compte avec Google</>}
             </button>
+            {discordOn && (
+              <BoutonDiscord onClick={goDiscord} disabled={busy || closed} chargement={state === "discord"}
+                className="mt-3 h-14 w-full text-corps" data-commencer-discord="">
+                {state === "discord" ? "Redirection vers Discord…" : "Créer mon compte avec Discord"}
+              </BoutonDiscord>
+            )}
             <AnimatePresence>
               {state === "error" && message && (
                 <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-4 flex gap-2.5 rounded-card border border-bad/20 bg-bad-bg p-3.5 text-ui text-bad">
@@ -130,14 +150,14 @@ export default function Commencer() {
           <ol className="cm-etapes">
             <li>
               <span className="cm-noeud" aria-hidden="true"><Icone nom="profil" duo /></span>
-              <div><b>Ton compte AETHRYON</b><span className="cm-note">{emailOn ? "Google ou adresse e-mail" : "Google, un clic"}</span></div>
+              <div><b>Ton compte AETHRYON</b><span className="cm-note">{[googleOff ? null : "Google", discordOn ? "Discord" : null, emailOn ? "adresse e-mail" : null].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1") || "Bientôt"}</span></div>
             </li>
             <li>
               <span className="cm-noeud" aria-hidden="true"><Icone nom="telephone" duo /></span>
               <div>
                 <b>Ton appareil</b>
                 <ul className="cm-produits">
-                  {CM_PRODUITS.map(([p, nom]) => <li key={p}><TuileProduit produit={p} size={26} />{nom}</li>)}
+                  {CM_PRODUITS.map(([p, nom]) => <li key={p}><IconeProduit produit={p} size={26} />{nom}</li>)}
                 </ul>
               </div>
             </li>

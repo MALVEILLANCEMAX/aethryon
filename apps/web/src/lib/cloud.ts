@@ -1,5 +1,5 @@
 // AETHRYON Cloud dans l'espace (app/Cloud.tsx) : formes de l'API d'account (/api/cloud/*) et règles d'affichage PURES
-// (tests/cloud.test.ts), alignées sur la section Cloud du Desktop (desktop/src/lib/cloudVue.ts) : unités décimales du
+// (tests/cloud.test.ts) : unités décimales du
 // quota (9 Go = 9 000 000 000 octets), « Expire dans X jours » en jours de calendrier, statuts du brief.
 const NB = " ";
 

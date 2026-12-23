@@ -291,7 +291,14 @@ export function mountOutils(app: Hono<{ Variables: Vars }>, s: { cfg: Config; to
   // Liste (fichiers encore sur le serveur) et limites du service.
   app.get("/api/outils/medias", async (c) => {
     const u = user(c);
+    // Les limites des extraits (GET /limites d'ytapi, celles que l'extension lit aussi) : la longueur maximale d'un
+    // passage, quelle que soit la durée de la source ; si elle manque, le site ne l'annonce pas. APRÈS la liste, jamais
+    // en même temps : le premier appel d'un compte crée sa clé « outils », deux appels simultanés en créeraient deux.
     const res = await tools.call(u.id, "GET", "/jobs");
+    const lim = res.ok ? await tools.call(u.id, "GET", "/limites").catch(() => null) : null;
+    const extraits = lim?.ok ? ((await lim.json().catch(() => null)) as Json | null) : (await lim?.body?.cancel().catch(() => undefined), null);
+    const extraitMs = extraits?.extraitsActifs !== false && typeof extraits?.extraitDureeMaxMs === "number" && extraits.extraitDureeMaxMs > 0
+      ? extraits.extraitDureeMaxMs : null;
     return relayJson(c, res, (b) => {
       const body = (b ?? {}) as Json;
       return {
@@ -300,6 +307,7 @@ export function mountOutils(app: Hono<{ Variables: Vars }>, s: { cfg: Config; to
           ttlMin: num(body.ttl_min), keepMin: num(body.keep_min), keepMaxMin: num(body.keep_max_min),
           maxUploadMb: num(body.max_upload_mb), chunkMb: num(body.chunk_mb), maxDurationS: num(body.max_duration_s),
           videoMaxS: num(body.video_max_s), gifMaxS: num(body.gif_max_s),
+          extraitMaxS: extraitMs === null ? null : Math.round(extraitMs / 1000),
           // Minutes d'export du jour (offre du compte) : affichées avant l'export, jamais devinées par le navigateur.
           exportMinutes: { used: s.usage.exportUsed(u.id), limit: s.usage.exportLimit(u.id) },
         },
@@ -342,8 +350,18 @@ export function mountOutils(app: Hono<{ Variables: Vars }>, s: { cfg: Config; to
     if (typeof b?.quality === "string" && QUALITIES.has(b.quality)) job.quality = b.quality;
     if (b?.transcode === true) job.transcode = true;
     if (typeof b?.index === "number" && Number.isInteger(b.index) && b.index >= 1 && b.index <= 50) job.index = b.index;
+    // Extrait (contrat des extraits de ytapi, comme l'extension) : le serveur média ne récupère et n'encode que ce
+    // passage, quelle que soit la durée de la source — une vidéo de 8 h ne bute plus sur la limite des vidéos entières.
+    // Des millisecondes entières ; ytapi vérifie le reste (longueur maximale d'un extrait, durée réelle du média).
+    if (b?.startMs !== undefined || b?.endMs !== undefined) {
+      const ms = (v: unknown) => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 172_800_000 ? v : null);
+      const debut = ms(b?.startMs), fin = ms(b?.endMs);
+      if (debut === null || fin === null || fin <= debut) throw new HttpError(400, "extrait_invalide", "Bornes de l'extrait invalides : un début et une fin en millisecondes, la fin après le début.");
+      job.startMs = debut;
+      job.endMs = fin;
+    }
     const res = await tools.call(u.id, "POST", "/jobs", { json: job });
-    log("info", "tools source requested", { user: u.id, status: res.status });
+    log("info", "tools source requested", { user: u.id, status: res.status, extrait: job.startMs !== undefined });
     return relayJson(c, res, shapeJob);
   });
 

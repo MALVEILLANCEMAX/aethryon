@@ -17,6 +17,8 @@ export interface Config {
   fallbackDownload: string;
   apiPublicUrl: string;
   dailyConversions: number;
+  /** Cadeau (Noël 2026) : conversions offertes à tous les comptes certains jours (heure de Paris) ; null : aucun. */
+  cadeau: { jours: readonly string[]; conversions: number } | null;
   maxActiveJobs: number;        // concurrence commerciale par défaut (réglage « max_active » sinon)
   techMaxActive: number;        // plafond technique par utilisateur, jamais levé par un rôle
   maxKeysPerUser: number;
@@ -126,9 +128,10 @@ export interface BillingConfig {
   mode: "test" | "live";
   secretKey: string;      // clé secrète (fichier), jamais journalisée ni renvoyée
   webhookSecret: string;  // secret de signature des webhooks (whsec_…), fichier
-  /** Identifiants de prix Stripe : Annuel (récurrent, un an) et À vie (paiement unique). Leur type est revérifié chez
-   *  Stripe avant toute vente (un prix qui ne correspond pas ferme la vente de l'offre). */
-  prices: { annuel: string; vie: string };
+  /** Identifiants de prix Stripe : Premium « annuel » et Premium+ « plus » (récurrents, un an) et À vie (paiement
+   *  unique), tous distincts. Leur type est revérifié chez Stripe avant toute vente (un prix qui ne correspond pas ferme
+   *  la vente de l'offre). Le droit d'un abonnement suit le prix relu chez Stripe (passage Premium ↔ Premium+). */
+  prices: { annuel: string; plus: string; vie: string };
   /** Configuration du portail client (bpc_…), sinon celle par défaut du compte Stripe. */
   portalConfiguration: string | null;
   /** Simulateur local de l'API Stripe (essais seulement) ; null = api.stripe.com. Interdit en mode réel. */
@@ -192,6 +195,15 @@ function readSecretFile(path: string | undefined, name: string, required: boolea
     return null;
   }
   return value;
+}
+
+/** CADEAU_JOURS : jours AAAA-MM-JJ séparés par des virgules (vide : pas de cadeau) ; CADEAU_CONVERSIONS : 10 par défaut. */
+function cadeau(env: NodeJS.ProcessEnv): Config["cadeau"] {
+  const jours = (env.CADEAU_JOURS ?? "").split(",").map((j) => j.trim()).filter(Boolean);
+  for (const j of jours) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(j) || Number.isNaN(Date.parse(`${j}T00:00:00Z`))) throw new Error("CADEAU_JOURS invalide (jours AAAA-MM-JJ séparés par des virgules)");
+  }
+  return jours.length ? { jours, conversions: int(env, "CADEAU_CONVERSIONS", 10, 1, 1000) } : null;
 }
 
 function int(env: NodeJS.ProcessEnv, name: string, def: number, min: number, max: number): number {
@@ -333,8 +345,9 @@ export function loadBilling(env: NodeJS.ProcessEnv): BillingConfig | null {
     if (!/^price_[A-Za-z0-9]{6,64}$/.test(v)) throw new ConfigError(`${name} : identifiant de prix Stripe attendu (price_…)`);
     return v;
   };
-  const prices = { annuel: price("STRIPE_PRICE_ANNUEL"), vie: price("STRIPE_PRICE_VIE") };
+  const prices = { annuel: price("STRIPE_PRICE_ANNUEL"), plus: price("STRIPE_PRICE_PLUS"), vie: price("STRIPE_PRICE_VIE") };
   if (prices.annuel === prices.vie) throw new ConfigError("STRIPE_PRICE_ANNUEL et STRIPE_PRICE_VIE doivent différer");
+  if (prices.plus === prices.annuel || prices.plus === prices.vie) throw new ConfigError("STRIPE_PRICE_PLUS doit différer de STRIPE_PRICE_ANNUEL et de STRIPE_PRICE_VIE");
   const portal = (env.STRIPE_PORTAL_CONFIGURATION ?? "").trim();
   if (portal && !/^bpc_[A-Za-z0-9]{6,64}$/.test(portal)) throw new ConfigError("STRIPE_PORTAL_CONFIGURATION : identifiant bpc_… attendu");
   let apiHost: BillingConfig["apiHost"] = null;
@@ -412,8 +425,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     icloudShortcutUrl: icloud,
     shortcutVersion: (env.SHORTCUT_VERSION || "1.1").slice(0, 20),
     fallbackDownload: env.FALLBACK_DOWNLOAD || "/downloads/AETHRYON.shortcut",
-    apiPublicUrl: optionalUrl(env.API_PUBLIC_URL, "API_PUBLIC_URL") ?? "https://api.malvu.fr/media",
+    apiPublicUrl: optionalUrl(env.API_PUBLIC_URL, "API_PUBLIC_URL") ?? "https://api.aethryon.fr/media",
     dailyConversions: int(env, "DAILY_CONVERSIONS", 10, 0, 10_000),
+    cadeau: cadeau(env),
     maxActiveJobs: int(env, "MAX_ACTIVE_JOBS", 1, 1, 10),
     techMaxActive: int(env, "TECH_MAX_ACTIVE_PER_USER", 5, 1, 20),
     maxKeysPerUser: int(env, "MAX_KEYS_PER_USER", 2, 1, 20),

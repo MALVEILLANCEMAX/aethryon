@@ -23,6 +23,7 @@ import { log } from "./log.ts";
 import type { AccountMails } from "./mails.ts";
 import { PASSWORD_MAX, PASSWORD_MIN, SIGNUP_HEADER, SIGNUP_MARK } from "./signup.ts";
 import { passwordProblem } from "./password-policy.ts";
+import type { DiscordSignup, TicketUse } from "./discord.ts";
 
 const NO_PROVIDER_TOKENS = {
   accessToken: null,
@@ -37,7 +38,9 @@ const NO_PROVIDER_TOKENS = {
 export interface AuthHooks {
   beforeDeleteUser?: (userId: string) => Promise<void>;
   /** V3.5 : ticket d'une connexion par Discord (discord.ts consumeTicket) → compte et page de retour, une fois. */
-  discordTicket?: (ticket: string, nonce: string | null) => { userId: string; retour: string } | null;
+  discordTicket?: (ticket: string, nonce: string | null) => TicketUse | null;
+  /** 2026-12 : compte tout juste créé par Discord → liaison à ce Discord (faux : Discord lié ailleurs entre-temps). */
+  discordSignupLink?: (userId: string, signup: DiscordSignup) => Promise<boolean>;
 }
 
 /** Valeur d'un cookie dans l'en-tête Cookie (sans décodage : nos jetons sont en base64url). */
@@ -53,6 +56,8 @@ function cookieValue(header: string | null, name: string): string | null {
  * V3.5 : « Continuer avec Discord ». La route GET /api/auth/discord-session reçoit le ticket d'une minute remis par le
  * retour de Discord (discord.ts : Discord vérifié, compte DÉJÀ lié, même navigateur) et ouvre la session avec les
  * outils de Better Auth (création, cookie signé, hooks de session : compte suspendu refusé, dernière connexion notée).
+ * 2026-12 : ticket de création (Discord non lié, adresse vérifiée par Discord) → compte créé par Better Auth (mêmes
+ * hooks que Google : invitations, inscriptions ouvertes, plafond), lié à ce Discord, puis session.
  */
 function discordSession(cfg: Config, hooks: AuthHooks): BetterAuthPlugin {
   const secure = cfg.publicUrl.startsWith("https://");
@@ -67,11 +72,34 @@ function discordSession(cfg: Config, hooks: AuthHooks): BetterAuthPlugin {
         const t = hooks.discordTicket(ticket, cookieValue(req.headers.get("cookie"), "aethryon_dl"));
         ctx.setCookie("aethryon_dl", "", { path: "/api", maxAge: 0, httpOnly: true, secure, sameSite: "lax" });
         if (!t) throw vers("expiree");
-        const user = await ctx.context.internalAdapter.findUserById(t.userId);
+        let userId: string;
+        if (t.signup) {
+          if (!hooks.discordSignupLink) throw vers("fermee");
+          let created;
+          try {
+            created = await ctx.context.internalAdapter.createUser({ email: t.signup.email, name: t.signup.name, emailVerified: true }, { method: "discord" });
+          } catch (e) {
+            const code = (e as { body?: { code?: unknown } })?.body?.code;
+            if (code === "not_invited" || code === "NOT_INVITED") throw vers("invitation");
+            if (code === "signups_closed" || code === "SIGNUPS_CLOSED") throw vers("inscriptions-fermees");
+            if (/UNIQUE|constraint/i.test(String((e as Error)?.message))) throw vers("compte-existant");
+            log("warn", "discord signup failed", { err: e instanceof Error ? e.message : "?" });
+            throw vers("echec");
+          }
+          if (!created) throw vers("echec");
+          if (!(await hooks.discordSignupLink(created.id, t.signup))) {
+            await ctx.context.internalAdapter.deleteUser(created.id);
+            throw vers("expiree");
+          }
+          userId = created.id;
+        } else {
+          userId = t.userId;
+        }
+        const user = await ctx.context.internalAdapter.findUserById(userId);
         if (!user) throw vers("expiree");
         let session;
         try {
-          session = await ctx.context.internalAdapter.createSession(t.userId);
+          session = await ctx.context.internalAdapter.createSession(userId);
         } catch {
           throw vers("suspendu"); // hook de création de session : compte suspendu
         }

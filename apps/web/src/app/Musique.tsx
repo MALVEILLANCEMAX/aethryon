@@ -5,6 +5,8 @@
 // téléchargement du fichier par le navigateur (60 min) ; historique de l'espace. Le navigateur ne parle qu'à account
 // (/api/music/*), qui relaie à AETHRYON Music. Page chargée en entier : sa CSP autorise les pochettes, les aperçus et
 // les lecteurs officiels (nginx/security-headers-musique.conf), rien d'autre.
+// « Les ailes » (2026-10-30, espace.css) : le lien dans le champ en pilule de l'accueil, la fiche dans la carte cousue de
+// points d'or, les imports et l'historique en tuiles ; fermé, la chouette pixel attend.
 import { verified } from "../lib/verification.ts";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError } from "../lib/api.ts";
@@ -15,7 +17,7 @@ import { Button } from "../ui/Button.tsx";
 import { Badge, Skeleton } from "../ui/bits.tsx";
 import { IconAlert, IconArrowUpRight, IconDownload, IconInfo, IconLink, IconMusic, IconPlay } from "../ui/Icon.tsx";
 import { useToast } from "../ui/Toasts.tsx";
-import { AethryonMascot } from "../ui/brand/AethryonMascot.tsx";
+import { ChouettePixel } from "../landing/accueil/ChouettePixel.tsx";
 import { LoadError, PageHeader, useRequireUser } from "./common.tsx";
 
 const NB = " ";
@@ -36,7 +38,7 @@ function SuiviImport({ imp, onAnnuler }: { imp: ImportVue; onAnnuler: () => void
   const f = fraction(imp);
   const actif = !TERMINES.has(imp.etat);
   return (
-    <li className="rounded-card border border-line bg-pearl/60 p-4" data-import-etat={imp.etat}>
+    <li className="es-tuile" data-import-etat={imp.etat}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="min-w-0 truncate text-ui font-medium text-ink">{imp.titre ?? "Import"}</p>
         <p className="tabular text-ui text-ink-soft" aria-live="polite">{ETAPES[imp.etat]}{actif && f != null ? ` · ${Math.floor(f * 100)}${NB}%` : ""}</p>
@@ -73,12 +75,12 @@ function FicheVue({ fiche, onImporter }: { fiche: Fiche; onImporter: (corps: Rec
   const corps = (tout.length ? selection : [null]).map((c) => corpsImport(p, c, attest)).filter((x): x is Record<string, unknown> => !!x);
   const pistes = fiche.pistes ?? [];
   return (
-    <article className="musique-fiche mt-8 rounded-panel border border-line bg-pearl/60 p-5 shadow-card sm:p-7" aria-label={`Fiche${NB}: ${fiche.titre ?? fiche.url}`}>
+    <article className="musique-fiche es-carte es-carte--bloc mt-8" aria-label={`Fiche${NB}: ${fiche.titre ?? fiche.url}`}>
       <div className="flex flex-col gap-6 sm:flex-row">
         <Pochette url={fiche.pochette} titre={fiche.titre ?? p.plateforme} taille={168} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 text-ui text-ink-soft"><span>{p.plateforme}</span><Badge tone={p.etat.tone}>{p.etat.libelle}</Badge></div>
-          <h2 className="font-display mt-2 text-titre-m leading-tight text-ink">{fiche.titre ?? "Titre non communiqué"}</h2>
+          <h2 className="es-carte-nom mt-2">{fiche.titre ?? "Titre non communiqué"}</h2>
           <p className="mt-1 text-corps text-ink">{fiche.artistes.join(", ") || (p.catalogue ? "Artiste non communiqué par le service" : "Auteur non communiqué")}</p>
           <p className="mt-1 text-ui text-muted">{[fiche.album, fiche.dureeS ? duree(fiche.dureeS) : null, pistes.length ? `${fiche.pistesTotal ?? pistes.length}${NB}titres` : null, fiche.date?.slice(0, 4)].filter(Boolean).join(" · ") || NB}</p>
           <p className="mt-2 max-w-xl text-ui leading-relaxed text-ink-soft">{p.etat.texte}</p>
@@ -210,36 +212,33 @@ export default function Musique() {
 
   return (
     <div data-musique="">
-      <PageHeader title="Musique" lead={`Colle un lien Spotify, Apple${NB}Music, SoundCloud, Deezer, Internet Archive, un flux de podcast ou un fichier audio${NB}: AETHRYON dit clairement ce qui est permis.`} />
+      <PageHeader title="Musique" lead={`Spotify, Apple${NB}Music, SoundCloud, Deezer, Internet Archive, un podcast ou un fichier audio${NB}: AETHRYON dit clairement ce qui est permis.`} />
       {ferme ? (
-        <div className="mt-8 flex flex-col items-center rounded-panel border border-line bg-pearl/60 px-6 py-10 text-center" data-musique-ferme="">
-          <AethryonMascot still state="curious" size={96} />
-          <p className="mt-4 max-w-md text-ui leading-relaxed text-ink-soft">AETHRYON Music n'est pas encore ouvert sur ce serveur. Rien n'a été envoyé.</p>
+        <div className="es-carte es-carte--perchee es-attente mt-8" data-musique-ferme="">
+          <ChouettePixel taille={60} className="es-chouette" />
+          <p className="es-texte">AETHRYON Music n'est pas encore ouvert sur ce serveur. Rien n'a été envoyé.</p>
         </div>
       ) : (
         <>
-          <form className="mt-8 flex flex-col gap-3 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void analyser(); }}>
-            <label className="relative flex min-w-0 flex-1 items-center">
-              <span className="sr-only">Lien d'un morceau, d'un album, d'une playlist ou d'un fichier audio</span>
-              <IconLink size={18} className="pointer-events-none absolute left-4 text-muted" />
-              <input type="url" inputMode="url" spellCheck={false} autoComplete="off" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…"
-                className="h-13 w-full rounded-card border border-field bg-surface pl-11 pr-36 text-corps text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-text" />
-              {det && <span className={`absolute right-3 rounded-full px-3 py-1 text-note font-semibold ${det.refuse ? "bg-bad-bg text-bad" : "bg-gold/15 text-gold-text"}`}>{det.nom}</span>}
-            </label>
-            <Button type="submit" variant="primary" className="h-13" loading={analyse} disabled={!url.trim() || analyse}>Analyser</Button>
+          <form className="es-champ mt-8" onSubmit={(e) => { e.preventDefault(); if (url.trim()) void analyser(); }}>
+            <IconLink size={18} />
+            <label className="sr-only" htmlFor="musique-lien">Lien d'un morceau, d'un album, d'une playlist ou d'un fichier audio</label>
+            <input id="musique-lien" type="url" inputMode="url" spellCheck={false} autoComplete="off" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" />
+            {det && <span className="es-puce shrink-0" data-ton={det.refuse ? "err" : "or"}>{det.nom}</span>}
+            <Button type="submit" variant="primary" size="sm" loading={analyse} disabled={!url.trim() || analyse}>Analyser</Button>
           </form>
           {analyse && <div role="progressbar" aria-label="Analyse du lien en cours" className="musique-comete mt-3 h-0.5 overflow-hidden rounded-full bg-sand/70" />}
           {erreur && <p role="alert" className="mt-4 flex gap-2.5 text-ui text-ink"><IconAlert size={18} className="mt-0.5 shrink-0 text-bad" />{erreur}</p>}
-          {imports.length > 0 && <ul className="mt-8 space-y-3" aria-label="Imports">{imports.map((i) => <SuiviImport key={i.id} imp={i} onAnnuler={() => void annuler(i.id)} />)}</ul>}
+          {imports.length > 0 && <ul className="es-liste mt-8" aria-label="Imports">{imports.map((i) => <SuiviImport key={i.id} imp={i} onAnnuler={() => void annuler(i.id)} />)}</ul>}
           {fiche && <FicheVue key={fiche.url} fiche={fiche} onImporter={importer} />}
-          <section className="mt-12" aria-labelledby="musique-hist">
-            <h2 id="musique-hist" className="font-display text-titre-s">Historique</h2>
-            <p className="mt-1 text-ui text-muted">Liens analysés et imports lancés depuis le site ou AETHRYON Desktop (200 au plus).</p>
+          <section className="es-section mt-10" aria-labelledby="musique-hist">
+            <h2 id="musique-hist" className="es-groupe">Historique</h2>
+            <p className="es-note">Liens analysés et imports lancés depuis le site ou AETHRYON Desktop (200 au plus).</p>
             {hist.data ? (
               hist.data.entrees.length ? (
-                <ul className="mt-4 divide-y divide-line rounded-panel border border-line bg-pearl/50">
+                <ul className="es-liste">
                   {hist.data.entrees.map((h, i) => (
-                    <li key={`${h.creeLe}${i}`} className="flex items-center gap-3 px-4 py-3">
+                    <li key={`${h.creeLe}${i}`} className="es-ligne py-3">
                       <Pochette url={h.pochette} titre={h.titre ?? h.url} taille={40} />
                       <div className="min-w-0 flex-1">
                         <button type="button" className="block max-w-full truncate text-left text-ui text-ink hover:underline" onClick={() => { setUrl(h.url); setFiche(null); }}>{h.titre ?? h.url}</button>
@@ -249,9 +248,9 @@ export default function Musique() {
                   ))}
                 </ul>
               ) : (
-                <div className="mt-4 flex items-center gap-4 rounded-panel border border-line bg-pearl/50 p-5 text-ui text-ink-soft"><IconMusic size={20} className="text-gold-text" />Rien pour l'instant.</div>
+                <div className="es-vide es-texte"><span aria-hidden className="es-vide-ico"><IconMusic size={18} /></span>Rien pour l'instant.</div>
               )
-            ) : hist.error ? <LoadError className="mt-4" onRetry={() => void hist.reload()}>L'historique n'a pas pu être lu.</LoadError> : <Skeleton className="mt-4 h-24 w-full rounded-panel" />}
+            ) : hist.error ? <LoadError className="es-tuile" onRetry={() => void hist.reload()}>L'historique n'a pas pu être lu.</LoadError> : <Skeleton className="h-24 w-full rounded-[18px]" />}
           </section>
         </>
       )}

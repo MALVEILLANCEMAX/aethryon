@@ -2,8 +2,10 @@
 // mène au raccourci iPhone (seul accès externe disponible aujourd'hui) et chaque étape se coche d'après les
 // données RÉELLES du serveur (lib/onboarding.ts) ; « Aujourd'hui » résume le quota, la dernière conversion
 // suivie en direct et l'état du service ; la « Vue d'ensemble » (V3) montre les appareils reliés, Discord, l'offre et
-// la sécurité. Rien d'inventé : une valeur absente reste « en chargement ». La chouette reflète l'état réel de la dernière conversion ; la première conversion est
-// saluée une seule fois (préférence locale, sans autre effet).
+// la sécurité. Rien d'inventé : une valeur absente reste « en chargement ». La chouette pixel (posée sur « Aujourd'hui »)
+// reflète l'état réel de la dernière conversion ; la première conversion est saluée une seule fois (préférence locale,
+// sans autre effet). « Les ailes » (2026-10-30) : la marque en capitales espacées, le titre ramené, une ligne au plus, puis
+// la carte du jour, les outils, la vue d'ensemble (espace.css).
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useConfig, useDocumentTitle, useMe, useStatus } from "../lib/hooks.ts";
 import { useLatestConversion } from "../lib/live.ts";
@@ -143,21 +145,26 @@ export default function DashboardHome() {
 
   return (
     <div>
-      <h1 className="page-title">Bonjour{firstName ? ` ${firstName}` : ""}.</h1>
-      {lead ? (
-        <p className="mt-3 max-w-2xl text-corps leading-relaxed text-ink-soft" data-lead="">{lead}</p>
-      ) : lead === null ? (
-        <div className="mt-4" aria-hidden><Skeleton className="h-5 w-[min(100%,26rem)]" /></div>
-      ) : null}
-      {maintenance && (
-        <p role="note" className="mt-5 flex gap-2.5 rounded-card border border-warn/20 bg-warn-bg p-4 text-ui leading-relaxed text-warn" data-maintenance="">
-          <IconInfo size={18} className="mt-0.5 shrink-0" />
-          <span>{maintenance}</span>
-        </p>
-      )}
-      <KeysNotice className="mt-5" />
+      <header className="es-tete">
+        <div className="es-tete-texte">
+          <p className="es-marque" aria-hidden="true">Mon espace</p>
+          <h1 className="es-titre">Bonjour{firstName ? ` ${firstName}` : ""}.</h1>
+          {lead ? (
+            <p className="es-phrase" data-lead="">{lead}</p>
+          ) : lead === null ? (
+            <div className="mt-3" aria-hidden><Skeleton className="h-5 w-[min(100%,26rem)]" /></div>
+          ) : null}
+        </div>
+      </header>
       <p className="sr-only" role="status" aria-live="polite" data-annonce="">{announce}</p>
-      <div className="mt-8 space-y-5">
+      <div className="es-pile">
+        {maintenance && (
+          <p role="note" className="es-encart" data-maintenance="">
+            <IconInfo size={18} />
+            <span>{maintenance}</span>
+          </p>
+        )}
+        <KeysNotice className="es-encart" />
         {!resolved ? <><GuideSkeleton /><TodaySkeleton /></> : quiet ? <>{todayBlock}{ensembleBlock}{guideBlock}</> : <>{guideBlock}{todayBlock}{ensembleBlock}</>}
       </div>
     </div>

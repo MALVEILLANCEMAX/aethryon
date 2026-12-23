@@ -25,6 +25,18 @@ test("fichiers d'exemple v1 et six thèmes publiés : acceptés, aller-retour ex
   }
 });
 
+test("$schema : l'ancien identifiant (raccourci.malvu.fr) reste lisible à l'import, l'export écrit aethryon.fr", () => {
+  const texte = lire("../themes/midnight.aethryon-theme.json");
+  const nouveau = JSON.parse(texte) as { $schema: string };
+  assert.equal(nouveau.$schema, "https://aethryon.fr/schemas/aethryon-theme.v1.json");
+  const ancien = texte.replace(nouveau.$schema, "https://raccourci.malvu.fr/schemas/aethryon-theme.v1.json");
+  assert.notEqual(ancien, texte);
+  const v = validerTexte(ancien);
+  assert.ok(v.ok, v.ok ? "" : v.erreurs.join(" / "));
+  if (v.ok) assert.equal((JSON.parse(exporterTheme(v.doc)) as { $schema: string }).$schema, nouveau.$schema);
+  assert.ok(!validerTexte(texte.replace(nouveau.$schema, "https://exemple.org/schema.json")).ok);
+});
+
 const ATTENDUS: Record<string, RegExp> = {
   "url-dans-couleur.json": /couleur #RRGGBB uniquement/,
   "var-dans-couleur.json": /couleur #RRGGBB uniquement/,

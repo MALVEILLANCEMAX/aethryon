@@ -16,7 +16,7 @@ import { KeyError, type KeyService } from "./keys.ts";
 import { log } from "./log.ts";
 import { getSettings } from "./settings.ts";
 import type { StatusService } from "./status.ts";
-import { nowIso } from "./time.ts";
+import { nowIso, parisDay } from "./time.ts";
 import type { UsageService } from "./usage.ts";
 import type { YtapiClient } from "./ytapi.ts";
 import type { AccountMails } from "./mails.ts";
@@ -170,6 +170,9 @@ export function createPublicApp(s: Services): Hono<{ Variables: Vars }> {
         // PLANS_ACTIVE=1) ; null : aucune limite quotidienne (le site n'annonce alors aucune ligne « export »).
         exportMinutes: cfg.toolsExportLimit || cfg.plansActive ? PLANS.free.limits.exportMinutesDaily : null,
       },
+      // Cadeau du jour (Noël) : conversions offertes à tous aujourd'hui, null les autres jours. Le site n'ouvre sa fenêtre
+      // que là-dessus : jamais un cadeau annoncé que le serveur ne donne pas.
+      cadeau: usage.cadeauDuJour() ? { jour: parisDay(), conversions: usage.cadeauDuJour() } : null,
       changelog: CHANGELOG,
     });
   });

@@ -10,9 +10,13 @@
 //   Stripe (une faute de frappe échoue aux essais), ainsi que les valeurs hors liste des réglages « Checkout Studio » ;
 // - codes promo (allow_promotion_codes) : saisis sur la page simulée (simu.complete(id, { code })), jugés par le
 //   simulateur (code inconnu : refusé par la page, rien ne change) ; remise appliquée au premier paiement seulement
-//   (coupons « once ») ; 100 % en paiement unique : no_payment_required, aucun PaymentIntent.
+//   (coupons « once ») ; 100 % en paiement unique : no_payment_required, aucun PaymentIntent ;
+// - changement d'offre dans le portail (Premium ↔ Premium+ : simu.portalSwitch) : prix de l'abonnement remplacé, prorata
+//   selon le réglage du portail (create_prorations : régularisé à la prochaine facture ; always_invoice : facturé tout de
+//   suite ; none : rien), événement customer.subscription.updated ; chaque facture porte le prix de sa ligne.
 // Ce n'est PAS le mode test de Stripe : il valide notre code (ordre des événements, doublons, litiges…), pas Stripe.
-//   node fake-stripe.mjs   (PORT, PUBLIC_BASE, WEBHOOK_URL, WEBHOOK_SECRET, PRICE_ANNUEL, PRICE_VIE, AMOUNT_ANNUEL, AMOUNT_VIE)
+//   node fake-stripe.mjs   (PORT, PUBLIC_BASE, WEBHOOK_URL, WEBHOOK_SECRET, PRICE_ANNUEL, PRICE_PLUS, PRICE_VIE, AMOUNT_ANNUEL,
+//                           AMOUNT_PLUS, AMOUNT_VIE)
 import { createServer } from "node:http";
 import { createHmac, randomBytes } from "node:crypto";
 
@@ -126,7 +130,8 @@ export function createFakeStripe(opts) {
     if (!pi) return id;
     return { ...pi, latest_charge: withCharge && pi.latest_charge ? { ...st.charges.get(pi.latest_charge) } : pi.latest_charge };
   };
-  function makeInvoice(sub, amount, status = "paid", billingReason = "subscription_cycle") {
+  function makeInvoice(sub, amount, status = "paid", billingReason = "subscription_cycle", lines = null) {
+    const price = sub.items.data[0].price;
     const inv = {
       id: rid("in"), object: "invoice", customer: sub.customer, status, total: amount, amount_paid: status === "paid" ? amount : 0,
       amount_due: amount, currency: "eur", number: `AETH-${String(st.invoices.size + 1).padStart(4, "0")}`, created: now(),
@@ -134,6 +139,9 @@ export function createFakeStripe(opts) {
       hosted_invoice_url: `${o.publicBase}/facture/${st.invoices.size + 1}`, invoice_pdf: `${o.publicBase}/facture/${st.invoices.size + 1}.pdf`,
       billing_reason: billingReason, livemode: false,
       parent: { type: "subscription_details", subscription_details: { subscription: sub.id, metadata: sub.metadata } },
+      // Lignes (API 2026) : le prix de chaque ligne dans pricing.price_details.price.
+      lines: { object: "list", has_more: false, data: (lines ?? [{ price: price.id, amount }]).map((l) => ({ id: rid("il"), object: "line_item", amount: l.amount,
+        currency: "eur", pricing: { type: "price_details", price_details: { price: l.price, product: priceObj(l.price).product } } })) },
     };
     st.invoices.set(inv.id, inv);
     // Facture à 0 € (remise de 100 %) : payée sans aucun paiement, comme chez Stripe.
@@ -145,7 +153,7 @@ export function createFakeStripe(opts) {
     sub.latest_invoice = inv.id;
     return inv;
   }
-  const subView = (s) => JSON.parse(JSON.stringify(s));
+  const subView = (s) => JSON.parse(JSON.stringify(s, (k, v) => (k.startsWith("_") ? undefined : v)));
 
   // ---- simulation (essais) --------------------------------------------------------------------------------------
   const simu = {
@@ -252,7 +260,11 @@ export function createFakeStripe(opts) {
       }
       it.current_period_start = it.current_period_end; it.current_period_end += span;
       s.status = "active";
-      const inv = makeInvoice(s, it.price.unit_amount);
+      // Régularisations en attente (changement d'offre au prorata) : ajoutées à la facture de renouvellement.
+      const pending = s._pending ?? [];
+      s._pending = [];
+      const total = Math.max(0, it.price.unit_amount + pending.reduce((n, l) => n + l.amount, 0));
+      const inv = makeInvoice(s, total, "paid", "subscription_cycle", [...pending, { price: it.price.id, amount: it.price.unit_amount }]);
       return [emit("invoice.paid", inv), emit("customer.subscription.updated", subView(s))];
     },
     /** Renouvellement refusé (carte expirée…) : past_due, facture ouverte. */
@@ -267,6 +279,25 @@ export function createFakeStripe(opts) {
     },
     /** Relances épuisées : impayé (unpaid). */
     unpaid(subId) { const s = st.subs.get(subId); s.status = "unpaid"; return [emit("customer.subscription.updated", subView(s))]; },
+    /** Changement d'offre fait par le client dans le portail de Stripe (mise à jour de l'abonnement vers un autre prix
+     *  annuel). `proration` : réglage du portail — create_prorations (défaut de Stripe : écart au prorata reporté sur la
+     *  prochaine facture), always_invoice (facturé et prélevé tout de suite ; crédit reporté si l'écart est négatif) ou
+     *  none. Même période ; l'échéance ne bouge pas. */
+    portalSwitch(subId, priceId, proration = "create_prorations") {
+      const s = st.subs.get(subId);
+      const it = s.items.data[0];
+      const before = it.price;
+      if (!prices.has(priceId)) throw new Error("prix inconnu du simulateur");
+      it.price = priceObj(priceId);
+      const left = Math.max(0, (it.current_period_end - now()) / (it.current_period_end - it.current_period_start));
+      const credit = -Math.round(before.unit_amount * left), debit = Math.round(it.price.unit_amount * left);
+      const out = [];
+      if (proration === "create_prorations") s._pending = [...(s._pending ?? []), { price: before.id, amount: credit }, { price: priceId, amount: debit }];
+      if (proration === "always_invoice" && credit + debit > 0) {
+        out.push(emit("invoice.paid", makeInvoice(s, credit + debit, "paid", "subscription_update", [{ price: before.id, amount: credit }, { price: priceId, amount: debit }])));
+      } else if (proration === "always_invoice") s._pending = [...(s._pending ?? []), { price: before.id, amount: credit }, { price: priceId, amount: debit }];
+      return [emit("customer.subscription.updated", subView(s)), ...out];
+    },
     /** Résiliation faite par le client dans le portail de Stripe (à l'échéance), ou annulée depuis ce portail. */
     portalCancel(subId, cancel = true) { const s = st.subs.get(subId); s.cancel_at_period_end = cancel; s.canceled_at = cancel ? now() : null; return [emit("customer.subscription.updated", subView(s))]; },
     /** Remboursement TOTAL du dernier paiement (fait dans le tableau de bord de Stripe, par exemple). */
@@ -474,9 +505,18 @@ button,a.b{display:inline-flex;align-items:center;min-height:44px;padding:0 18px
       return { html: page("Portail (simulateur)", `<h1>${flow === "subscription_cancel" ? "Résilier l'abonnement" : flow === "payment_method_update" ? "Moyen de paiement" : "Ton abonnement"}</h1>
 <div class="box"><p>Carte de test •••• 4242</p>${flow === "payment_method_update" ? `<form method="post" action="/portail/${p.id}/carte"><button data-simu="carte">Remplacer la carte (simulation)</button></form>` : ""}</div>
 ${sub && flow !== "payment_method_update" ? `<div class="box"><p>Abonnement : ${sub.status}${sub.cancel_at_period_end ? " (résilié à l'échéance)" : ""}</p>
-<form method="post" action="/portail/${p.id}/resilier"><button data-simu="resilier">Résilier à la fin de la période</button></form></div>` : ""}
+<form method="post" action="/portail/${p.id}/resilier"><button data-simu="resilier">Résilier à la fin de la période</button></form>
+${[...prices.values()].filter((x) => x.recurring?.interval === "year" && x.id !== sub.items.data[0].price.id).map((x) => `<form method="post" action="/portail/${p.id}/changer/${x.id}"><button data-simu="changer" data-prix="${x.id}">Passer à ${x.product.replace("prod_", "")} (${eur(x.unit_amount)} par an)</button></form>`).join("")}</div>` : ""}
 <div class="box"><p>Factures : ${inv.length}</p>${inv.map((i) => `<p>${i.number} — ${eur(i.total)} — ${i.status}</p>`).join("")}</div>
 <a class="b sec" href="${p.return_url}" data-simu="retour">Retour</a>`) };
+    }
+    if ((m = path.match(/^\/portail\/([^/]+)\/changer\/([^/]+)$/)) && method === "POST") {
+      const p = st.portals.get(m[1]);
+      return { async: async () => {
+        const sub = [...st.subs.values()].reverse().find((s) => s.customer === p.customer && s.status !== "canceled");
+        if (sub && prices.has(m[2])) for (const ev of simu.portalSwitch(sub.id, m[2])) await deliver(ev);
+        return p.flow?.after_completion?.redirect?.return_url ?? p.return_url;
+      } };
     }
     if ((m = path.match(/^\/portail\/([^/]+)\/(resilier|carte)$/)) && method === "POST") {
       const p = st.portals.get(m[1]);
@@ -559,7 +599,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     publicBase: env.PUBLIC_BASE ?? `http://127.0.0.1:${env.PORT ?? 12111}`,
     webhookUrl: env.WEBHOOK_URL ?? null,
     webhookSecret: env.WEBHOOK_SECRET,
-    prices: { annuel: { id: env.PRICE_ANNUEL, amount: Number(env.AMOUNT_ANNUEL ?? 500), interval: "year" }, vie: { id: env.PRICE_VIE, amount: Number(env.AMOUNT_VIE ?? 2000) } },
+    prices: {
+      annuel: { id: env.PRICE_ANNUEL, amount: Number(env.AMOUNT_ANNUEL ?? 500), interval: "year" },
+      ...(env.PRICE_PLUS ? { plus: { id: env.PRICE_PLUS, amount: Number(env.AMOUNT_PLUS ?? 2000), interval: "year" } } : {}),
+      vie: { id: env.PRICE_VIE, amount: Number(env.AMOUNT_VIE ?? 2000) },
+    },
   });
   await f.listen(Number(env.PORT ?? 12111), env.HOST ?? "0.0.0.0");
   console.log(`simulateur Stripe à l'écoute (${env.PORT ?? 12111})`);

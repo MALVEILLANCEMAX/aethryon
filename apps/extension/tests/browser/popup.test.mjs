@@ -83,9 +83,9 @@ async function audit(page, errors, name, { full = false, defile = false } = {}) 
   for (const scheme of ["light", "dark"]) {
     await page.evaluate((t) => document.documentElement.setAttribute("data-eg-theme", t), scheme === "light" ? "ivory" : "obsidian");
     await page.waitForTimeout(450); // fondus et transitions de couleur terminés (≤ 320 ms)
-    // Machine chargée : on attend en plus la fin réelle des transitions (pas la respiration infinie de la chouette,
-    // ni une animation en pause — la chouette sous le pli du popup est mise en pause et ne finirait jamais).
-    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.playState !== "paused")
+    // Machine chargée : on attend en plus la fin réelle des transitions (pas une animation sans fin ni en pause, ni les
+    // deux respirations des ailes de 3.10.0, un décor de 19 s qui ne change rien à la mise en page).
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity && a.playState !== "paused" && !a.effect?.target?.closest?.(".ac-ailes"))
       .map((a) => a.finished.catch(() => undefined))));
     const v = await axe(page);
     report.axe.push({ name, scheme, violations: v });
@@ -402,9 +402,12 @@ test("suivi en direct (vrais messages job.update du service worker) : 42 % → 6
   assert.ok(await has(page, "li.job [data-action=cancel]"));
   assert.equal(await savedShown(page), false);
   // Égide : le bouton est devenu la progression (le nœud « en cours », le fil), les choix se résument en une ligne.
-  assert.equal(await page.locator("#hero-slot li.job .eg-noeud[data-etat=cours]").count(), 1);
+  // 3.10.0 : une capsule (d'après celle du site) — la grille de pixels joue l'étape réelle (« calcul »), le contexte est
+  // dans la capsule, la chouette se concentre (elle hoche la tête) ; aucun pourcentage inventé (celui du serveur).
+  assert.equal(await page.locator("#hero-slot li.job .px-activite[data-motif=calcul]").count(), 1);
   assert.equal(await page.locator("[data-action=start]").isVisible(), false);
-  assert.equal(await text(page, ".convert-summary"), "MP4 · 1080p → Téléchargements");
+  assert.equal(await text(page, "#hero-slot .job-context"), "MP4 · 1080p → Téléchargements");
+  assert.equal(await page.locator(".action .p-chouette").getAttribute("data-humeur"), "concentree");
   assert.equal(await text(page, "#companion-line"), "Conversion en cours sur le serveur…");
   assert.equal(await page.locator("#companion-line").getAttribute("aria-live"), "polite");
   await audit(page, errors, "popup-conversion-42");
@@ -426,9 +429,11 @@ test("suivi en direct (vrais messages job.update du service worker) : 42 % → 6
   assert.equal(await has(page, "li.job [role=progressbar]"), false);
   assert.equal(await has(page, "li.job [data-action=cancel]"), false);
   assert.equal(await page.evaluate(() => document.activeElement?.dataset.action), "show", "le focus passe à « Afficher »");
-  // Égide : le sceau (chouette maître sur sa médaille) se frappe une fois, à la vraie fin ; le bouton revient.
+  // 3.10.0 : à la vraie fin, la chouette saute de joie (cœur, joues, étincelles) et la capsule montre la coche ; le
+  // bouton revient.
   await waitMood(page, "success");
-  assert.equal(await page.locator("#hero-slot .eg-sceau.eg-sceau--frappe img.eg-chouette").count(), 1);
+  assert.equal(await page.locator(".p-chouette").getAttribute("data-humeur"), "joie");
+  assert.equal(await page.locator("#hero-slot .px-activite[data-motif=valide]").count(), 1);
   assert.equal(await page.locator("[data-action=start]").isVisible(), true);
   assert.equal(await text(page, "#companion-line"), "Fichier enregistré dans Téléchargements.");
   await page.locator("li.job [data-action=show]").click();
@@ -585,7 +590,7 @@ test("aucune vidéo sur l'onglet (état B) : indication de la page, illustration
   await waitText(page, "#conn-label", "Connecté");
   assert.equal(await text(page, ".empty-title"), "Aucune vidéo ici");
   assert.equal(await text(page, ".empty-text"), hint);
-  assert.ok(await has(page, ".empty .p-chouette .eg-medaille img.eg-chouette"), "état vide : la médaille (chouette maître)");
+  assert.ok(await has(page, ".paste .champ[data-perchoir] > .p-chouette[data-humeur=neutre]"), "état vide : la chouette pixel posée sur le champ");
   assert.equal(await page.locator("[data-action=start]").count(), 0, "rien à télécharger : pas de bouton inactif");
   assert.ok(await page.locator("#paste-url").isVisible(), "V3 : coller le lien d'une vidéo");
   assert.equal(await text(page, "#companion-line"), "Aucun téléchargement pour l'instant.");
@@ -626,21 +631,26 @@ test("service worker injoignable : message honnête et « Réessayer » qui rech
   await page.close();
 });
 
-test("mouvement réduit : la chouette ne bouge jamais ; le sceau apparaît sans déplacement, le fil saute sans glisser", async () => {
+test("mouvement réduit : la chouette ne bouge jamais (mais son émotion se lit), la capsule se pose, le fil saute sans glisser", async () => {
   const { page } = await popup({ responses: { "popup.init": init({ jobs: [DOWNLOADING] }) } }, { reducedMotion: "reduce" });
   await page.waitForSelector("#hero-slot li.job .progress");
   const fil = await page.evaluate(() => getComputedStyle(document.querySelector(".progress-fill")).transitionDuration);
   assert.equal(fil, "0s", "progression par sauts");
   await pushJob(ext, DONE);
   await waitMood(page, "success");
-  const sceau = await page.evaluate(() => {
-    const s = document.querySelector(".eg-sceau");
-    const img = s.querySelector("img.eg-chouette");
-    return { move: getComputedStyle(document.documentElement).getPropertyValue("--eg-move").trim(), imgAnim: getComputedStyle(img).animationName, imgTransform: getComputedStyle(img).transform };
-  });
-  assert.equal(sceau.move, "0", "aucun déplacement (frappe sans échelle ni rotation)");
-  assert.equal(sceau.imgAnim, "none", "la chouette elle-même n'est jamais animée");
-  assert.equal(sceau.imgTransform, "none");
+  // 3.10.0 : la joie se lit (yeux rieurs, joues, cœur) mais rien ne bouge : le dessin reste le même d'un instant à l'autre
+  // (ni saut, ni battement, ni étincelles, ni clignement) ; la grille de la capsule montre la coche, posée d'un coup.
+  const dessin = () => page.evaluate(() => document.querySelector(".p-chouette svg").innerHTML);
+  const avant = await dessin();
+  assert.equal(await page.locator(".p-chouette").getAttribute("data-humeur"), "joie");
+  assert.match(avant, /fill="#e47f86"/, "le cœur de la joie est dessiné");
+  assert.doesNotMatch(avant, /fill="#f3dc9c"/, "aucune étincelle en mouvement réduit");
+  await page.waitForTimeout(1500);
+  assert.equal(await dessin(), avant, "la chouette n'a pas bougé");
+  const grille = await page.evaluate(() => [...document.querySelectorAll("#hero-slot .px-activite rect[rx]")].map((r) => r.getAttribute("opacity")).join(","));
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(() => [...document.querySelectorAll("#hero-slot .px-activite rect[rx]")].map((r) => r.getAttribute("opacity")).join(",")), grille, "grille immobile");
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--eg-move").trim()), "0");
   await page.close();
 });
 
@@ -998,8 +1008,8 @@ test("statut honnête : publique depuis le 2026-10-18 (plus de « bêta ») ; bu
   assert.doesNotMatch(await bodyText(page), /publiée?|Chrome Web Store/i);
   await page.close();
   const m = JSON.parse(readFileSync(join(DIST, "manifest.json"), "utf8"));
-  assert.equal(m.version_name, "3.9.0 (préproduction)");
-  assert.equal(m.version, "3.9.0");
+  assert.equal(m.version_name, "3.10.0 (préproduction)");
+  assert.equal(m.version, "3.10.0");
   assert.doesNotMatch(readFileSync(join(DIST, "popup", "popup.js"), "utf8"), /bêta/);
 });
 
@@ -1147,8 +1157,8 @@ test("accueil : installation confirmée (version réelle), épinglage lu dans Ch
   });
   await waitText(page, "#w-title", "L'extension AETHRYON est installée");
   // Version du manifeste (essai périmé avant le lot 3 : il attendait encore la 3.8.0 après la 3.8.1).
-  assert.match(await text(page, "#w-lead"), /^Version 3\.9\.0, chargée par ton navigateur\./);
-  assert.equal(await text(page, "#w-version"), "Version 3.9.0 · préproduction");
+  assert.match(await text(page, "#w-lead"), /^Version 3\.10\.0, chargée par ton navigateur\./);
+  assert.equal(await text(page, "#w-version"), "Version 3.10.0 · préproduction");
   assert.equal(await page.locator("#epingler").getAttribute("data-state"), "current");
   await waitText(page, "#pin-status", "pas encore épinglée");
   // notice : la même que les réglages, et le rappel des droits

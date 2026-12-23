@@ -185,8 +185,9 @@ export class AccountMails {
    *  adresse, e-mail, téléphone), offre, prix et mention de TVA, référence, renouvellement ou non, délai de rétractation
    *  et formulaire type (annexe de R221-1), médiateur — et le TEXTE DES CGV EN PIÈCE JOINTE (un lien n'est pas un
    *  support durable). Envoyée une fois, après la preuve de paiement. */
-  billingConfirmation(to: string, v: { plan: string; contract: "annuel" | "vie"; amount: string; reference: string; at: string; renewal: string | null;
-    /** Annuel : prix de chaque renouvellement (catalogue) ; il diffère du montant payé quand un code promo a servi. */
+  billingConfirmation(to: string, v: { plan: string; contract: "annuel" | "plus" | "vie"; amount: string; reference: string; at: string; renewal: string | null;
+    /** Abonnement (Premium, Premium+) : prix de chaque renouvellement (catalogue) ; il diffère du montant payé quand un
+     *  code promo a servi. */
     renewalAmount?: string | null;
     /** À vie : prix de l'offre, quand le montant payé est plus bas (code promo). */
     listAmount?: string | null;
@@ -197,9 +198,10 @@ export class AccountMails {
     const formTo = v.seller ? `${v.seller.name}, ${v.seller.address}, ${v.seller.email}` : seller;
     const price = `${v.amount} (${v.vat})`;
     // Montant PAYÉ (remise comprise) ; avec un code promo, le prix du renouvellement (ou de l'offre) est dit à côté.
-    const discounted = v.contract === "annuel" ? !!v.renewalAmount && v.renewalAmount !== v.amount : !!v.listAmount && v.listAmount !== v.amount;
+    const yearly = v.contract !== "vie";
+    const discounted = yearly ? !!v.renewalAmount && v.renewalAmount !== v.amount : !!v.listAmount && v.listAmount !== v.amount;
     const renewalAt = v.renewal ? ` (prochain renouvellement : ${v.renewal})` : "";
-    const terms = v.contract === "annuel"
+    const terms = yearly
       ? (discounted
         ? `Abonnement annuel : ${price} payés pour la première année, code promo compris, puis ${v.renewalAmount} (${v.vat}) par an, renouvelé automatiquement chaque année à la même date${renewalAt}.`
         : `Abonnement annuel de ${price}, renouvelé automatiquement chaque année à la même date${renewalAt}.`) +
@@ -233,19 +235,38 @@ export class AccountMails {
 
   /** Rappel de reconduction (Code de la consommation L215-1) : e-mail dédié, un à trois mois avant l'échéance, avec la
    *  date limite pour refuser la reconduction dans un encadré apparent. */
-  billingRenewalNotice(to: string, v: { renewal: string; deadline: string; amount: string; reference: string; vat: string }): void {
+  billingRenewalNotice(to: string, v: { plan: string; renewal: string; deadline: string; amount: string; reference: string; vat: string }): void {
     const site = this.cfg.publicUrl;
-    this.send("billing-renewal-notice", to, `Ton abonnement AETHRYON Premium se renouvelle le ${v.renewal}`,
-      `Bonjour,\n\nTon abonnement AETHRYON Premium (référence ${v.reference}) sera reconduit automatiquement le ${v.renewal}, pour un an, au prix de ${v.amount} (${v.vat}).\n\n` +
+    this.send("billing-renewal-notice", to, `Ton abonnement AETHRYON ${v.plan} se renouvelle le ${v.renewal}`,
+      `Bonjour,\n\nTon abonnement AETHRYON ${v.plan} (référence ${v.reference}) sera reconduit automatiquement le ${v.renewal}, pour un an, au prix de ${v.amount} (${v.vat}).\n\n` +
       `>>> Tu peux refuser cette reconduction jusqu'au ${v.deadline} inclus : Espace › Abonnement › « Résilier ». Rien d'autre à faire. <<<\n\n` +
       `Si tu ne fais rien, l'abonnement continue et le prélèvement a lieu à cette date. Tu peux aussi résilier plus tard : il restera actif jusqu'à la fin de l'année payée.\n\n` +
       `${site}/dashboard/abonnement\n\nAETHRYON · ${site}\n`,
       {
         title: "Ton abonnement se renouvelle bientôt",
-        intro: `AETHRYON Premium sera reconduit automatiquement le ${v.renewal}, pour un an, au prix de ${v.amount} (${v.vat}).`,
+        intro: `AETHRYON ${v.plan} sera reconduit automatiquement le ${v.renewal}, pour un an, au prix de ${v.amount} (${v.vat}).`,
         box: { title: `Refuser la reconduction : jusqu'au ${v.deadline} inclus`, text: "Espace › Abonnement › « Résilier ». Sans action de ta part, l'abonnement continue." },
         button: { href: `${site}/dashboard/abonnement`, label: "Gérer mon abonnement", note: "Bouton inactif ? Copie cette adresse dans ton navigateur :" },
         security: `Référence du contrat : ${v.reference}. Cet e-mail est envoyé une fois par an, avant chaque reconduction.`,
+        site,
+      });
+  }
+
+  /** Changement d'offre de l'abonnement (Premium ↔ Premium+, fait dans le portail client de Stripe), sur support durable :
+   *  nouvelle offre, son prix annuel et la date du prochain renouvellement ; la régularisation (prorata) est celle
+   *  calculée par Stripe et figure sur la facture. Envoyé une fois par changement constaté. */
+  billingPlanChange(to: string, v: { from: string; plan: string; amount: string; vat: string; renewal: string | null; at: string; reference: string }): void {
+    const site = this.cfg.publicUrl;
+    const renewal = v.renewal ? `, puis chaque année à la même date (prochain renouvellement : ${v.renewal})` : ", chaque année à la même date";
+    this.send("billing-plan-change", to, `Ton abonnement AETHRYON passe à ${v.plan}`,
+      `Bonjour,\n\nLe ${v.at}, ton abonnement AETHRYON (référence ${v.reference}) est passé de ${v.from} à ${v.plan}.\n\n` +
+      `Prix : ${v.amount} (${v.vat}) par an${renewal}. La régularisation au prorata de la période en cours, calculée par Stripe, figure sur ta facture.\n\n` +
+      `Résiliable à tout moment en ligne depuis ton espace : l'abonnement reste actif jusqu'à la fin de la période payée.\n${site}/dashboard/abonnement\n\nAETHRYON · ${site}\n`,
+      {
+        title: `Ton abonnement passe à ${v.plan}`,
+        intro: `Changement enregistré le ${v.at} : ${v.from} → ${v.plan}, ${v.amount} (${v.vat}) par an${renewal}. La régularisation au prorata, calculée par Stripe, figure sur ta facture.`,
+        button: { href: `${site}/dashboard/abonnement`, label: "Voir mon abonnement", note: "Bouton inactif ? Copie cette adresse dans ton navigateur :" },
+        security: `Garde cet e-mail : il atteste du changement de ton offre. Référence : ${v.reference}.`,
         site,
       });
   }

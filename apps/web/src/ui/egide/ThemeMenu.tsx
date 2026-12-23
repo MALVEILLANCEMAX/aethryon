@@ -6,10 +6,15 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent
 import { Link } from "react-router";
 import { cn } from "../../lib/cn.ts";
 import { choisirThemeSite, THEMES, useThemeActif } from "../../lib/apparence.ts";
+import { choisirNoel, useNoel } from "../../lib/noel.ts";
+import { PastilleNoel } from "../../noel/PastilleNoel.tsx";
+import { useT } from "../../i18n/accueil.ts";
 import { Icone } from "./Egide.tsx";
 
 export function ThemeMenu({ className, personnaliser = "/dashboard/apparence" }: { className?: string; personnaliser?: string }) {
   const actif = useThemeActif();
+  const noel = useNoel();
+  const t = useT();
   const [ouvert, setOuvert] = useState(false);
   const bouton = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -68,6 +73,13 @@ export function ThemeMenu({ className, personnaliser = "/dashboard/apparence" }:
               {actif === t.id && <Icone nom="ok" taille="s" className="egw-menu-coche" />}
             </button>
           ))}
+          {/* Décor de Noël : seulement pendant la période ; coupé ou remis sur cet appareil, le menu reste ouvert. */}
+          {noel.periode && (
+            <button type="button" role="menuitemcheckbox" aria-checked={noel.actif} tabIndex={-1} className="eg-menu-item egw-menu-theme-item egw-menu-sep" onClick={() => choisirNoel(!noel.actif)} data-noel-reglage="">
+              <PastilleNoel /><span className="egw-menu-theme-nom">{t.noel}</span>
+              {noel.actif && <Icone nom="ok" taille="s" className="egw-menu-coche" />}
+            </button>
+          )}
           <Link to={personnaliser} role="menuitem" tabIndex={-1} className="eg-menu-item egw-menu-sep" onClick={() => setOuvert(false)}>
             <Icone nom="reglages" taille="s" />Personnaliser
           </Link>

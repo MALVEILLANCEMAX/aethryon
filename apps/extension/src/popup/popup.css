@@ -1,7 +1,8 @@
-/* AETHRYON — popup v2 en Égide (3.9.0). 360 px de large, sans défilement dans ses états nominaux (le navigateur plafonne
-   un popup à 800 × 600) : la vidéo d'abord, « Vidéo / Passage », formats en tuiles, destination, UNE action principale
-   qui devient la progression puis le sceau ; le compte, l'apparence et les plateformes sont des vues à part, ouvertes
-   depuis la barre. Jetons --eg-* seulement ; mouvement en transform et opacity, durées en jetons. */
+/* AETHRYON — popup v2 en Égide (3.9.0), au thème « les ailes » du site (3.10.0, docs/DESIGN.md § 0). 360 px de large,
+   sans défilement dans ses états nominaux (le navigateur plafonne un popup à 800 × 600) : la vidéo d'abord, « Vidéo /
+   Passage », formats en tuiles, destination, UNE action (la pilule sombre au liseré d'or) sur laquelle se pose la
+   chouette pixel, et qui devient la capsule de conversion ; le compte, l'apparence et les plateformes sont des vues à
+   part, ouvertes depuis la barre. Jetons --eg-* seulement ; mouvement en transform et opacity, durées en jetons. */
 
 html.popup { width: 360px; }
 .popup body {
@@ -10,10 +11,13 @@ html.popup { width: 360px; }
 }
 
 /* ---------- Barre : la chouette (marque), l'état de la liaison, le quota en anneau, compte, thème, réglages ---------- */
-.bar { display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 10px 0 14px; flex: none; border-bottom: var(--eg-b-fine) solid var(--eg-c-line); background: var(--eg-c-surface); }
+.bar { position: relative; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 10px 0 14px; flex: none; background: var(--eg-c-canvas); }
+/* La couture sous la barre : une rangée de points (la trame des ailes), pas un filet. */
+.bar::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 3px; pointer-events: none; opacity: .7;
+  background: radial-gradient(circle, color-mix(in srgb, var(--eg-c-text) 38%, transparent) 1px, transparent 1.4px) 0 50% / 7px 3px repeat-x; }
 .brand { display: flex; align-items: center; flex: none; font-size: 0; }
 .brand .eg-chouette { width: 24px; height: 24px; }
-.conn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 24px; padding: 0 9px; border-radius: 999px; border: var(--eg-b-fine) solid var(--eg-c-line-strong); color: var(--eg-c-text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.conn { display: inline-flex; align-items: center; gap: 6px; min-width: 0; height: 26px; padding: 0 10px; border-radius: 999px; border: var(--eg-b-fine) solid var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 90%, transparent); color: var(--eg-c-text-2); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .conn .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .conn[data-state="on"] { color: var(--eg-c-ok); }
 .conn[data-state="warn"] { color: var(--eg-c-warn); }
@@ -29,13 +33,16 @@ html.popup { width: 360px; }
 .quota-ring[data-tone="bad"] b { color: var(--eg-c-err); }
 .bar-actions { display: flex; align-items: center; gap: 2px; margin-left: auto; }
 .quota-ring:not([hidden]) + .bar-actions { margin-left: 0; }
+/* Boutons de la barre : les pilules rondes de la barre de l'accueil (.ac-pilule), liseré d'or quand leur vue est ouverte. */
 .icon-btn {
-  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--eg-r-control);
-  background: none; color: var(--eg-c-text-2); cursor: pointer; transition: background-color var(--eg-d-court) ease, color var(--eg-d-court) ease, transform var(--eg-d-micro) var(--eg-e-out);
+  display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: var(--eg-b-fine) solid var(--eg-c-line); border-radius: 999px;
+  background: color-mix(in srgb, var(--eg-c-canvas) 90%, transparent); color: var(--eg-c-text-2); cursor: pointer;
+  transition: background-color var(--eg-d-court) ease, border-color var(--eg-d-court) ease, color var(--eg-d-court) ease, transform var(--eg-d-micro) var(--eg-e-out);
 }
 .icon-btn:active { transform: scale(calc(1 - .03 * var(--eg-move))); }
-.icon-btn[aria-pressed="true"] { background: var(--eg-c-accent-soft); color: var(--eg-c-text); }
-@media (hover: hover) and (pointer: fine) { .icon-btn:hover { background: var(--eg-c-hover); color: var(--eg-c-text); } }
+.icon-btn:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
+.icon-btn[aria-pressed="true"] { border-color: color-mix(in srgb, var(--eg-c-accent) 75%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 11%, var(--eg-c-canvas)); color: var(--eg-c-text); }
+@media (hover: hover) and (pointer: fine) { .icon-btn:hover { border-color: var(--eg-c-line-strong); background: var(--eg-c-raised); color: var(--eg-c-text); } }
 .icon-btn .avatar { width: 24px; height: 24px; font-size: 11.5px; }
 
 /* ---------- Contenu ---------- */
@@ -45,22 +52,24 @@ main > * { min-width: 0; }
 .view-head { display: flex; align-items: center; gap: 6px; margin: -2px 0 0 -4px; }
 .view-title { font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w); letter-spacing: var(--eg-f-display-ls); font-size: var(--eg-fs-l); color: var(--eg-c-text); }
 
-/* Chargement : rien pendant 400 ms, puis la veille (un fil tourne autour de la chouette immobile) */
-.loading { display: grid; justify-items: center; padding: 64px 0; opacity: 0; animation: p-montre var(--eg-d-court) ease 400ms forwards; }
+/* Chargement : rien pendant 400 ms, puis la chouette pixel qui réfléchit (« … ») tant que le service ne répond pas */
+.loading { display: grid; justify-items: center; padding: 64px 0; opacity: 0; animation: p-montre var(--eg-d-court) ease forwards; }
 @keyframes p-montre { to { opacity: 1; } }
 
-/* La chouette : une seule hors marque par vue (médaille, veille, sceau) */
-.p-chouette { display: grid; place-items: center; flex: none; }
+/* La chouette pixel : UNE pour tout le popup (au centre des états d'accueil, sur le champ ou sur l'action) ; .p-chouette
+   garde l'état grossier (data-state), data-humeur dit l'émotion. Au centre, une marge pour ses bulles. */
+.perchoir--centre { min-height: 60px; margin-top: 6px; }
 
 /* Accueil sans liaison (notice, connexion), échec : une médaille, un titre, une phrase, une action */
-.hero, .failure { display: grid; justify-items: center; gap: 10px; padding: 18px 14px 14px; text-align: center; }
+.hero, .failure { display: grid; justify-items: center; gap: 10px; padding: 22px 14px 14px; text-align: center; }
 .hero h2, .failure h2 { font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w); letter-spacing: var(--eg-f-display-ls); font-size: var(--eg-fs-d-s); line-height: 1.15; }
 .hero-text, .failure-text { color: var(--eg-c-text-2); font-size: var(--eg-fs-s); max-width: 34ch; }
 .hero .login, .hero .gate { width: 100%; justify-items: stretch; }
 .hero .notice { text-align: left; width: 100%; }
 
 /* ---------- Bandeaux calmes : nouvelle version, service indisponible, compte suspendu, quota atteint ---------- */
-.update { border-radius: var(--eg-r-panel); background: var(--eg-c-surface); border: var(--eg-b-fine) solid var(--eg-c-line-strong); }
+.update { border-radius: 16px; background: var(--eg-c-surface); border: var(--eg-b-fine) solid color-mix(in srgb, var(--eg-c-accent) 16%, var(--eg-c-line)); }
+.update.card::before { left: 18px; right: 18px; }
 .update.compact { padding: 8px 8px 8px 10px; gap: 6px; }
 .update.compact .update-head { gap: 8px; }
 .update.compact .update-title { font-size: var(--eg-fs-xs); }
@@ -70,7 +79,7 @@ main > * { min-width: 0; }
 .update-line .update-head { flex: 1; min-width: 0; }
 .update.compact details { font-size: var(--eg-fs-xs); }
 .update.compact details[open] .update-notes { margin-top: 6px; }
-.strip { display: grid; gap: 4px; padding: 8px 10px; border-radius: var(--eg-r-panel); background: var(--eg-c-surface); border: var(--eg-b-fine) solid var(--eg-c-line-strong); }
+.strip { display: grid; gap: 4px; padding: 8px 12px; border-radius: 16px; background: var(--eg-c-surface); border: var(--eg-b-fine) solid var(--eg-c-line-strong); }
 .strip[data-tone="warn"] { border-color: var(--eg-c-warn); }
 .strip[data-tone="bad"] { border-color: var(--eg-c-err); }
 .strip-title { display: flex; align-items: center; gap: 8px; font-size: var(--eg-fs-s); font-weight: 650; }
@@ -84,7 +93,7 @@ main > * { min-width: 0; }
 .media-row { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 10px; align-items: center; }
 /* Passage : la réglette a besoin de la hauteur ; la vidéo se fait plus petite (titre sur une ligne). */
 main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
-.thumb { position: relative; width: 112px; aspect-ratio: 16 / 9; border-radius: var(--eg-r-media); overflow: hidden; background: var(--eg-c-sunken); display: grid; place-items: center; color: var(--eg-c-text-3); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
+.thumb { position: relative; width: 112px; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: var(--eg-c-sunken); display: grid; place-items: center; color: var(--eg-c-text-3); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
 .thumb-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--eg-d-moyen) ease; }
 .thumb[data-loaded="true"] .thumb-img { opacity: 1; }
 .thumb .pf-logo { width: 22px; height: 22px; }
@@ -107,9 +116,9 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .formats { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tuile-opt { position: relative; display: grid; min-width: 0; cursor: pointer; }
 .tuile-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
-.tuile-opt .eg-tuile { min-height: 54px; padding: 7px 10px 6px; gap: 0; }
+.tuile-opt .eg-tuile { min-height: 54px; padding: 7px 10px 6px; gap: 0; border-radius: 16px; border-color: var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); }
 .tuile-opt .eg-tuile > .eg-i { margin-bottom: 3px; }
-.tuile-opt input:checked + .eg-tuile { border-color: var(--eg-c-accent-text); background: var(--eg-c-accent-soft); box-shadow: inset 0 0 0 .5px var(--eg-c-accent-text); }
+.tuile-opt input:checked + .eg-tuile { border-color: color-mix(in srgb, var(--eg-c-accent) 75%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 11%, var(--eg-c-canvas)); box-shadow: none; }
 .tuile-opt input:checked + .eg-tuile > .eg-i { color: var(--eg-c-accent-text); }
 .tuile-opt input:checked + .eg-tuile small { color: var(--eg-c-text-2); }
 .tuile-opt input:checked + .eg-tuile .eg-tuile-coche { opacity: 1; transform: none; }
@@ -119,11 +128,11 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .tuile-opt input:disabled + .eg-tuile { background: var(--eg-c-sunken); color: var(--eg-c-text-3); border-style: dashed; }
 @media (hover: hover) and (pointer: fine) { .tuile-opt input:not(:checked):not(:disabled):hover + .eg-tuile { border-color: var(--eg-c-text-3); } }
 /* le réglage : une tuile qui est une liste déroulante (qualité ou débit) */
-.tuile-select { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 7px 8px 6px 10px; border-radius: var(--eg-r-control); border: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-raised); }
+.tuile-select { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 7px 8px 6px 10px; border-radius: 16px; border: var(--eg-b-fine) solid var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); }
 .tuile-select > .field-label { color: var(--eg-c-text-2); font-size: 11.5px; font-weight: 600; }
 .tuile-select .select select { min-height: 32px; padding: 0 22px 0 6px; font-size: 12.5px; border-color: var(--eg-c-control); background: var(--eg-c-surface); }
 .tuile-select .select svg { right: 4px; width: 14px !important; height: 14px !important; }
-.tuile-select:focus-within { border-color: var(--eg-c-accent-text); }
+.tuile-select:focus-within { border-color: var(--eg-c-accent); }
 .field { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 6px; }
 .field-label { font-size: 11.5px; font-weight: 600; color: var(--eg-c-text-2); }
 .dest-field .seg { width: 100%; }
@@ -132,31 +141,38 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .dest-link .btn { justify-self: start; }
 .convert { display: grid; gap: 10px; }
 .convert[data-busy] .convert-grid { display: none; }
-.convert-summary { display: none; align-items: center; gap: 6px; color: var(--eg-c-text-2); font-size: var(--eg-fs-xs); font-weight: 600; }
-.convert[data-busy] .convert-summary { display: flex; }
+/* L'action : la chouette s'y pose (40 px, 2 px par point), d'où la place au-dessus, comme au-dessus du champ du site. */
+.action { display: grid; gap: 10px; margin-top: 36px; }
 .convert-grid { margin: 0; padding: 0; border: 0; min-width: 0; display: grid; gap: 10px; }
 .picker { margin: 0; padding: 0; border: 0; display: grid; gap: 6px; min-width: 0; }
 
-/* ---------- L'action : un bouton or qui devient la progression, puis le sceau ---------- */
+/* ---------- L'action : la pilule au liseré d'or, qui devient la capsule de conversion ---------- */
 .go { width: 100%; }
 .hero-list { list-style: none; display: grid; }
 .hero-list:empty { display: none; }
-.job.hero-job { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; padding: 8px 8px 8px 12px; background: var(--eg-c-raised); border: var(--eg-b-fine) solid var(--eg-c-line-strong); }
-.job.hero-job .job-body { gap: 6px; }
+/* La capsule (d'après web/src/ui/pilule : la matière du champ, coins de 23 px, deux lignes — le contexte en gris, le
+   statut avec sa grille 3 × 3 de pixels —, le fil d'or seulement quand le pourcentage est MESURÉ, une ombre douce et une
+   lueur d'or très faible). Adaptée à la largeur du popup : pleine largeur, aucune largeur animée. */
+.job.hero-job { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; padding: 10px 10px 10px 16px; border-radius: 23px;
+  background: var(--eg-c-surface); border: var(--eg-b-fine) solid color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-line));
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, #000 55%, transparent), 0 6px 22px -12px color-mix(in srgb, var(--eg-c-accent) 32%, transparent); }
+.job.hero-job .job-body { gap: 3px; }
 .job.hero-job .job-title, .job.hero-job .job-meta { display: none; }
-.job.hero-job .job-status { font-size: var(--eg-fs-s); font-weight: 650; color: var(--eg-c-text); }
+.job-context { color: var(--eg-c-text-2); font-size: 12px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job.hero-job .job-status { font-size: var(--eg-fs-s); font-weight: 600; color: var(--eg-c-text); }
 .job.hero-job .job-status-text { white-space: normal; }
 .job.hero-job .job-status[data-tone="ok"] { color: var(--eg-c-ok); }
 .job.hero-job .job-status[data-tone="bad"] { color: var(--eg-c-err); }
 .job.hero-job .job-status .dot { display: none; }
 .job.hero-job .job-icon { padding-top: 0; }
-.job.hero-job[data-state="done"] { background: var(--eg-c-surface); border-color: var(--eg-c-ok); }
+.cp-pixels { display: grid; place-items: center; width: 22px; height: 22px; }
+.cp-pixels .px-activite { overflow: visible; }
+.job.hero-job[data-state="done"] { border-color: color-mix(in srgb, var(--eg-c-ok) 70%, var(--eg-c-line)); }
 .job.hero-job[data-state="error"], .job.hero-job[data-state="cancelled"] { background: var(--eg-c-err-soft); border-color: transparent; }
-.job.hero-job .eg-sceau { --eg-taille: 36px; }
 /* fichier prêt ou en erreur : les actions passent sous l'état (la phrase garde la largeur) */
 .job.hero-job:not([data-state="queued"], [data-state="converting"], [data-state="downloading"]) { grid-template-columns: auto minmax(0, 1fr); }
 .job.hero-job:not([data-state="queued"], [data-state="converting"], [data-state="downloading"]) .job-actions { grid-column: 2; justify-self: start; margin-left: -6px; }
-.job.hero-job .job-icon, .job.hero-job .p-chouette { grid-row: span 2; }
+.job.hero-job .job-icon { grid-row: span 2; }
 
 /* ---------- Le fil : les téléchargements de la session (le serveur garde l'historique) ---------- */
 .jobs { display: grid; gap: 2px; }
@@ -190,9 +206,9 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .job .eg-noeud { margin-top: 2px; }
 .jobs-more { justify-self: start; }
 /* fil de progression : ruban et nœud de tête en transform, interpolés entre deux mesures */
-.progress { position: relative; height: var(--eg-b-fil); margin-top: 4px; border-radius: 2px; background: var(--eg-c-line-strong); overflow: hidden; }
+.progress { position: relative; height: var(--eg-b-fil); margin-top: 4px; border-radius: 2px; background: color-mix(in srgb, var(--eg-c-text) 10%, transparent); overflow: hidden; }
 .hero-job .progress { height: var(--eg-b-fil-epais); }
-.progress-fill { position: absolute; inset: 0; background: var(--eg-c-thread); transform-origin: 0 50%; transform: scaleX(0); transition: transform var(--eg-d-fil) linear; }
+.progress-fill { position: absolute; inset: 0; background: var(--eg-c-accent); transform-origin: 0 50%; transform: scaleX(0); transition: transform var(--eg-d-fil) linear; }
 .progress[data-indeterminate] .progress-fill { transform: scaleX(.3); animation: p-glisse calc(1300ms * max(var(--eg-motion-scale), .01)) ease-in-out infinite; }
 @keyframes p-glisse { from { transform: translateX(-30%) scaleX(.3); } to { transform: translateX(100%) scaleX(.3); } }
 :is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) .progress-fill { transition: none; }
@@ -216,12 +232,14 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .pf-row .pf-logo { width: 18px; height: 18px; }
 .paste-wrap { display: grid; gap: 8px; }
 .paste { display: grid; gap: 6px; }
-.paste .eg-etabli { padding: 4px; }
-.paste .eg-etabli-lien { width: 32px; height: 32px; }
+.paste .eg-etabli { padding: 4px 4px 4px 8px; }
+.paste .champ { margin-top: 36px; border-radius: 999px; }
+.paste .champ[data-perchoir] > .px-chouette { right: 104px; }
+.paste .eg-etabli-lien { width: 28px; height: 32px; color: var(--eg-c-text-2); }
 .paste-input { flex: 1; min-width: 0; height: 36px; border: 0; background: none; outline: none; color: var(--eg-c-text); font-size: var(--eg-fs-s); padding: 0 4px; }
 .paste-input::placeholder { color: var(--eg-c-text-3); }
 .paste .btn { flex: none; }
-.encart { display: grid; gap: 6px; padding: 10px 12px; border-radius: var(--eg-r-panel); border: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-surface); }
+.encart { display: grid; gap: 6px; padding: 10px 12px; border-radius: 16px; border: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-surface); }
 .encart-head { display: flex; align-items: center; gap: 8px; font-weight: 650; }
 .encart p { color: var(--eg-c-text-2); font-size: var(--eg-fs-xs); }
 .encart .btn { justify-self: start; }
@@ -229,7 +247,7 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 
 /* ---------- Vues : compte, apparence, plateformes ---------- */
 .account { display: grid; gap: 8px; }
-.account-quota { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 10px; border-radius: var(--eg-r-panel); background: var(--eg-c-surface); border: var(--eg-b-fine) solid var(--eg-c-line); }
+.account-quota { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 8px 12px; border-radius: 16px; background: var(--eg-c-surface); border: var(--eg-b-fine) solid color-mix(in srgb, var(--eg-c-accent) 16%, var(--eg-c-line)); }
 .account-quota .quota-ring { width: 44px; height: 44px; margin: 0; }
 .account-quota .quota-ring svg { width: 44px; height: 44px; }
 .account-quota .quota-ring b { font-size: 13px; }
@@ -252,13 +270,13 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; border: 0; }
 .theme-opt { position: relative; display: grid; cursor: pointer; }
 .theme-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
-.theme-card { display: grid; gap: 8px; padding: 8px; border-radius: var(--eg-r-control); border: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-raised); transition: border-color var(--eg-d-court) ease, transform var(--eg-d-micro) var(--eg-e-out); }
-.theme-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; height: 46px; border-radius: max(calc(var(--eg-r-control) - 2px), 2px); background: var(--eg-c-canvas); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
+.theme-card { display: grid; gap: 8px; padding: 8px; border-radius: 16px; border: var(--eg-b-fine) solid var(--eg-c-line); background: color-mix(in srgb, var(--eg-c-canvas) 85%, transparent); transition: border-color var(--eg-d-court) ease, transform var(--eg-d-micro) var(--eg-e-out); }
+.theme-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 6px; height: 46px; border-radius: 10px; background: var(--eg-c-canvas); box-shadow: inset 0 0 0 1px var(--eg-c-line); }
 .theme-preview i { border-radius: 3px; background: var(--eg-c-surface); }
 .theme-preview i:nth-child(2) { background: var(--eg-c-accent); }
 .theme-preview i:nth-child(3) { grid-column: 1 / -1; background: var(--eg-c-thread); height: 3px; align-self: end; }
 .theme-name { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; font-size: 12.5px; color: var(--eg-c-text); }
-.theme-opt input:checked + .theme-card { border-color: var(--eg-c-accent-text); box-shadow: inset 0 0 0 .5px var(--eg-c-accent-text); }
+.theme-opt input:checked + .theme-card { border-color: color-mix(in srgb, var(--eg-c-accent) 75%, transparent); background: color-mix(in srgb, var(--eg-c-accent) 11%, var(--eg-c-canvas)); box-shadow: none; }
 .theme-opt input:focus-visible + .theme-card { outline: var(--eg-b-focus) solid var(--eg-c-focus); outline-offset: var(--eg-b-focus-decalage); }
 .theme-opt input:active + .theme-card { transform: scale(calc(1 - .02 * var(--eg-move))); }
 .theme-opt .tick { color: var(--eg-c-accent-text); opacity: 0; transition: opacity var(--eg-d-court) ease; }
@@ -277,7 +295,9 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .cat-item .eg-pastille { height: 22px; padding: 0 8px; font-size: 11px; }
 
 /* ---------- Pied : version, aide, droits ---------- */
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; flex: none; padding: 2px 14px 3px; border-top: var(--eg-b-fine) solid var(--eg-c-line); color: var(--eg-c-text-2); font-size: 11.5px; }
+.foot { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; flex: none; padding: 2px 14px 3px; color: var(--eg-c-text-2); font-size: 11.5px; }
+.foot::before { content: ""; position: absolute; left: 12px; right: 12px; top: -1px; height: 3px; pointer-events: none; opacity: .7;
+  background: radial-gradient(circle, color-mix(in srgb, var(--eg-c-text) 38%, transparent) 1px, transparent 1.4px) 0 50% / 7px 3px repeat-x; }
 .foot-link { display: inline-flex; align-items: center; min-height: 32px; padding: 0; border: 0; background: none; color: var(--eg-c-text-2); font-size: 11.5px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--eg-c-line-strong); text-underline-offset: 3px; cursor: pointer; }
 @media (hover: hover) and (pointer: fine) { .foot-link:hover { color: var(--eg-c-text); } }
 .foot-rights { flex-basis: 100%; color: var(--eg-c-text-2); font-size: 11.5px; line-height: 1.4; }
@@ -289,3 +309,9 @@ main[data-vue="main"] .media:has(.clip) .media-title { -webkit-line-clamp: 1; }
 .clip .ce .ce-input { height: 32px; }
 .clip .ce .ce-play { width: 32px; height: 32px; }
 .clip .ce-foot { position: sticky; bottom: -8px; z-index: 5; margin: 0 -2px; padding: 4px 2px 6px; gap: 2px; background: var(--eg-c-canvas); }
+
+/* Doigt (écran tactile) : les pilules rondes de la barre, les outils rapides et les actions du fil passent à 44 px. */
+@media (pointer: coarse) {
+  .icon-btn { width: 44px; height: 44px; }
+  .quick-btn, .job-act { width: 44px; min-height: 44px; }
+}

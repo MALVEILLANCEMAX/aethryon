@@ -48,17 +48,19 @@ const CONTROL = `
 
 .aeth { display: inline-flex; align-items: center; position: relative; }
 
-/* ---- bouton : la marque AETHRYON dans la page (chouette maître seule + un mot), au thème de l'utilisateur ---- */
+/* ---- bouton : la marque AETHRYON dans la page (chouette maître seule + un mot), au thème de l'utilisateur ; 3.10.0 :
+   la pilule sombre au liseré d'or de l'accueil du site (« les ailes », docs/DESIGN.md § 0) ---- */
 .trigger {
   all: unset; box-sizing: border-box; position: relative; display: inline-flex; align-items: center; gap: 8px;
-  height: 36px; padding: 0 14px 0 8px; border-radius: max(var(--eg-r-control), 10px); cursor: pointer; user-select: none;
-  font: 600 14px/20px var(--font); color: var(--ink); background: var(--surface); box-shadow: inset 0 0 0 1px var(--control);
+  height: 36px; padding: 0 14px 0 8px; border-radius: 999px; cursor: pointer; user-select: none;
+  font: 600 14px/20px var(--font); color: var(--ink); background: color-mix(in srgb, var(--accent) 13%, var(--surface));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
   white-space: nowrap; overflow: hidden; -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--d2) ease, transform var(--d1) var(--e1);
+  transition: background-color var(--d2) ease, box-shadow var(--d2) ease, transform var(--d1) var(--e1);
 }
 .trigger:active { transform: scale(calc(1 - .03 * var(--eg-move))); }
-.trigger[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--gold-text); }
-@media (hover: hover) and (pointer: fine) { .trigger:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--ink-soft); } }
+.trigger[aria-expanded="true"] { box-shadow: inset 0 0 0 1px var(--accent); }
+@media (hover: hover) and (pointer: fine) { .trigger:hover { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); } }
 .trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .mark { position: relative; display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; }
 .disc { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; }
@@ -79,7 +81,7 @@ const CONTROL = `
   flex-direction: column; gap: 6px; width: 48px; height: auto; padding: 0; overflow: visible;
   border-radius: 0; background: none; box-shadow: none; font-size: 12px; line-height: 16px; color: var(--page-ink);
 }
-.aeth[data-variant="round"] .mark { width: 48px; height: 48px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--control); transition: background-color var(--d2) ease; }
+.aeth[data-variant="round"] .mark { width: 48px; height: 48px; background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); transition: background-color var(--d2) ease; }
 @media (hover: hover) and (pointer: fine) { .aeth[data-variant="round"] .trigger:hover .mark { background: var(--surface-2); } .aeth[data-variant="round"] .trigger:hover { background: none; box-shadow: none; } }
 .aeth[data-variant="round"] .trigger:focus-visible { outline: none; }
 .aeth[data-variant="round"] .trigger:focus-visible .mark { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -104,23 +106,25 @@ const CONTROL = `
 .aeth[data-variant="x"] .disc svg, .aeth[data-variant="quote"] .disc svg { width: 18px; height: 18px; }
 .aeth[data-variant="x"][data-compact] .trigger { padding: 0 6px; }
 
-/* panneau flottant : bouton principal (l'or : une seule action principale) */
-.aeth[data-variant="panel"] .trigger { background: var(--accent); color: var(--on-accent); box-shadow: none; }
-@media (hover: hover) and (pointer: fine) { .aeth[data-variant="panel"] .trigger:hover { background: var(--gold-light); box-shadow: none; } }
+/* panneau flottant : bouton principal (la pilule au liseré d'or, une seule action principale) */
+.aeth[data-variant="panel"] .trigger { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+@media (hover: hover) and (pointer: fine) { .aeth[data-variant="panel"] .trigger:hover { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); box-shadow: inset 0 0 0 1px var(--accent); } }
 .aeth[data-variant="panel"][data-phase="done"] .label, .aeth[data-variant="panel"][data-phase="error"] .label { color: inherit; }
 
 /* ---- barre YouTube : sous le lecteur, repliable en une pastille ---------------------------------- */
 :host([data-variant="toolbar"]) { display: block; margin: 12px 0 2px; }
 .aeth[data-variant="toolbar"] { display: block; }
+/* 3.10.0 (« les ailes ») : la barre est le champ de l'accueil du site — une pilule d'un pas au-dessus du fond, au liseré
+   teinté d'or ; ses boutons sont des pilules et « Télécharger » la pilule sombre au liseré d'or. */
 .tbar {
   container-type: inline-size; display: flex; align-items: center; gap: 2px; min-height: 44px; padding: 4px 6px 4px 4px;
-  border-radius: max(var(--eg-r-panel), 12px); background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong);
+  border-radius: 999px; background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, var(--line));
   background-image: var(--eg-sheen);
 }
 .tbar[data-folded] { container-type: normal; display: inline-flex; min-height: 0; padding: 0; background: none; box-shadow: none; }
 .tbar .trigger.tb-brand { height: 36px; padding: 0 12px 0 7px; gap: 8px; background: transparent; box-shadow: none; font: 400 12px/14px var(--eg-f-marque, var(--font)); letter-spacing: .22em; text-transform: uppercase; color: var(--ink); }
 @media (hover: hover) and (pointer: fine) { .tbar .trigger.tb-brand:hover { background: var(--chip-hover); box-shadow: none; } }
-.tbar[data-folded] .trigger.tb-brand { background: var(--surface); box-shadow: inset 0 0 0 1px var(--control); }
+.tbar[data-folded] .trigger.tb-brand { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
 .tbar .tb-brand .mark, .tbar .tb-brand .disc { width: 22px; height: 22px; }
 .tbar .tb-brand .disc svg { width: 20px; height: 20px; }
 .tbar .tb-brand .mini { display: none; }
@@ -128,8 +132,8 @@ const CONTROL = `
 .tbar[data-folded] .tb-actions, .tbar[data-folded] .tb-chip { display: none; }
 .tb-btn {
   all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 12px;
-  border-radius: max(var(--eg-r-control), 8px); cursor: pointer; white-space: nowrap; font: 600 13.5px/20px var(--font); color: var(--ink-soft);
-  transition: background-color var(--d2) ease, color var(--d2) ease, transform var(--d1) var(--e1);
+  border-radius: 999px; cursor: pointer; white-space: nowrap; font: 600 13.5px/20px var(--font); color: var(--ink-soft);
+  transition: background-color var(--d2) ease, color var(--d2) ease, box-shadow var(--d2) ease, transform var(--d1) var(--e1);
 }
 @media (hover: hover) and (pointer: fine) { .tb-btn:hover { background: var(--chip-hover); color: var(--ink); } }
 .tb-btn:active { transform: scale(calc(1 - .03 * var(--eg-move))); }
@@ -138,11 +142,11 @@ const CONTROL = `
 .tb-btn[hidden] { display: none; }
 .tb-btn .ico { color: var(--gold-text); }
 .tb-btn:disabled .ico { color: var(--muted); }
-/* « Télécharger » : l'action principale de la barre (l'or, une seule fois) */
-.tb-dl { background: var(--accent); color: var(--on-accent); }
-.tb-dl .ico { color: var(--on-accent); }
-@media (hover: hover) and (pointer: fine) { .tb-dl:hover { background: var(--gold-light); color: var(--on-accent); } }
-.tb-dl:disabled { background: var(--well); color: var(--muted); }
+/* « Télécharger » : l'action principale de la barre (la pilule au liseré d'or, une seule fois) */
+.tb-dl { background: color-mix(in srgb, var(--accent) 13%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent); }
+.tb-dl .ico { color: var(--gold-text); }
+@media (hover: hover) and (pointer: fine) { .tb-dl:hover { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); color: var(--ink); box-shadow: inset 0 0 0 1px var(--accent); } }
+.tb-dl:disabled { background: var(--well); color: var(--muted); box-shadow: none; }
 .tb-chip { margin-left: auto; padding: 0 10px; height: 26px; display: inline-flex; align-items: center; border-radius: 999px; font: 600 12.5px/16px var(--font); color: var(--ink-soft); background: var(--accent-soft); font-variant-numeric: tabular-nums; }
 .tb-chip:empty { display: none; }
 .tb-chip[data-phase="done"] { color: var(--ok); background: var(--surface); box-shadow: inset 0 0 0 1px var(--ok); }

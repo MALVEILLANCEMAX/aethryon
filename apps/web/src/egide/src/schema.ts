@@ -6,7 +6,7 @@ import { estHex } from "./couleur.ts";
 import { DENSITES, MOUVEMENTS, TYPOS } from "./jetons.ts";
 import { MIGRATIONS, VERSION_SCHEMA, migrer, type DocBrut, type TableMigrations } from "./migrations.ts";
 import { contrastesConformes, resoudreTheme, verifierContrastes, type MesureContraste, type ThemeResolu } from "./moteur.ts";
-import { BASES, FORMAT, OFFICIELS, ROLES, SCHEMA_URL, TAILLE_MAX, estBase, type DocTheme } from "./themes.ts";
+import { BASES, FORMAT, OFFICIELS, ROLES, SCHEMA_URL, SCHEMA_URL_ANCIEN, TAILLE_MAX, estBase, type DocTheme } from "./themes.ts";
 
 export type ResultatValidation =
   | { ok: true; doc: DocTheme; erreurs: []; rapport: string[] }
@@ -40,7 +40,7 @@ export function validerObjet(d: unknown): ResultatValidation {
   if (!estObjet(d)) return { ok: false, erreurs: ["Le fichier doit contenir un objet JSON."] };
   const E: string[] = [];
   clesInconnues(d, CLES_RACINE, "à la racine", E);
-  if (d.$schema !== undefined && d.$schema !== SCHEMA_URL) E.push("« $schema » : seule l'adresse du schéma AETHRYON est permise.");
+  if (d.$schema !== undefined && d.$schema !== SCHEMA_URL && d.$schema !== SCHEMA_URL_ANCIEN) E.push("« $schema » : seule l'adresse du schéma AETHRYON est permise.");
   if (d.format !== FORMAT) E.push("« format » doit valoir « aethryon-theme ».");
   if (typeof d.schemaVersion === "number" && d.schemaVersion > 1) return { ok: false, erreurs: [`Ce thème vient d'une version plus récente d'AETHRYON (schemaVersion ${d.schemaVersion}).`] };
   if (d.schemaVersion !== 1) E.push("« schemaVersion » doit valoir 1.");

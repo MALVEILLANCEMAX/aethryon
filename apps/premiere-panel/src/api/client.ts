@@ -24,7 +24,7 @@ export interface ConfigServeur {
   api: string;
 }
 
-export const PRODUCTION: ConfigServeur = { compte: "https://raccourci.malvu.fr", api: "https://api.malvu.fr/media" };
+export const PRODUCTION: ConfigServeur = { compte: "https://aethryon.fr", api: "https://api.aethryon.fr/media" };
 
 export const ROUTES = {
   appairage: "/api/premiere/appairage",

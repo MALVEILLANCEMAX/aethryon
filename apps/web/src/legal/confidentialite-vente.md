@@ -1,4 +1,4 @@
-## Achats et facturation (Premium et Premium à vie)
+## Achats et facturation (Premium, Premium+ et Premium à vie)
 
 ### Responsable du traitement
 
@@ -7,7 +7,7 @@ Le responsable du traitement des données d'AETHRYON est {{editeur}}, qui exploi
 ### Ce qui est conservé par AETHRYON quand tu achètes une offre
 
 - le lien entre ton compte et ton dossier client chez Stripe (identifiant client Stripe) ;
-- pour Premium : la référence de l'abonnement, son état (actif, résilié, impayé, terminé), les dates de la période en cours, une éventuelle résiliation programmée, la date d'envoi de la confirmation du contrat et celle du rappel avant reconduction ;
+- pour Premium et Premium+ : la référence de l'abonnement, son offre (Premium ou Premium+, d'après son prix chez Stripe), son état (actif, résilié, impayé, terminé), les dates de la période en cours, une éventuelle résiliation programmée, la date d'envoi de la confirmation du contrat et celle du rappel avant reconduction ;
 - pour Premium à vie : la référence du paiement, le montant, la devise, la date, un éventuel remboursement, l'état d'une éventuelle contestation bancaire et la date d'envoi de la confirmation du contrat ;
 - tes droits Premium (offre, début, fin, retrait) ;
 - ta **demande de démarrage immédiat** et ton **acceptation des conditions générales de vente** : quelle offre, quelle version de chaque texte accepté, date et heure ;
@@ -22,7 +22,7 @@ Le responsable du traitement des données d'AETHRYON est {{editeur}}, qui exploi
 | Finalité | Données | Base légale (RGPD, art. 6) |
 |---|---|---|
 | Conclure et exécuter ton contrat : contrôle du pays de l'adresse de facturation, paiement, ouverture et maintien de tes droits Premium, prélèvements de Premium, résiliation, rétractation, remboursements | identifiant client et références Stripe, état, dates, montants, adresse e-mail, pays de l'adresse de facturation | exécution du contrat (art. 6.1.b) |
-| T'envoyer les e-mails que la loi impose : confirmation du contrat avec les conditions générales de vente et le formulaire de rétractation, rappel avant chaque reconduction de Premium, accusés de résiliation et de rétractation | adresse e-mail, nom, offre, référence, dates, montant | obligation légale (art. 6.1.c ; Code de la consommation, art. L221-13, L215-1, L215-1-1, L221-21) |
+| T'envoyer les e-mails que la loi impose : confirmation du contrat avec les conditions générales de vente et le formulaire de rétractation, rappel avant chaque reconduction de Premium ou de Premium+, confirmation d'un changement d'offre, accusés de résiliation et de rétractation | adresse e-mail, nom, offre, référence, dates, montant | obligation légale (art. 6.1.c ; Code de la consommation, art. L221-13, L215-1, L215-1-1, L221-21) |
 | Tenir la comptabilité et conserver les pièces justificatives (factures, reçus, livre des recettes) | montants, dates, références, identité de l'acheteur figurant sur les factures | obligation légale (art. 6.1.c ; code de commerce, code général des impôts, livre des procédures fiscales) |
 | Prouver que les informations obligatoires t'ont été données, que tu as accepté les conditions générales de vente et que tu as demandé le démarrage immédiat ; gérer une réclamation, une médiation ou une contestation bancaire | demande de démarrage immédiat et acceptation des conditions générales de vente (versions acceptées, date et heure), références, états | intérêt légitime à pouvoir établir ses droits (art. 6.1.f) ; la charge de cette preuve pèse sur le vendeur (Code de la consommation, art. L221-7) |
 | Prévenir la fraude au paiement | données traitées par Stripe sur sa page de paiement | traitement dont **Stripe est responsable** (accord de traitement des données de Stripe), selon sa propre politique |

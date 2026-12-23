@@ -739,9 +739,9 @@ test("« Continuer avec Discord » : compte lié → session sur CE compte (droi
     const uid = await uidOf(owner);
     const anon = new Browser(h);
     assert.equal((await anon.json("/api/config")).body.discordLogin, true);
-    // Scope identify seulement (aucune adresse e-mail demandée), même adresse de retour que la liaison.
+    // Scope identify email (l'adresse ne sert qu'à créer un compte), même adresse de retour que la liaison.
     const url = await startLogin(anon, "/dashboard/compte");
-    assert.equal(url.searchParams.get("scope"), "identify");
+    assert.equal(url.searchParams.get("scope"), "identify email");
     assert.equal(url.searchParams.get("redirect_uri"), REDIRECT);
     const { first, final } = await finishLogin(anon, await authorize(fake, url, { id, username: "pilote" }));
     assert.equal(first.pathname, "/api/auth/discord-session");
@@ -761,17 +761,21 @@ test("« Continuer avec Discord » : compte lié → session sur CE compte (droi
   } finally { await B.close(); }
 });
 
-test("« Continuer avec Discord » refusé : Discord non lié, autre navigateur, annulation, compte suspendu — jamais de session ni de compte créé", async () => {
+test("« Continuer avec Discord » refusé : Discord sans adresse vérifiée, autre navigateur, annulation, compte suspendu — jamais de session ni de compte créé", async () => {
   const B = await setup({ env: { DISCORD_LOGIN: "1" } });
   try {
     const { h, fake } = B;
     const users = () => (h.s.dbs.auth.prepare('SELECT COUNT(*) AS n FROM "user"').get() as { n: number }).n;
     const before = users();
-    // 1. Discord inconnu d'AETHRYON : aucune création de compte.
+    // 1. Discord inconnu d'AETHRYON, sans adresse e-mail vérifiée : aucune création de compte.
     const a = new Browser(h);
     const u1 = await startLogin(a);
     const r1 = await finishLogin(a, await authorize(fake, u1, { id: did(), username: "inconnu" }));
-    assert.equal(r1.final.href, `${ORIGIN}/connexion?discord=non-liee`);
+    assert.equal(r1.final.href, `${ORIGIN}/connexion?discord=sans-email`);
+    const a2 = new Browser(h);
+    const u1b = await startLogin(a2);
+    const r1b = await finishLogin(a2, await authorize(fake, u1b, { id: did(), username: "inconnu2", email: "pas.verifiee@example.test", verified: false }));
+    assert.equal(r1b.final.href, `${ORIGIN}/connexion?discord=sans-email`);
     assert.equal((await a.json("/api/me")).status, 401);
     assert.equal(users(), before, "aucun compte créé");
     // 2. Retour reçu par un AUTRE navigateur (sans le jeton) : refusé avant l'échange du code.
@@ -800,5 +804,79 @@ test("« Continuer avec Discord » refusé : Discord non lié, autre navigateur,
     const u4 = await startLogin(d);
     assert.equal((await finishLogin(d, await authorize(fake, u4, { id, username: "lie" }))).final.href, `${ORIGIN}/connexion?discord=suspendu`);
     assert.equal((await d.json("/api/me")).status, 401);
+  } finally { await B.close(); }
+});
+
+// ---- 2026-12 : création d'un compte par Discord --------------------------------------------------------------------
+
+test("créer son compte avec Discord : adresse vérifiée et nouvelle → compte créé, lié, session ; reconnexion sur le même compte", async () => {
+  const B = await setup({ env: { DISCORD_LOGIN: "1" } });
+  try {
+    const { h, fake } = B;
+    const users = () => (h.s.dbs.auth.prepare('SELECT COUNT(*) AS n FROM "user"').get() as { n: number }).n;
+    const before = users();
+    const id = did();
+    const profile = { id, username: "nouveau", global_name: "Nina", email: "Nina.Discord@Example.test", verified: true };
+    const a = new Browser(h);
+    const r = await finishLogin(a, await authorize(fake, await startLogin(a, "/dashboard/compte"), profile));
+    assert.equal(r.first.pathname, "/api/auth/discord-session");
+    assert.equal(r.final.href, `${ORIGIN}/dashboard/compte`);
+    assert.equal(users(), before + 1, "un compte créé");
+    const me = await a.json("/api/me");
+    assert.equal(me.status, 200);
+    assert.equal(me.body.user.email, "nina.discord@example.test", "adresse en minuscules");
+    assert.equal(me.body.user.name, "Nina");
+    assert.equal(me.body.user.role, "user");
+    const st = (await a.json("/api/discord")).body;
+    assert.equal(st.linked, true, "Discord lié au nouveau compte");
+    assert.equal(st.discord.name, "nouveau");
+    const uid = me.body.user.id;
+    // Reconnexion par Discord : le même compte, aucun nouveau.
+    const b = new Browser(h);
+    await finishLogin(b, await authorize(fake, await startLogin(b), profile));
+    assert.equal((await b.json("/api/me")).body.user.id, uid);
+    assert.equal(users(), before + 1);
+  } finally { await B.close(); }
+});
+
+test("créer son compte avec Discord refusé : adresse déjà prise (aucune liaison automatique), invitation, inscriptions fermées, plafond", async () => {
+  const B = await setup({ env: { DISCORD_LOGIN: "1", MAX_USERS: "3" } });
+  try {
+    const { h, fake } = B;
+    const users = () => (h.s.dbs.auth.prepare('SELECT COUNT(*) AS n FROM "user"').get() as { n: number }).n;
+    const existing = await newUser(h, "deja.la@example.test");
+    const go = async (email: string) => {
+      const b = new Browser(h);
+      const r = await finishLogin(b, await authorize(fake, await startLogin(b), { id: did(), username: "x", email, verified: true }));
+      assert.equal((await b.json("/api/me")).status, r.final.pathname === "/connexion" ? 401 : 200);
+      return r.final.href;
+    };
+    const n0 = users();
+    // 1. Adresse d'un compte existant : refus, le compte existant n'est ni ouvert ni lié.
+    assert.equal(await go("DEJA.LA@example.test"), `${ORIGIN}/connexion?discord=compte-existant`);
+    assert.equal((await existing.json("/api/discord")).body.linked, false);
+    // 2. Inscriptions fermées (Control Center).
+    h.s.db.prepare("INSERT OR REPLACE INTO ytc_setting (key, value, updated_at) VALUES ('signups_open', 'false', '2026-12-02T00:00:00Z')").run();
+    assert.equal(await go("ferme@example.test"), `${ORIGIN}/connexion?discord=inscriptions-fermees`);
+    h.s.db.prepare("INSERT OR REPLACE INTO ytc_setting (key, value, updated_at) VALUES ('signups_open', 'true', '2026-12-02T00:00:00Z')").run();
+    assert.equal(users(), n0, "aucun compte créé");
+    // 3. Plafond MAX_USERS : refus à la création (hook Better Auth).
+    while (users() < 3) await newUser(h, `rempli${users()}@example.test`);
+    assert.equal(await go("plein@example.test"), `${ORIGIN}/connexion?discord=inscriptions-fermees`);
+    assert.equal(users(), 3);
+  } finally { await B.close(); }
+});
+
+test("créer son compte avec Discord : réservé aux adresses invitées quand ALLOWED_EMAILS est rempli", async () => {
+  const B = await setup({ env: { DISCORD_LOGIN: "1", ALLOWED_EMAILS: "invite@example.test" } });
+  try {
+    const { h, fake } = B;
+    const b = new Browser(h);
+    const r = await finishLogin(b, await authorize(fake, await startLogin(b), { id: did(), username: "y", email: "intrus@example.test", verified: true }));
+    assert.equal(r.final.href, `${ORIGIN}/connexion?discord=invitation`);
+    const c = new Browser(h);
+    const r2 = await finishLogin(c, await authorize(fake, await startLogin(c), { id: did(), username: "z", email: "invite@example.test", verified: true }));
+    assert.equal(r2.final.href, `${ORIGIN}/dashboard`);
+    assert.equal((await c.json("/api/me")).body.user.email, "invite@example.test");
   } finally { await B.close(); }
 });

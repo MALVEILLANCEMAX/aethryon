@@ -21,7 +21,7 @@ export const FACULTATIFS: readonly Facultatif[] = [];
 export const NECESSAIRES: readonly { titre: string; ou: string; duree: string; pourquoi: string }[] = [
   { titre: "Session de connexion", ou: "Cookie", duree: "30 jours au plus", pourquoi: "Te garder connecté. Posé seulement quand tu te connectes." },
   { titre: "Sécurité d'une connexion Google", ou: "Cookie", duree: "10 minutes", pourquoi: "Vérifier que la réponse de Google répond bien à ta demande." },
-  { titre: "Tes réglages", ou: "Stockage de l'appareil", duree: "Jusqu'à ce que tu les effaces", pourquoi: "Guide masqué, bandeau fermé, brouillons de Tools, sons, nouveautés déjà vues, ce choix." },
+  { titre: "Tes réglages", ou: "Stockage de l'appareil", duree: "Jusqu'à ce que tu les effaces", pourquoi: "Guide masqué, bandeau fermé, brouillons de Tools, sons, décor de Noël, nouveautés et cadeau déjà vus, ce choix." },
   { titre: "Onglet en cours", ou: "Stockage de l'onglet", duree: "Le temps de l'onglet", pourquoi: "Un lien en attente pendant une connexion, la reprise après une mise à jour du site." },
 ];
 

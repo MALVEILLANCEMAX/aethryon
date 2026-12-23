@@ -386,125 +386,6 @@
 .pt-prevu { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
 .pt-prevu b { color: var(--eg-c-text); font-weight: 600; }
 
-/* Maquettes (landing/egide/Maquettes.tsx) : formes simples, état final par défaut ; [data-joue] rejoue la scène. */
-.mq { position: relative; width: min(540px, 84%); aspect-ratio: 16 / 10; font-size: 11px; line-height: 1.3; color: var(--eg-c-text-2); }
-.mq .eg-etiquette { height: 18px; padding: 0 5px; font-size: 10px; }
-.mq-carte, .mq-ext, .mq-pr > div, .mq-dc, .mq-tl, .mq-web { border: var(--eg-b-fine) solid var(--eg-c-line-strong); border-radius: var(--eg-r-panel); background: var(--eg-c-surface); box-shadow: var(--eg-shadow-pop); }
-.mq-lecture { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 50%; background: color-mix(in srgb, var(--eg-c-text) 16%, transparent); }
-.mq-lecture::after { content: ""; position: absolute; left: 13px; top: 10px; border: 7px solid transparent; border-left: 11px solid var(--eg-c-text); border-right: 0; }
-.mq-tc { font-family: var(--eg-f-mono); font-size: 10px; font-variant-numeric: tabular-nums; color: var(--eg-c-accent-text); }
-.mq-bouton { display: inline-flex; align-items: center; justify-content: center; height: 26px; padding: 0 10px; border-radius: var(--eg-r-control);
-  background: var(--eg-c-accent); color: var(--eg-c-on-accent); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
-.mq-marque { display: inline-flex; align-items: center; gap: 6px; font-family: var(--eg-f-marque, var(--eg-f-display)); font-size: 11px; letter-spacing: .14em; color: var(--eg-c-text); }
-
-/* Extension : navigateur, vidéo, bouton AETHRYON, frise */
-.mq-ext { display: grid; grid-template-rows: auto 1fr auto auto; overflow: hidden; }
-.mq-barre { display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: var(--eg-b-fine) solid var(--eg-c-line); }
-.mq-barre > i { width: 7px; height: 7px; border-radius: 50%; background: var(--eg-c-line-strong); }
-.mq-adresse { flex: 1; height: 18px; margin-left: 8px; padding: 0 10px; border-radius: var(--eg-r-pill); background: var(--eg-c-sunken); font-family: var(--eg-f-mono); font-size: 10px; line-height: 18px; color: var(--eg-c-text-3); }
-.mq-video { position: relative; background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 22%, var(--eg-c-sunken)), var(--eg-c-sunken) 62%); }
-.mq-tete { position: absolute; left: 0; bottom: 0; width: 46%; height: 3px; background: var(--eg-c-accent); }
-.mq-ext-bouton { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-top: var(--eg-b-fine) solid var(--eg-c-line); }
-.mq-fmts { display: flex; gap: 4px; }
-.mq-frise { position: relative; height: 22px; margin: 4px 10px 24px; border-radius: 4px; background: repeating-linear-gradient(90deg, var(--eg-c-line-strong) 0 1px, transparent 1px 7px); }
-.mq-sel { position: absolute; top: 0; bottom: 0; left: 38%; width: 19%; border: 1.5px solid var(--eg-c-accent); border-radius: 4px; background: color-mix(in srgb, var(--eg-c-accent) 22%, transparent); }
-.mq-frise .mq-tc { position: absolute; right: 0; bottom: -16px; }
-
-/* Premiere Pro : chutier + panneau AETHRYON */
-.mq-pr { display: grid; grid-template-columns: 1.15fr 1fr; gap: 8px; }
-.mq-pr > div { display: grid; align-content: start; gap: 7px; padding: 10px; }
-.mq-pr-titre { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--eg-c-text); }
-.mq-clip { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 6px; background: var(--eg-c-sunken); font-family: var(--eg-f-mono); font-size: 10px; white-space: nowrap; overflow: hidden; }
-.mq-clip > i { flex: none; width: 22px; height: 14px; border-radius: 3px; background: color-mix(in srgb, var(--eg-c-text) 16%, transparent); }
-.mq-clip-nouveau { outline: 1.5px solid var(--eg-c-accent); color: var(--eg-c-text); }
-.mq-clip-nouveau > i { background: color-mix(in srgb, var(--eg-c-accent) 50%, transparent); }
-.mq-champ { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px; border-radius: var(--eg-r-pill); border: var(--eg-b-fine) solid var(--eg-c-line-strong); font-size: 10px; color: var(--eg-c-text-3); }
-.mq-pr-ligne { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-.mq-sequence { display: grid; grid-template-columns: 1.4fr 1fr .9fr; gap: 3px; align-self: end; height: 22px; padding: 4px; border-radius: 6px; background: var(--eg-c-sunken); }
-.mq-pr-chutier { grid-template-rows: auto auto auto auto 1fr; }
-.mq-sequence > i { border-radius: 3px; background: color-mix(in srgb, var(--eg-c-text) 14%, transparent); }
-.mq-sequence > .mq-seq-nouveau { background: color-mix(in srgb, var(--eg-c-accent) 55%, transparent); outline: 1px solid var(--eg-c-accent); }
-
-/* iPhone : feuille de partage et fichier enregistré */
-.mq-ios { display: grid; place-items: center; width: auto; height: 90%; aspect-ratio: auto; }
-.mq-tel { position: relative; height: 100%; aspect-ratio: 9 / 18; overflow: hidden; border-radius: 26px; border: 1.5px solid var(--eg-c-line-strong); background: var(--eg-c-sunken); box-shadow: var(--eg-shadow-pop); }
-.mq-encoche { position: absolute; top: 7px; left: 50%; width: 34%; height: 10px; translate: -50% 0; border-radius: 6px; background: var(--eg-c-canvas); }
-.mq-tel-video { position: absolute; left: 8%; right: 8%; top: 13%; height: 28%; border-radius: 8px; background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 24%, var(--eg-c-surface)), var(--eg-c-surface)); }
-.mq-feuille { position: absolute; left: 0; right: 0; bottom: 0; display: grid; align-content: start; gap: 9px; height: 46%; padding: 8px 10px; border-radius: 16px 16px 0 0; border-top: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-surface); }
-.mq-poignee { justify-self: center; width: 28px; height: 3px; border-radius: 2px; background: var(--eg-c-line-strong); }
-.mq-apps { display: flex; justify-content: space-between; }
-.mq-apps > i { display: grid; place-items: center; width: 22%; aspect-ratio: 1; border-radius: 9px; background: var(--eg-c-sunken); }
-.mq-apps > .mq-app-or { background: var(--eg-c-canvas); outline: 1.5px solid var(--eg-c-accent); }
-.mq-feuille-ligne { display: flex; align-items: center; justify-content: space-between; font-size: 10.5px; color: var(--eg-c-text); }
-.mq-toast { position: absolute; z-index: 2; top: 24px; left: 7%; right: 7%; display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: var(--eg-c-raised); box-shadow: var(--eg-shadow-pop); font-size: 10px; color: var(--eg-c-text); white-space: nowrap; overflow: hidden; }
-.mq-toast .eg-i { flex: none; color: var(--eg-c-accent-text); }
-
-/* Discord : salons, ta commande, la réponse avec le fichier */
-.mq-dc { display: grid; grid-template-columns: 48px minmax(0, 1fr); overflow: hidden; }
-.mq-dc-salons { display: grid; align-content: start; gap: 9px; padding: 14px 9px; background: var(--eg-c-sunken); }
-.mq-dc-salons > i { height: 8px; border-radius: 4px; background: var(--eg-c-line-strong); }
-.mq-dc-salons > i.on { background: var(--eg-c-text-3); }
-.mq-dc-fil { display: flex; flex-direction: column; justify-content: flex-end; gap: 12px; padding: 14px; min-width: 0; }
-.mq-dc-salon { align-self: start; padding-bottom: 8px; margin-bottom: auto; border-bottom: var(--eg-b-fine) solid var(--eg-c-line); font-family: var(--eg-f-mono); font-size: 10.5px; color: var(--eg-c-text-3); }
-.mq-msg-ancien { opacity: .7; }
-.mq-barre-texte { display: block; width: 70%; height: 7px; margin-top: 4px; border-radius: 4px; background: var(--eg-c-line-strong); }
-.mq-msg { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 8px; }
-.mq-msg b { display: block; margin-bottom: 2px; font-size: 11px; font-weight: 600; color: var(--eg-c-text); }
-.mq-msg code { font-family: var(--eg-f-mono); font-size: 10.5px; color: var(--eg-c-text-2); }
-.mq-avatar { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--eg-c-line-strong); }
-.mq-avatar-or { background: var(--eg-c-canvas); outline: 1.5px solid var(--eg-c-accent); }
-.mq-fichier { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 6px 8px; border-radius: 8px; border: var(--eg-b-fine) solid var(--eg-c-line-strong); background: var(--eg-c-sunken); font-family: var(--eg-f-mono); font-size: 10.5px; color: var(--eg-c-text); }
-
-/* Tools : aperçu, forme d'onde, passage, export */
-.mq-tl { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 8px; padding: 10px; }
-.mq-tl-apercu { position: relative; border-radius: 8px; background: linear-gradient(160deg, color-mix(in srgb, var(--eg-c-accent) 20%, var(--eg-c-sunken)), var(--eg-c-sunken) 65%); }
-.mq-tl-piste { position: relative; height: 40px; border-radius: 6px; background: var(--eg-c-sunken); }
-.mq-onde { position: absolute; inset: 6px 8px; width: calc(100% - 16px); height: calc(100% - 12px); color: var(--eg-c-text-3); }
-.mq-tl-region { position: absolute; top: 0; bottom: 0; left: 30%; right: 34%; border: 1.5px solid var(--eg-c-accent); border-radius: 6px; background: color-mix(in srgb, var(--eg-c-accent) 16%, transparent); }
-.mq-poignee-g, .mq-poignee-d { position: absolute; top: 50%; width: 6px; height: 20px; translate: 0 -50%; border-radius: 3px; background: var(--eg-c-accent); }
-.mq-poignee-g { left: -3.5px; }
-.mq-poignee-d { right: -3.5px; }
-.mq-tl-pied { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-
-/* Espace web : quota du jour et historique partagé */
-.mq-web { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 18px; padding: 18px; }
-.mq-anneau { position: relative; width: 92px; aspect-ratio: 1; }
-.mq-anneau svg { width: 100%; height: 100%; rotate: -90deg; }
-.mq-anneau-fond { fill: none; stroke: var(--eg-c-line-strong); stroke-width: 6; }
-.mq-anneau-run { fill: none; stroke: var(--eg-c-accent); stroke-width: 6; stroke-linecap: round; stroke-dasharray: 30 100; }
-.mq-anneau > span { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 10px; color: var(--eg-c-text-3); }
-.mq-anneau b { display: block; font-family: var(--eg-f-display); font-size: 26px; font-weight: 400; line-height: 1; color: var(--eg-c-text); }
-.mq-histo { display: grid; gap: 9px; }
-.mq-ligne { display: flex; align-items: center; gap: 8px; font-size: 10.5px; color: var(--eg-c-text-3); white-space: nowrap; }
-.mq-ligne > i { flex: 1; height: 6px; border-radius: 3px; background: var(--eg-c-line-strong); }
-
-/* La scène de chaque maquette (une fois, à l'ouverture de la porte) */
-@keyframes mq-monte { from { opacity: 0; transform: translateY(calc(10px * var(--eg-move))); } }
-@keyframes mq-ouvre { from { transform: scaleX(0); } }
-@keyframes mq-arrive { from { opacity: 0; transform: translateX(calc(26px * var(--eg-move))) scale(.96); } }
-@keyframes mq-appui { 50% { transform: scale(.92); } }
-@keyframes mq-feuille { from { transform: translateY(100%); } }
-@keyframes mq-toast { from { opacity: 0; transform: translateY(calc(-14px * var(--eg-move))) scale(.96); } }
-@keyframes mq-region { from { left: 3%; right: 3%; opacity: .5; } }
-@keyframes mq-anneau { from { stroke-dasharray: 0 100; } }
-[data-joue] .mq-ext-bouton { animation: mq-monte var(--eg-d-pastille) var(--eg-e-pastille) both; }
-[data-joue] .mq-sel { transform-origin: center; animation: mq-ouvre 700ms var(--eg-e-pastille) 250ms both; }
-[data-joue] .mq-clip-nouveau { animation: mq-arrive 600ms var(--eg-e-pastille) 650ms both; }
-[data-joue] .mq-seq-nouveau { transform-origin: left; animation: mq-ouvre 600ms var(--eg-e-pastille) 1100ms both; }
-[data-joue] .mq-pr .mq-bouton { animation: mq-appui 260ms var(--eg-e-out) 350ms both; }
-[data-joue] .mq-feuille { animation: mq-feuille var(--eg-d-feuille) var(--eg-e-feuille) 150ms both; }
-[data-joue] .mq-app-or { animation: mq-appui 300ms var(--eg-e-out) 900ms both; }
-[data-joue] .mq-toast { animation: mq-toast var(--eg-d-pastille) var(--eg-e-pastille) 1300ms both; }
-[data-joue] .mq-msg { animation: mq-monte var(--eg-d-pastille) var(--eg-e-pastille) both; }
-[data-joue] .mq-msg-bot { animation-delay: 700ms; }
-[data-joue] .mq-fichier { animation: mq-monte var(--eg-d-pastille) var(--eg-e-pastille) 1150ms both; }
-[data-joue] .mq-tl-region { animation: mq-region 900ms var(--eg-e-pastille) 200ms both; }
-[data-joue] .mq-tl .mq-bouton { animation: mq-appui 260ms var(--eg-e-out) 1200ms both; }
-[data-joue] .mq-anneau-run { animation: mq-anneau 900ms var(--eg-e-feuille) 100ms both; }
-[data-joue] .mq-ligne { animation: mq-monte var(--eg-d-pastille) var(--eg-e-pastille) both; }
-[data-joue] .mq-ligne:nth-child(2) { animation-delay: 120ms; }
-[data-joue] .mq-ligne:nth-child(3) { animation-delay: 240ms; }
-
 @media (max-width: 860px) {
   .pt { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .pt-portes { position: static; display: flex; gap: 6px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none;
@@ -522,7 +403,6 @@
   .pt-fil { display: none; }
   .pt-neuf { left: 30px; top: 8px; }
   .pt-maquette { aspect-ratio: 4 / 3; }
-  .mq { width: 90%; }
   .pt-info { padding: 18px 18px 20px; }
 }
 
@@ -693,10 +573,6 @@
   .film-controls { left: 8px; right: 8px; bottom: 8px; }
 }
 }
-.mq-chouette { flex: none; }
-.mq-chouette-14 { width: 14px; height: 14px; }
-.mq-chouette-16 { width: 16px; height: 16px; }
-.mq-chouette-18 { width: 18px; height: 18px; }
 
 /* Démonstration du héros : la « lecture du lien » est scénarisée (900 ms) ; son anneau fait un tour et s'arrête, pour
    qu'aucune animation sans fin ne tourne au repos (e2e/fluidite.test.mjs). Les vraies attentes gardent l'anneau continu. */

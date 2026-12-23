@@ -1,7 +1,8 @@
 // Entrée d'AETHRYON Tools : un lien OU un fichier, dans le même panneau. Le lien est reconnu sur l'appareil (mêmes règles
 // que le service), puis le serveur dit ce qu'il contient (titre, vignette, durée, qualités) SANS rien consommer ;
 // l'ouvrir dans l'éditeur compte pour une conversion du jour, dit avant. Un fichier part en morceaux vers le serveur
-// pendant que l'éditeur le lit déjà sur l'appareil. Glisser un fichier n'importe où sur la page l'ouvre aussi.
+// pendant que l'éditeur le lit déjà sur l'appareil. Glisser un fichier n'importe où sur la page l'ouvre aussi ; la
+// boîte de dépôt (UploadDropzone, d'après Bencho) l'avale, refuse ce qui dépasse la limite du serveur.
 import { AnimatePresence, motion } from "motion/react";
 import { forwardRef, useEffect, useId, useImperativeHandle, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
@@ -16,8 +17,8 @@ import { IconAlert, IconArrowRight } from "../ui/Icon.tsx";
 import { openSource, preview as fetchPreview, rememberFile, startUpload, type Preview, type ToolsLimits } from "./api.ts";
 import type { Tool } from "./edit.ts";
 import { choixSource as pick } from "./choix.ts";
-import { bytes, duration, PLATFORM_NAME } from "./format.ts";
-import { IconUpload } from "./icons.tsx";
+import { duration, parseTime, PLATFORM_NAME, timecode } from "./format.ts";
+import { UploadDropzone, type UploadDropzoneHandle } from "./UploadDropzone.tsx";
 
 const ACCEPT = "video/*,audio/*,.mp4,.mov,.m4v,.webm,.mkv,.mp3,.m4a,.aac,.wav,.ogg,.oga,.opus,.flac";
 const mbLabel = (mb: number) => (mb >= 1024 ? `${String(Math.round((mb / 1024) * 10) / 10).replace(".", ",")}\u00a0Go` : `${mb}\u00a0Mo`);
@@ -63,14 +64,16 @@ function dropPendingRange(): void {
 }
 
 
-export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: ToolsLimits | null; remaining: number | null }>(function Intake({ tool, limits, remaining }, ref) {
+export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: ToolsLimits | null; remaining: number | null; near?: boolean }>(function Intake({ tool, limits, remaining, near = false }, ref) {
   const calm = useCalm();
   const me = useMe();
   const signedIn = !!me.data && !me.error;
   const navigate = useNavigate();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const zone = useRef<UploadDropzoneHandle>(null);
+  /** Fichier avalé par la boîte, le temps de créer l'envoi (puis l'éditeur s'ouvre et montre la progression). */
+  const [avale, setAvale] = useState<{ name: string; size: number } | null>(null);
   const card = useRef<HTMLDivElement>(null);
   const [url, setUrl] = useState("");
   const [state, setState] = useState<"idle" | "probing" | "preview" | "opening" | "uploading">("idle");
@@ -89,15 +92,24 @@ export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: Tool
     setError(null);
     if (!signedIn) { setNeedLogin(true); return; }
     const max = (limits?.maxUploadMb ?? 1024) * 1024 * 1024;
-    if (file.size > max) { setError(`Ce fichier pèse ${bytes(file.size)}\u00a0: la limite est de ${bytes(max)}.`); return; }
-    if (file.size === 0) { setError("Ce fichier est vide."); return; }
+    // Lâché loin de la boîte (page défilée) : elle revient sous les yeux pour répondre.
+    const z = zone.current?.element();
+    const r = z?.getBoundingClientRect();
+    if (z && r && (r.bottom < 0 || r.top > window.innerHeight)) z.scrollIntoView({ block: "center", behavior: calm ? "auto" : "smooth" });
+    // Trop lourd, vide : la boîte tremble et le dit (la limite est celle du serveur).
+    if (file.size > max) { zone.current?.refuse({ kind: "lourd", size: file.size }); return; }
+    if (file.size === 0) { zone.current?.refuse({ kind: "vide" }); return; }
     setState("uploading");
+    setAvale({ name: file.name, size: file.size });
+    const t0 = performance.now();
     try {
       const job = await startUpload(file);
       rememberFile(job.id, file);
-      go(job.id, null);
+      // Le temps que la boîte avale le fichier et que sa ligne se pose (rien en mouvement réduit).
+      window.setTimeout(() => go(job.id, null), calm ? 0 : Math.max(0, 650 - (performance.now() - t0)));
     } catch (e) {
       setState("idle");
+      setAvale(null);
       setError(e instanceof ApiError ? e.message : "L'envoi n'a pas pu commencer.");
     }
   };
@@ -137,8 +149,10 @@ export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: Tool
     setError(null);
     try {
       const chosen = info.entries?.find((x) => x.index === entry) ?? info;
-      const job = await openSource({ url: url.trim(), ...pick({ ...info, ...chosen } as Preview), ...(info.entries ? { index: entry } : {}) });
-      const range = pendingRange();
+      const extrait = passage ? { startMs: Math.round(passage.start * 1000), endMs: Math.round(passage.end * 1000) } : {};
+      const job = await openSource({ url: url.trim(), ...pick({ ...info, ...chosen } as Preview), ...(info.entries ? { index: entry } : {}), ...extrait });
+      // Un extrait EST le passage venu de l'extension : l'éditeur le montre en entier.
+      const range = passage ? null : pendingRange();
       dropPendingRange();
       go(job.id, chosen.thumbnail ?? null, range);
     } catch (err) {
@@ -166,6 +180,25 @@ export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: Tool
 
   const shown = info?.entries?.find((x) => x.index === entry) ?? info;
   const tooLong = !!shown?.duration && !!limits?.maxDurationS && shown.duration > limits.maxDurationS;
+  // Plus long que la limite d'un média entier (une vidéo de 8 h) : l'éditeur en ouvre un PASSAGE, récupéré seul
+  // (extrait startMs/endMs, comme l'extension), de la longueur maximale d'un extrait au plus. Celui réglé dans
+  // l'extension est repris quand il y tient.
+  const extraitMax = tooLong ? limits?.extraitMaxS ?? null : null;
+  const [bornes, setBornes] = useState<{ debut: string; fin: string } | null>(null);
+  useEffect(() => {
+    if (!extraitMax || !shown?.duration) { setBornes(null); return; }
+    const r = pendingRange();
+    const ok = r && r.end <= shown.duration + 1 && r.end - r.start <= extraitMax ? r : { start: 0, end: Math.min(shown.duration, extraitMax) };
+    setBornes({ debut: timecode(ok.start, 0), fin: timecode(ok.end, 0) });
+  }, [extraitMax, shown?.duration]);
+  const debut = bornes ? parseTime(bornes.debut) : null, fin = bornes ? parseTime(bornes.fin) : null;
+  const passageErreur = !extraitMax || !bornes ? null
+    : debut === null || fin === null ? "Écris le début et la fin, par exemple 4:00:00."
+    : fin <= debut ? "La fin doit venir après le début."
+    : shown?.duration && fin > shown.duration + 1 ? `Le média dure ${duration(shown.duration)}.`
+    : fin - debut > extraitMax ? `Un passage dure au plus ${duration(extraitMax)}.`
+    : null;
+  const passage = extraitMax && !passageErreur && debut !== null && fin !== null ? { start: debut, end: fin } : null;
 
   return (
     <div className="intake" data-intake="">
@@ -174,19 +207,15 @@ export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: Tool
           <span className="probe-mark" aria-hidden="true">{live.state === "ok" ? <PlatformMark id={live.platform} size={18} tone="light" /> : <LinkGlyph />}</span>
           <label htmlFor={`${id}-lien`} className="sr-only">Lien d'une vidéo YouTube, TikTok ou X</label>
           <input ref={input} id={`${id}-lien`} className="probe-input" type="url" inputMode="url" autoComplete="off" spellCheck={false}
-            placeholder="Colle un lien YouTube, TikTok ou X" value={url}
+            placeholder="Colle un lien" value={url}
             onChange={(e) => { setUrl(e.target.value); if (state === "preview") { setState("idle"); setInfo(null); } setError(null); }} data-intake-url="" />
           <button type="submit" className="intake-go" disabled={state === "probing"} aria-busy={state === "probing" || undefined}>
             {state === "probing" ? "Lecture…" : "Ouvrir"} <IconArrowRight size={16} />
           </button>
         </div>
         <div className="intake-or" aria-hidden="true"><span>ou</span></div>
-        <button type="button" className="intake-drop" onClick={() => fileInput.current?.click()} disabled={state === "uploading"} data-intake-file="">
-          <IconUpload size={20} />
-          <span><b>{state === "uploading" ? "Préparation de l'envoi…" : "Importer un fichier"}</b> · vidéo ou son, {mbLabel(limits?.maxUploadMb ?? 1024)} au plus</span>
-        </button>
-        <input ref={fileInput} type="file" accept={ACCEPT} className="sr-only" tabIndex={-1} aria-hidden="true"
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void openFile(f); }} />
+        <UploadDropzone ref={zone} limite={mbLabel(limits?.maxUploadMb ?? 1024)} accept={ACCEPT} near={near} pending={avale}
+          disabled={state === "uploading"} onFile={(f) => void openFile(f)} />
       </form>
 
       <div aria-live="polite">
@@ -207,7 +236,7 @@ export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: Tool
               <div>
                 <p>{error}</p>
                 {serverError && (
-                  <button type="button" className="intake-alt" onClick={() => fileInput.current?.click()}>
+                  <button type="button" className="intake-alt" onClick={() => zone.current?.element()?.click()}>
                     Tu as le fichier sur ton appareil&nbsp;? Importe-le à la place
                   </button>
                 )}
@@ -240,14 +269,33 @@ export const Intake = forwardRef<IntakeHandle, { tool: Tool | null; limits: Tool
                   </div>
                 )}
                 {shown.live ? <p className="intake-error">Les directs ne s'ouvrent pas dans l'éditeur.</p>
-                  : tooLong ? <p className="intake-error">Ce média dure plus de {Math.round((limits?.maxDurationS ?? 3600) / 60)} min, la limite du service.</p>
+                  : tooLong && !extraitMax ? <p className="intake-error">Ce média dure plus de {Math.round((limits?.maxDurationS ?? 3600) / 60)} min, la limite du service.</p>
                   : (
-                    <div className="pv-actions">
-                      <button type="button" className="intake-btn" onClick={open} disabled={state === "opening"} aria-busy={state === "opening" || undefined} data-open="">
-                        {state === "opening" ? "Ouverture…" : "Ouvrir dans l'éditeur"} <IconArrowRight size={16} />
-                      </button>
-                      <span className="pv-cost">1 conversion du jour{remaining !== null ? ` · il t'en reste ${remaining}` : ""}&nbsp;; les exports sont inclus.</span>
-                    </div>
+                    <>
+                      {extraitMax && bornes && (
+                        <fieldset className="pv-passage" data-intake-passage="">
+                          <legend className="pv-passage-note">Plus de {Math.round((limits?.maxDurationS ?? 3600) / 60)}{"\u00a0"}min : l'éditeur en ouvre un passage de {duration(extraitMax)} au plus.</legend>
+                          <div className="pv-passage-temps">
+                            {(["debut", "fin"] as const).map((k) => (
+                              <div key={k} className="timefield">
+                                <label htmlFor={`${id}-${k}`} className="insp-label">{k === "debut" ? "Début" : "Fin"}</label>
+                                <div className={cn("timefield-box", passageErreur && "is-bad")}>
+                                  <input id={`${id}-${k}`} className="timefield-input tabular" inputMode="decimal" value={bornes[k]} aria-invalid={passageErreur ? true : undefined}
+                                    aria-describedby={passageErreur ? `${id}-passage` : undefined} onChange={(e) => { const v = e.target.value; setBornes((b) => (b ? { ...b, [k]: v } : b)); }} />
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                          {passageErreur && <p id={`${id}-passage`} className="pv-passage-erreur" role="alert">{passageErreur}</p>}
+                        </fieldset>
+                      )}
+                      <div className="pv-actions">
+                        <button type="button" className="intake-btn" onClick={open} disabled={state === "opening" || !!passageErreur} aria-busy={state === "opening" || undefined} data-open="">
+                          {state === "opening" ? "Ouverture…" : extraitMax ? "Ouvrir ce passage" : "Ouvrir dans l'éditeur"} <IconArrowRight size={16} />
+                        </button>
+                        <span className="pv-cost">1 conversion du jour{remaining !== null ? ` · il t'en reste ${remaining}` : ""}&nbsp;; les exports sont inclus.</span>
+                      </div>
+                    </>
                   )}
               </div>
             </motion.div>

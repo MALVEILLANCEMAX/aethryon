@@ -3,13 +3,16 @@
 // 2. si aucun choix n'est gardé, le panneau « Un petit cookie ? » monte en bas de l'écran (sans bloquer la page,
 //    sans prendre le focus) ;
 // 3. une fois ce panneau traité, la fenêtre « Nouveautés » de la version, si elle n'a pas déjà été vue ;
+//    Le jour du cadeau de Noël (le serveur le dit : /api/config), sa fenêtre passe d'abord ; les nouveautés attendent
+//    la visite suivante ;
 // 4. les deux restent accessibles depuis le pied de page (« Nouveautés », « Préférences de confidentialité »).
 // Jamais deux fenêtres à la fois. Chargé à part, une fois la page prête : aucun poids sur l'accueil.
 import { AnimatePresence, motion } from "motion/react";
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useNavigate } from "react-router";
 import { cn } from "../lib/cn.ts";
-import { useCalm } from "../lib/hooks.ts";
+import { useCalm, useConfig } from "../lib/hooks.ts";
+import { cadeauAOuvrir, marquerCadeau } from "../lib/noel.ts";
 import { DUR, EASE, SPRING } from "../lib/motion.ts";
 import { FACULTATIFS, NECESSAIRES, abonner, enregistrerChoix, lireChoix, stockageDisponible, surOuverturePreferences } from "../lib/confidentialite.ts";
 import { abonnerSons, jouerCookie, prechargerCookie, reglerSons, sonsActifs } from "../lib/sons.ts";
@@ -19,9 +22,12 @@ import { Dialog } from "./Dialog.tsx";
 import { IconCheck, IconClose } from "./Icon.tsx";
 import { OwlMark } from "./brand/OwlMark.tsx";
 import { PremiereMark } from "./brand/PremiereMark.tsx";
+import { VideoNouveautes } from "./VideoNouveautes.tsx";
 import "../visite.css";
 
 const NB = " ";
+
+const FenetreCadeau = lazy(() => import("../noel/Cadeau.tsx"));
 
 export default function PremiereVisite() {
   const choix = useSyncExternalStore(abonner, lireChoix, () => null);
@@ -33,17 +39,22 @@ export default function PremiereVisite() {
   const [annonce, setAnnonce] = useState<Annonce | null>(null);
 
   // Nouveautés : après le choix de confidentialité (jamais par-dessus le panneau), un instant après.
-  const proposerNouveautes = useCallback((delai: number) => {
-    const t = window.setTimeout(() => {
-      const a = annonceAVoir();
-      if (a && !document.querySelector("dialog[open]")) setAnnonce(a);
-    }, delai);
-    return () => window.clearTimeout(t);
-  }, []);
+  // Une seule proposition par chargement de page : le cadeau du jour, sinon les nouveautés.
+  const cfg = useConfig();
+  const pret = !!cfg.data || !!cfg.error;
+  const offert = cfg.data?.cadeau ?? null;
+  const [cadeau, setCadeau] = useState<{ jour: string; conversions: number } | null>(null);
+  const propose = useRef(false);
   useEffect(() => {
-    if (panneau || choix === null) return;
-    return proposerNouveautes(1200);
-  }, [panneau, choix, proposerNouveautes]);
+    if (panneau || choix === null || !pret || propose.current) return;
+    const t = window.setTimeout(() => {
+      if (document.querySelector("dialog[open]")) return;
+      propose.current = true;
+      if (offert && cadeauAOuvrir(offert.jour)) setCadeau(offert);
+      else setAnnonce(annonceAVoir());
+    }, 1200);
+    return () => window.clearTimeout(t);
+  }, [panneau, choix, pret, offert]);
 
   useEffect(() => surOuverturePreferences(ouvrirPrefs), [ouvrirPrefs]);
   useEffect(() => surOuvertureNouveautes(() => setAnnonce(ANNONCES[0] ?? null)), []);
@@ -55,6 +66,11 @@ export default function PremiereVisite() {
       </AnimatePresence>
       <Preferences key={ouvertures} open={prefs} onClose={() => setPrefs(false)} onSaved={() => setPanneau(false)} />
       <Nouveautes annonce={annonce} onClose={() => { if (annonce) marquerVue(annonce.id); setAnnonce(null); }} />
+      {cadeau && (
+        <Suspense fallback={null}>
+          <FenetreCadeau conversions={cadeau.conversions} onVu={() => marquerCadeau(cadeau.jour)} />
+        </Suspense>
+      )}
     </>
   );
 }
@@ -92,7 +108,7 @@ function CookiePanel({ onDetail, onDone }: { onDetail(): void; onDone(): void })
         {consent ? (
           <p>Le site garde l'essentiel pour fonctionner. Les services facultatifs ci-dessous ne démarrent qu'avec ton accord, et tu peux changer d'avis à tout moment.</p>
         ) : (
-          <p>AETHRYON ne garde que l'essentiel{NB}: ta connexion et tes réglages, sur cet appareil. Aucune publicité, aucune mesure d'audience, rien d'un autre site.</p>
+          <p>Seulement ta connexion et tes réglages. Ni publicité, ni mesure d'audience.</p>
         )}
       </div>
       <div className="cookie-actions">
@@ -107,7 +123,7 @@ function CookiePanel({ onDetail, onDone }: { onDetail(): void; onDone(): void })
           <>
             <Button variant="light" size="sm" onClick={() => valider({}, true)} disabled={note} data-cookie="ok"
               icon={note ? <IconCheck size={16} /> : undefined}>{note ? "Noté" : "C'est noté"}</Button>
-            <Button variant="night" size="sm" onClick={onDetail} disabled={note} data-cookie="detail">Voir le détail</Button>
+            <Button variant="night" size="sm" onClick={onDetail} disabled={note} data-cookie="detail">Détail</Button>
           </>
         )}
       </div>
@@ -182,6 +198,7 @@ function Nouveautes({ annonce, onClose }: { annonce: Annonce | null; onClose(): 
   const ref = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const open = !!annonce;
+  const a = annonce;
   useEffect(() => {
     const d = ref.current;
     if (d && open && !d.open) {
@@ -196,9 +213,8 @@ function Nouveautes({ annonce, onClose }: { annonce: Annonce | null; onClose(): 
       (opener.current as HTMLElement | null)?.focus?.();
     }
   };
-  const a = annonce;
   return (
-    <dialog ref={ref} aria-labelledby="nouveautes-titre" className="nouveautes" data-nouveautes=""
+    <dialog ref={ref} aria-labelledby="nouveautes-titre" className={cn("nouveautes", (a?.visuel === "video" || a?.visuel === "fenetre") && "nouveautes--video")} data-nouveautes=""
       onCancel={(e) => { e.preventDefault(); onClose(); }}
       onClick={(e) => { if (e.target === ref.current) onClose(); }}>
       <AnimatePresence onExitComplete={closed}>
@@ -209,8 +225,9 @@ function Nouveautes({ annonce, onClose }: { annonce: Annonce | null; onClose(): 
             exit={calm ? { opacity: 0, transition: { duration: DUR.calm } } : { opacity: 0, y: 8, scale: 0.98, transition: { duration: DUR.exit, ease: EASE.exit } }}
             transition={calm ? { duration: DUR.calm } : SPRING.soft}>
             <button type="button" className="nouveautes-fermer" onClick={onClose} aria-label="Fermer"><IconClose size={18} /></button>
-            {a.visuel === "premiere"
-              ? <PremiereMark size={60} className="nouveautes-chouette" />
+            {a.visuel === "video" ? <VideoNouveautes className="nouveautes-video" />
+              : a.visuel === "fenetre" ? <img className="nouveautes-fenetre" src="/media/windows/accueil.webp" alt="AETHRYON pour Windows : la chouette au-dessus du champ, puis les dernières conversions" width={1120} height={620} decoding="async" />
+              : a.visuel === "premiere" ? <PremiereMark size={60} className="nouveautes-chouette" />
               : <OwlMark size={52} surface="dark" blink className="nouveautes-chouette" />}
             <p className="nouveautes-version">{a.surtitre ?? `Nouvelle version · ${a.version}`}</p>
             <h2 id="nouveautes-titre" className="nouveautes-titre">{a.titre}</h2>

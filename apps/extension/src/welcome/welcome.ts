@@ -6,6 +6,9 @@
 //      ne part vers un serveur avant ;
 //   3. « Se connecter à AETHRYON » (vraie connexion par le service worker), possible seulement après l'accord.
 // Rappel des droits, honnête : l'installation hors store ne change rien aux conditions des plateformes.
+// 3.10.0 (« les ailes », docs/DESIGN.md § 0) : deux ailes de chouette en trame de points dans les coins, la tuile du
+// produit, et la chouette pixel du site posée sur l'étape qui attend l'utilisateur ; elle passe à la suivante quand une
+// étape se fait VRAIMENT (icône épinglée lue dans Chrome, accord enregistré, compte connecté) et se réjouit à la fin.
 import { HELP_URL, PRIVACY_URL, VERSION, versionLine } from "../shared/config.ts";
 import { CONSENT_VERSION, DISCLOSURE, RIGHTS_NOTICE } from "../shared/consent.ts";
 import type { PopupInit } from "../shared/messages.ts";
@@ -16,30 +19,39 @@ import { NB } from "../popup/text.ts";
 import { $, bindSiteLink, brandLogo, button, fill, h, icon, owl, platformLogo, setBusy, type IconName } from "../popup/ui.ts";
 import { PLATFORM_LABEL, type Platform } from "../shared/urls.ts";
 import { demarrerApparence } from "../shared/apparence.ts";
-import { medaille, sceau } from "../shared/egide.ts";
+import { ailes } from "../shared/ailes.ts";
+import { chouettePixel, type Humeur } from "../shared/chouette-pixel.ts";
+import { tuileProduit } from "../shared/tuiles.ts";
 
 type StepState = "done" | "current" | "todo";
 const STATE_TEXT: Record<StepState, string> = { done: " (fait)", current: " (étape en cours)", todo: " (à faire)" };
 const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
 
-// Égide (3.9.0) : la chouette maître sur sa médaille, immobile ; quand les trois étapes sont faites, le sceau se frappe
-// une fois (moment rare : délice permis ; aucun mouvement en mouvement réduit). Plus de mascotte animée.
 const apparence = demarrerApparence(document.documentElement);
-void apparence;
-const mascot = (() => {
-  const host = h("span", { class: "p-chouette", "data-state": "idle" }, medaille({ taille: 96 }));
-  let done = false;
-  return {
-    el: host,
-    setState(s: "success" | "error" | "idle", _o?: { replay?: boolean }) {
-      host.dataset.state = s;
-      if (s !== "success" || done || !allDone()) return;
-      done = true;
-      host.replaceChildren(sceau({ taille: 96 }));
-    },
-  };
-})();
+// La chouette pixel (60 px, 3 px par point), UNE pour la page : elle se pose sur le bord haut de l'étape en cours.
+const mascotte = chouettePixel({ taille: 60, className: "p-chouette" });
+apparence.surChangement(() => mascotte.relire());
+/** États réels lus par la chouette : accord en cours d'enregistrement ou refusé, connexion (fenêtre ouverte, refus),
+ *  et « tout est prêt » arrivé sous les yeux (joie) plutôt que déjà fait à l'ouverture (contente). */
+const vu = { accord: null as "en-cours" | "erreur" | null, connexion: null as "en-cours" | "erreur" | null, notice: false, pretSousLesYeux: false, pretAuDepart: null as boolean | null };
 const allDone = () => [...document.querySelectorAll<HTMLElement>(".w-step")].every((li) => li.dataset.state === "done");
+
+/** Pose la chouette sur l'étape qui attend l'utilisateur (ou sur « Tout est prêt ») et lui donne l'émotion de l'état réel. */
+function majChouette(): void {
+  const etapes = [...document.querySelectorAll<HTMLElement>(".w-step")];
+  const suivant = $("w-next");
+  // Compte connecté (« Tout est prêt » visible) : elle s'y pose, même si l'épinglage, facultatif, reste à faire.
+  const lieu = !suivant.hidden ? suivant : etapes.find((li) => li.dataset.state === "current") ?? etapes.find((li) => li.dataset.state !== "done") ?? null;
+  if (!lieu) return;
+  lieu.dataset.perchoir = "60";
+  for (const autre of [...etapes, suivant]) if (autre !== lieu) delete autre.dataset.perchoir;
+  if (mascotte.el.parentElement !== lieu) lieu.append(mascotte.el);
+  let humeur: Humeur = "neutre";
+  if (lieu === suivant) humeur = vu.pretSousLesYeux ? "joie" : "contente";
+  else if (lieu.id === "donnees") humeur = vu.accord === "en-cours" ? "reflechit" : vu.accord === "erreur" ? "triste" : "neutre";
+  else if (lieu.id === "connexion") humeur = vu.connexion === "en-cours" ? "reflechit" : vu.connexion === "erreur" ? "triste" : vu.notice ? "perplexe" : "clin";
+  mascotte.humeur(humeur);
+}
 const PLATFORMS: readonly Platform[] = ["youtube", "tiktok", "twitter"];
 let pinned: boolean | null = null;
 
@@ -110,7 +122,8 @@ function showPinned(on: boolean | null): void {
     ? `C'est fait${NB}: l'icône AETHRYON est épinglée dans la barre d'outils.`
     : on === false ? "L'icône n'est pas encore épinglée (tu peux aussi passer cette étape)." : "";
   ($("pin-status") as HTMLElement).dataset.tone = on ? "ok" : "";
-  if (on) mascot.setState("success", { replay: true });
+  majChouette();
+  if (on) mascotte.sauter(); // l'icône vient d'être épinglée (lu dans Chrome) : un saut
 }
 
 // ---- 2. notice sur les données ---------------------------------------------------------------------
@@ -122,6 +135,7 @@ function renderDisclosure(): void {
 function renderConsent(c: ConsentView): void {
   const area = $("consent-area");
   setStep("donnees", c.accepted ? "done" : "current");
+  vu.accord = null; // zone reconstruite : ni attente ni ancien message d'échec
   if (c.accepted) {
     const t = c.at ? Date.parse(c.at) : NaN;
     fill(area, h("p", { class: "w-status", "data-tone": "ok", role: "status" }, icon("check", 16),
@@ -134,14 +148,18 @@ function renderConsent(c: ConsentView): void {
     if (accept.getAttribute("aria-busy") === "true") return;
     error.textContent = "";
     setBusy(accept, true, "Enregistrement…");
+    vu.accord = "en-cours";
+    majChouette();
     const r = await send<unknown>({ type: "consent.accept", version: CONSENT_VERSION }, 10_000);
     if (!r.ok) {
       setBusy(accept, false);
       error.textContent = r.error.message;
-      mascot.setState("error");
+      vu.accord = "erreur";
+      majChouette();
       return;
     }
-    mascot.setState("success", { replay: true });
+    vu.accord = null;
+    mascotte.sauter(); // accord enregistré : un saut, puis elle passe à l'étape suivante
     await load("login");
   });
   fill(area,
@@ -155,6 +173,8 @@ function renderConsent(c: ConsentView): void {
 function renderLogin(p: PopupInit): void {
   const area = $("login-area");
   const a = p.account;
+  vu.notice = !a.connected && !!a.notice;
+  vu.connexion = null; // zone reconstruite : ni fenêtre ouverte ni ancien message d'échec
   if (!p.consent.accepted) {
     setStep("connexion", "todo");
     fill(area, loginControl({ size: "lg", locked: true, onSuccess: () => load() }));
@@ -162,6 +182,7 @@ function renderLogin(p: PopupInit): void {
   }
   if (a.connected) {
     setStep("connexion", "done");
+    vu.connexion = null;
     const who = a.email || a.name || "ton compte AETHRYON";
     fill(area, h("p", { class: "w-status", "data-tone": "ok", role: "status" }, icon("check", 16), h("span", { "data-raw": "" }, `Connecté à ${who}.`)));
     const next = $("w-next");
@@ -177,11 +198,12 @@ function renderLogin(p: PopupInit): void {
     a.notice ? h("p", { class: "notice", id: "auth-notice" }, icon("alert", 15), h("span", null, a.notice.message)) : null,
     loginControl({
       size: "lg", describedBy: a.notice ? "auth-notice" : undefined,
+      onStart: () => { vu.connexion = "en-cours"; majChouette(); },
       onSuccess: async () => {
-        mascot.setState("success", { replay: true });
+        vu.connexion = null;
         await load();
       },
-      onError: () => mascot.setState("error"),
+      onError: () => { vu.connexion = "erreur"; majChouette(); },
     }));
 }
 
@@ -195,6 +217,13 @@ async function load(focus?: "login"): Promise<void> {
   }
   renderConsent(p.consent);
   renderLogin(p);
+  const pret = !$("w-next").hidden;
+  if (vu.pretAuDepart === null) vu.pretAuDepart = pret;
+  else if (pret && !vu.pretAuDepart && !vu.pretSousLesYeux) {
+    vu.pretSousLesYeux = true; // le compte vient d'être connecté sous les yeux : la joie, un saut
+    mascotte.sauter();
+  }
+  majChouette();
   if (focus === "login") $("login-area").querySelector<HTMLElement>("[data-action=login]:not(:disabled)")?.focus();
 }
 
@@ -216,9 +245,11 @@ function wireFrame(): void {
   $("brand").append(brandLogo(26));
   $("w-version").textContent = versionLine(version);
   $("version").textContent = versionLine(version);
-  $("w-mascot").append(mascot.el);
+  document.body.prepend(ailes(document));
+  $("w-tuile").append(tuileProduit("extension", { taille: 64 }));
   fill($("w-kicker"), icon("check", 16), h("span", null, "Installation réussie"));
-  $("w-lead").textContent = `Version ${version}, chargée par ton navigateur. Encore trois étapes${NB}: épingle l'icône, lis ce que l'extension fait de tes données, puis connecte ton compte.`;
+  $("w-lead").textContent = `Version ${version}, chargée par ton navigateur. Trois étapes et c'est prêt.`;
+  majChouette();
   bindSiteLink($("help-link") as HTMLAnchorElement, HELP_URL);
   bindSiteLink($("privacy-link") as HTMLAnchorElement, PRIVACY_URL);
   renderDisclosure();

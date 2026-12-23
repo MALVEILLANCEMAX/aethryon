@@ -1,6 +1,6 @@
 // DÉMONSTRATION de l'extension AETHRYON 1.0.0 avec le VRAI ZIP FINAL, de bout en bout, contre la pile jetable ytc2-dx
 // (site de la branche testée avec EXTENSION_DOWNLOAD=1, account avec la migration 004, ytapi à faux worker).
-// Le navigateur de test résout raccourci.malvu.fr et api.malvu.fr vers le relais TLS local (dx-proxy.mjs) ; tout autre
+// Le navigateur de test résout aethryon.fr et api.aethryon.fr vers le relais TLS local (dx-proxy.mjs) ; tout autre
 // nom est introuvable (aucune requête vers la production ni vers une plateforme ; les pages YouTube/TikTok sont des
 // pages FABRIQUÉES servies par interception). Seule étape non réelle : la connexion Google (session de test posée).
 // Aucun secret affiché : cookie et jeton restent en mémoire.
@@ -22,8 +22,8 @@ const { chromium } = require("playwright-core");
 const DX = process.env.DX_STATE ?? "/tmp/aethryon-dx";          // mode.json et journal du relais
 const OUT = process.env.DEMO_OUT ?? "demo-out";
 const ID = "necpohicddjeaeaaomaakehcbccapabg";
-const SITE = "https://raccourci.malvu.fr";
-const RULES = ["--host-resolver-rules=MAP raccourci.malvu.fr 127.0.0.1:18199, MAP api.malvu.fr 127.0.0.1:18199, MAP * ~NOTFOUND", "--ignore-certificate-errors"];
+const SITE = "https://aethryon.fr";
+const RULES = ["--host-resolver-rules=MAP aethryon.fr 127.0.0.1:18199, MAP api.aethryon.fr 127.0.0.1:18199, MAP * ~NOTFOUND", "--ignore-certificate-errors"];
 const NB = " ";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const norm = (s) => (s ?? "").replace(/\s+/g, " ").trim();
@@ -156,7 +156,7 @@ if (/ytc_[A-Za-z]{64}/.test(blob)) leaks.push("clé ytc_ complète");
 check("archive : aucune trace de développement (localhost, préproduction, carte source, clé, jeton)", leaks.length === 0, leaks.join(", "));
 const manifest = JSON.parse(readFileSync(join(extDir, "manifest.json"), "utf8"));
 report.manifest = { name: manifest.name, version: manifest.version, version_name: manifest.version_name, permissions: manifest.permissions, optional_permissions: manifest.optional_permissions, host_permissions: manifest.host_permissions, content_scripts: manifest.content_scripts?.map((c) => c.matches), minimum_chrome_version: manifest.minimum_chrome_version, csp: manifest.content_security_policy };
-check("manifeste : permissions exactes", JSON.stringify(manifest.permissions) === JSON.stringify(["storage", "downloads", "identity", "alarms"]) && JSON.stringify(manifest.optional_permissions) === JSON.stringify(["notifications"]) && JSON.stringify(manifest.host_permissions) === JSON.stringify(["https://api.malvu.fr/*", "https://raccourci.malvu.fr/*"]), JSON.stringify([manifest.permissions, manifest.optional_permissions, manifest.host_permissions]));
+check("manifeste : permissions exactes", JSON.stringify(manifest.permissions) === JSON.stringify(["storage", "downloads", "identity", "alarms"]) && JSON.stringify(manifest.optional_permissions) === JSON.stringify(["notifications"]) && JSON.stringify(manifest.host_permissions) === JSON.stringify(["https://api.aethryon.fr/*", "https://aethryon.fr/*"]), JSON.stringify([manifest.permissions, manifest.optional_permissions, manifest.host_permissions]));
 
 // ───────────────────────── C. Extension chargée depuis le ZIP téléchargé ─────────────────────────
 console.log("C. extension chargée depuis le ZIP téléchargé : connexion, conversions, quotas, révocation, erreurs");
@@ -205,7 +205,7 @@ const txt = async (page, sel) => norm(await page.locator(sel).first().textConten
 // 2. Connexion PKCE réelle (vraie fenêtre launchWebAuthFlow, vraie page de consentement)
 const email = `demo-${Date.now().toString(36)}@demo.test`;
 const cookie = demoSession(email);
-await b.context.addCookies([{ name: cookie.name, value: cookie.value, domain: "raccourci.malvu.fr", path: "/", httpOnly: true, secure: true, sameSite: "Lax" }]);
+await b.context.addCookies([{ name: cookie.name, value: cookie.value, domain: "aethryon.fr", path: "/", httpOnly: true, secure: true, sameSite: "Lax" }]);
 async function login(label) {
   const { page } = await popup(null);
   await page.locator("[data-action=login]").click();
@@ -387,7 +387,7 @@ console.log("E. cohérence du site publié : accueil, solutions, feuille de rout
 {
   const browser = await chromium.launch({ args: RULES });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "fr-FR" });
-  await ctx.addCookies([{ name: cookie.name, value: cookie.value, domain: "raccourci.malvu.fr", path: "/", httpOnly: true, secure: true, sameSite: "Lax" }]);
+  await ctx.addCookies([{ name: cookie.name, value: cookie.value, domain: "aethryon.fr", path: "/", httpOnly: true, secure: true, sameSite: "Lax" }]);
   const page = await ctx.newPage();
   await page.goto(`${SITE}/#solutions`, { waitUntil: "networkidle" });
   await page.waitForTimeout(900);

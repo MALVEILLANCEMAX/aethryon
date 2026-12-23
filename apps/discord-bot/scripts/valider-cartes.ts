@@ -10,7 +10,7 @@ const [tokenFile, channel] = process.argv.slice(2);
 const token = readFileSync(tokenFile!, "utf8").trim();
 const MB = 1024 * 1024;
 const F: ui.Features = { link: true, convert: true, files: true, library: true, guildConfig: true, autoEmbeds: true, preview: true, compress: true, clip: true, gif: true };
-const b = { site: "https://raccourci.malvu.fr", emoji: "<:aethryon:1559148807717916752>" };
+const b = { site: "https://aethryon.fr", emoji: "<:aethryon:1559148807717916752>" };
 const URL_ = "https://x.com/NASA/status/1883228395842023524";
 const meta = { url: URL_, platform: "x", title: "NASA Marshall - GAME OVER 🕹️ Captured by our #NASAMichoud photographer", creator: "NASA Marshall", durationS: 16.5, thumbnail: "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/x.jpg" };
 const preview: Preview = { platform: "twitter", title: meta.title, uploader: meta.creator, durationS: 16.474, thumbnail: meta.thumbnail, isGif: false, live: false, bestH264: 1080, audioAvailable: null, mp3Bytes: {},
@@ -19,7 +19,7 @@ const today = { used: 3, limit: 10, remaining: 7, resetAt: "2026-10-13T00:00:00+
 const resolved = { linked: true as const, status: "active" as const, user: { name: "Alice", email: "a•••@example.com" }, discord: { name: "alice_", linkedAt: "2026-10-12T10:36:01Z", lastUsedAt: null }, today, maxActive: 1 };
 const item = { id: "s1xxxxxxx", platform: "x" as const, url: URL_, mediaType: "video" as const, title: meta.title, creator: meta.creator, durationS: 16, origin: "discord", savedAt: "2026-10-12T10:00:00Z" };
 const base = { meta, fmt: "mp4" as const, quality: "720", jobId: "BFPQJmEfs4X9OdXz", owner: "1234567890123456789", title: meta.title, sizeBytes: 2_290_168, shareAllowed: true };
-const DL = "https://raccourci.malvu.fr/api/discord/telechargement?jeton=" + "A".repeat(43);
+const DL = "https://aethryon.fr/api/discord/telechargement?jeton=" + "A".repeat(43);
 
 const cards: Record<string, ui.Features extends never ? never : { components: unknown[]; flags: number }> = {
   "choix (menu Applications)": ui.detectCard(b, meta, "1234567890123456789", F),
@@ -62,7 +62,7 @@ for (const [name, card] of Object.entries(cards)) {
   const names = [...new Set([...JSON.stringify(card.components).matchAll(/attachment:\/\/([^"]+)/g)].map((m) => m[1]!))];
   const body = { flags: card.flags, components: [...card.components, witness], allowed_mentions: { parse: [] },
     ...(names.length ? { attachments: names.map((filename, id) => ({ id, filename })) } : {}) };
-  const headers: Record<string, string> = { authorization: `Bot ${token}`, "user-agent": "AETHRYON-validation (raccourci.malvu.fr, 1.0)" };
+  const headers: Record<string, string> = { authorization: `Bot ${token}`, "user-agent": "AETHRYON-validation (aethryon.fr, 1.0)" };
   let payload: string | FormData;
   if (names.length) {
     const form = new FormData();

@@ -8,6 +8,7 @@
 // téléphone, immatriculation (RCS ou RNE, selon l'activité déclarée), régime de TVA, médiateur (après adhésion),
 // hébergeur (d'après son contrat), date de publication.
 import { cn } from "./cn.ts";
+import { SITE_HOTE } from "./site.ts";
 
 interface LegalField {
   label: string;
@@ -28,13 +29,15 @@ export const LEGAL = {
   tva: { label: "TVA", hint: "« TVA non applicable, article 293 B du code général des impôts » (franchise, à confirmer par le propriétaire)", value: null },
   mediateur: { label: "Médiateur de la consommation", hint: "nom, adresse postale et site du médiateur, après l'adhésion", value: null },
   hebergeur: { label: "Hébergeur", hint: "nom, adresse et téléphone de l'hébergeur du site, d'après le contrat du serveur", value: null },
+  site: { label: "Adresse du site", hint: "adresse publique du site (fixée à la construction)", value: SITE_HOTE },
   droit: { label: "Droit applicable", hint: "droit applicable", value: "le droit français" },
   dateEffet: { label: "Date d'entrée en vigueur", hint: "fixée au moment de la publication", value: null },
 } satisfies Record<string, LegalField>;
 
 /** Version des CGV (src/legal/cgv.md) : affichée, acceptée dans le récapitulatif et enregistrée par le serveur avec la
- *  commande (account/src/facturation.ts, CGV_VERSION : même valeur, vérifiée par un essai). */
-export const CGV_VERSION = "1.1";
+ *  commande (account/src/facturation.ts, CGV_VERSION : même valeur, vérifiée par un essai). 1.2 (2026-11-23) : Premium+,
+ *  changement d'offre entre Premium et Premium+ (article 6.7). */
+export const CGV_VERSION = "1.2";
 
 export type LegalKey = keyof typeof LEGAL;
 

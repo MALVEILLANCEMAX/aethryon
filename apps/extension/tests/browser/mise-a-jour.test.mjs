@@ -2,7 +2,7 @@
 // headless) :
 // - le VRAI hôte Native Messaging d'AETHRYON Desktop (exemple `banc` du noyau construit avec `--features essais` par
 //   tests/support/desktop-host.sh : même code que `aethryon-desktop.exe --nm`, seule la SOURCE des mises à jour change,
-//   lue dans AETHRYON_ESSAI_MAJ_BASE / _CA / _ID ; en production elle est figée sur raccourci.malvu.fr) ;
+//   lue dans AETHRYON_ESSAI_MAJ_BASE / _CA / _ID ; en production elle est figée sur aethryon.fr) ;
 // - un serveur HTTPS local (autorité et certificat d'essai produits par openssl) qui sert latest.json et l'archive
 //   d'une version 3.8.99, faite par scripts/zip.mjs (deterministicZip) depuis la construction de développement ;
 // - l'avis de l'extension (latest.json, AETHRYON_UPDATE_URL du build de dev) sur un petit serveur HTTP local ;

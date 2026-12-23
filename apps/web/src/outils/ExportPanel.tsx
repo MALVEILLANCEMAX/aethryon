@@ -5,10 +5,12 @@
 //    taille estimée ; rien ne démarre avant « Exporter ».
 // 2. Traitement : étapes réelles du serveur, pourcentage réel quand il existe, annulation réelle, « Continuer
 //    l'édition » (le bouton du haut porte alors l'avancement).
-// 3. Prêt : coche champagne, miniature puis aperçu du VRAI fichier, nom, durée, poids réels, « Télécharger ».
+// 3. Prêt : le fichier en pixel (Pixel Atelier : feuille au coin plié, coche d'or, format), miniature puis aperçu du
+//    VRAI fichier, nom, durée, poids réels, « Télécharger ».
 // Fenêtre modale native (<dialog>) : focus piégé, Échap, fond inerte. Mouvement réduit : fondus seuls.
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useThemeActif } from "../lib/apparence.ts";
 import { cn } from "../lib/cn.ts";
 import { useCalm, useMe } from "../lib/hooks.ts";
 import { DUR, EASE, SPRING } from "../lib/motion.ts";
@@ -22,6 +24,7 @@ import { bytes, bytesRange, duration as dur, middleName, remaining, spanLabel, t
 import { IconCompress, IconGif, IconMarkIn, IconMarkOut, IconWave } from "./icons.tsx";
 import { ACTION, outputTags } from "./Inspector.tsx";
 import { drawTile, sprite as loadSprite } from "./thumbs.ts";
+import { PixelActivity } from "../ui/pilule/PixelActivity.tsx";
 
 export type PhaseExport = "preparation" | "traitement" | "pret" | "echec";
 export type ExportOrigin = "top" | "foot" | "toolbar";
@@ -45,26 +48,48 @@ const FORMATS: { id: "video" | "audio" | "gif" | "compresser"; label: string; Ic
 ];
 const formatOf = (t: Tool) => (t === "couper" || t === "recadrer" ? "video" : t);
 
-function Coche() {
+// Le fichier prêt, en pixel (le pixel informe), dessiné comme sur l'accueil : une feuille au coin plié, la coche d'or, le
+// format dessous. 14 × 16 points de 3 px ; le format est écrit en Departure Mono à 11 px, sa taille nette.
+const FEUILLE: [number, number, number][] = [ // [x, y, largeur] : le contour
+  [1, 0, 9], [1, 1, 1], [9, 1, 2], [1, 2, 1], [9, 2, 1], [11, 2, 1], [1, 3, 1], [9, 3, 4],
+  ...Array.from({ length: 11 }, (_, i) => [[1, 4 + i, 1], [12, 4 + i, 1]] as [number, number, number][]).flat(), [1, 15, 12],
+];
+const COCHE: [number, number][] = [[8, 4], [7, 5], [4, 6], [6, 6], [5, 7]];
+function FichierPret({ fmt }: { fmt: string }) {
   return (
-    <span className="xd-ok" aria-hidden="true">
-      <span className="xd-glow" />
-      <svg viewBox="0 0 64 64" className="xd-check">
-        <circle cx="32" cy="32" r="28" />
-        <path d="M20 33.5l8 8L45 24" />
+    <span className="xd-fichier" aria-hidden="true">
+      <svg viewBox="0 0 14 16" width={42} height={48} shapeRendering="crispEdges" focusable="false">
+        <rect x={2} y={1} width={7} height={14} className="xd-fichier-fond" /><rect x={9} y={4} width={3} height={11} className="xd-fichier-fond" />
+        {FEUILLE.map(([x, y, w]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={1} className="xd-fichier-trait" />)}
+        {COCHE.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} className="xd-fichier-coche" />)}
       </svg>
+      {fmt && <span className="xd-fichier-fmt">{fmt}</span>}
     </span>
   );
 }
 
-function Anneau({ value }: { value: number | null }) {
-  const fg = useRef<SVGCircleElement>(null);
-  // Part réelle quand le serveur la donne (l'arc se remplit), sinon un arc qui tourne.
-  useLayoutEffect(() => { if (value !== null) fg.current?.style.setProperty("--ring", String(163.4 * (1 - Math.max(0.02, Math.min(1, value / 100))))); }, [value]);
+/** Surface claire (thème Ivory…) ? Les pixels d'activité prennent alors des teintes franches, comme dans la capsule. */
+function useFondClair(): boolean {
+  const theme = useThemeActif();
+  const [clair, setClair] = useState(false);
+  useEffect(() => {
+    const v = getComputedStyle(document.documentElement).getPropertyValue("--eg-c-canvas").trim();
+    const m = v.match(/^#([0-9a-f]{6})$/i);
+    if (!m) { setClair(false); return; }
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16));
+    setClair(0.299 * r! + 0.587 * g! + 0.114 * b! > 150);
+  }, [theme]);
+  return clair;
+}
+
+/** Traitement : la grille de pixels de la capsule de l'accueil (elle travaille tant que le serveur travaille) et la
+ *  part réelle quand le serveur la donne. */
+function Activite({ value, calme }: { value: number | null; calme: boolean }) {
+  const clair = useFondClair();
   return (
-    <span className={cn("xd-ring", value !== null && "is-known")} aria-hidden="true">
-      <svg viewBox="0 0 64 64"><circle className="xd-ring-bg" cx="32" cy="32" r="26" /><circle ref={fg} className="xd-ring-fg" cx="32" cy="32" r="26" /></svg>
-      {value !== null && <span className="xd-ring-pct tabular">{value}<small>&nbsp;%</small></span>}
+    <span className="xd-activite" aria-hidden="true">
+      <PixelActivity motif="encodage" teinte="or-clair" fond={clair ? "clair" : "sombre"} calme={calme} taille={30} />
+      {value !== null && <span className="xd-pct">{value}&nbsp;%</span>}
     </span>
   );
 }
@@ -198,7 +223,7 @@ export function ExportPanel(p: {
           transition={calm ? { duration: 0 } : SPRING.soft}>
           <motion.div className="xm-in" initial={calm ? false : { opacity: 0 }} animate={{ opacity: 1, transition: { duration: 0.18, delay: calm ? 0 : 0.1 } }}>
             <div className="xm-head">
-              {p.phase === "pret" ? <Coche /> : p.phase === "traitement" ? <Anneau value={progres} /> : null}
+              {p.phase === "pret" ? <FichierPret fmt={(job?.filename?.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "").toUpperCase()} /> : p.phase === "traitement" ? <Activite value={progres} calme={calm} /> : null}
               <h2 id="xm-title" className="xm-title">{titre}</h2>
               <button type="button" className="xm-x" onClick={p.onClose} aria-label="Fermer"><IconClose size={18} /></button>
             </div>

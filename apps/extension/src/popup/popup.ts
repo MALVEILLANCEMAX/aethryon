@@ -1,7 +1,7 @@
 // Popup AETHRYON v2 (Égide, 3.9.0) : visuel, peu de texte, sans défilement à 360 px dans ses états nominaux.
 // - La vidéo d'abord (vignette, titre, plateforme, durée, instant de lecture), puis « Vidéo / Passage », les formats en
-//   tuiles, la destination, et UNE action principale (l'or) qui devient la progression, puis le sceau quand le fichier
-//   est prêt. Le compte, l'apparence (six thèmes) et le catalogue des plateformes sont des vues ouvertes depuis la barre.
+//   tuiles, la destination, et UNE action principale (la pilule au liseré d'or) qui devient la capsule de conversion,
+//   puis le résultat quand le fichier est prêt. Le compte, l'apparence (six thèmes) et le catalogue des plateformes sont des vues ouvertes depuis la barre.
 // - Le popup ne parle QU'AU service worker (chrome.runtime.sendMessage) : il ne lit ni les onglets ni le jeton. Tout
 //   texte issu des données est posé par textContent (jamais innerHTML).
 // Honnêteté (inchangée) :
@@ -9,8 +9,13 @@
 // - « Connecté » seulement si le compte répond : service injoignable ou en erreur → état dégradé expliqué ;
 // - clé refusée, expirée, déconnexion faite ailleurs : le popup ouvert l'apprend AUSSITÔT (auth.changed) et dit pourquoi ;
 // - tant que la notice sur les données n'est pas acceptée : ni connexion, ni téléchargement, ni requête, lien vers elle.
-// La chouette maître (fichier tel quel) signe les moments qui comptent : médaille des états vides, veille du chargement,
-// sceau du fichier prêt ; au plus une par vue, jamais dans une liste, jamais animée elle-même.
+// 3.10.0 (« les ailes », docs/DESIGN.md § 0) : le thème de l'accueil du site — pilules sombres au liseré d'or, champ
+// sombre au focus doré, trame de points — et LA chouette pixel du site (src/shared/chouette-pixel.ts) : une seule pour
+// tout le popup, posée sur l'action (comme sur le champ du site) ou au centre des états d'accueil, dont les émotions
+// suivent l'état RÉEL (lien reconnu ou refusé, connexion, envoi, file d'attente, conversion, fichier prêt, erreur, quota
+// atteint) ; jamais une minuterie qui simule. La conversion se lit dans une capsule (d'après celle du site,
+// web/src/ui/pilule) : deux lignes, une grille 3 × 3 de pixels par étape, aucun pourcentage inventé. La chouette maître
+// (fichier tel quel) reste la marque de la barre.
 import { ACTIVITY_URL, DASHBOARD_URL, HELP_URL, SITE_BASE, TOOLS_URL, VERSION, versionLine } from "../shared/config.ts";
 import { timecode } from "../shared/clip.ts";
 import { toSeconds, type ClipFormat, type RangeMs } from "../shared/extrait.ts";
@@ -35,23 +40,31 @@ import {
   CATEGORIES, LIBELLES_ETAT, NOMS_FORMATS, PLATEFORMES, etatAffiche, lireDisponibilites, plateformeDuLien, raisonPlateforme,
   type Categorie, type Disponibilites, type Fonction,
 } from "../shared/catalogue.ts";
-import { ORDRE_THEMES, appliquerTheme, entreeDePreference, frapperSceau, icone, medaille, noeud, pastille, sceau, veille, type ThemeId } from "../shared/egide.ts";
+import { ORDRE_THEMES, appliquerTheme, entreeDePreference, noeud, pastille, type ThemeId } from "../shared/egide.ts";
+import { chouettePixel, type Humeur } from "../shared/chouette-pixel.ts";
+import { pixelsActivite, type Motif, type Teinte } from "../shared/pixels.ts";
+import { tuileProduit } from "../shared/tuiles.ts";
+import type { NomPh } from "../shared/ph.gen.ts";
 import { consentGate, identity, loginControl, logoutControl } from "./account-ui.ts";
 import { cleanAccount, isAccountView, isJobView, onPageEvents, parseInit, send } from "./bg.ts";
 import {
   DESKTOP_ASK, DESKTOP_MISSING, DEST_LABEL, DEST_TITLE, KIND_LABEL, NB, PREMIERE_HINT, PREMIERE_REENCODE, QUALITY_LABEL, RECENT_STATE, SIGNED_OUT_TEXT, WITHDRAWN_TEXT, bitrateLabel, clockTime, companionLine, degradedText,
   itemLabel, jobStatusText, knownPlatform, percent, platformLabel, plural, quotaParts, quotaRatio, relativeTime, resetText, shortUrl,
 } from "./text.ts";
-import { $, bindSiteLink, button, fill, h, icon, openTab, owl, platformLogo, setBusy, siteLink, type IconName } from "./ui.ts";
+import { $, bindSiteLink, button, fill, h, icon, iconePh, openTab, owl, platformLogo, setBusy, siteLink, type IconName } from "./ui.ts";
 import { loadHintCard, onUpdateProgress, updateCard } from "./update-ui.ts";
 
 // Égide : préférence d'apparence appliquée avant tout rendu (theme-boot.js l'a déjà posée depuis le miroir local ; ici la
 // même, puis celle de storage.sync si elle a changé ailleurs). Chouette maître servie par l'extension.
 const apparence = demarrerApparence(document.documentElement);
+// La chouette pixel (une pour tout le popup, déplacée de perchoir en perchoir sans être recréée : ses minuteries, son
+// sommeil et son regard continuent) et les pixels de la capsule de conversion.
+const mascotte = chouettePixel({ taille: 40, className: "p-chouette" });
+const lumieres = pixelsActivite(document, 18);
 
 const ACTIVE = new Set<string>(["queued", "converting", "downloading"]);
 const WORKING = new Set<string>(["converting", "downloading"]);
-/** Une réussite récente garde son sceau à la réouverture du popup. */
+/** Une réussite récente garde sa place (capsule du résultat) à la réouverture du popup. */
 const RECENT_MS = 15 * 60_000;
 /** Lignes du fil montrées d'emblée (popup sans défilement) ; « Tout afficher » pour le reste de la session. */
 const MAX_ROWS = 3;
@@ -99,6 +112,15 @@ const state = {
   /** Disponibilité réelle des plateformes (GET /platforms par le service worker), null tant qu'inconnue. */
   dispo: null as Disponibilites,
   categorie: "populaires" as Categorie,
+  /** 3.10.0, états réels lus par la chouette : chargement lent, échec du chargement, connexion (fenêtre ouverte, refus),
+   *  lien collé refusé, envoi refusé, fichier devenu prêt sous les yeux (sa clé). */
+  attente: false,
+  echec: false,
+  connexion: null as "en-cours" | "erreur" | null,
+  lienRefuse: false,
+  envoiRefuse: false,
+  champActif: false,
+  joie: null as string | null,
 };
 
 // ---- cadre fixe : barre, pied ------------------------------------------------------------------------
@@ -229,17 +251,24 @@ async function load(after?: After): Promise<void> {
   // Rien pendant 400 ms ; ensuite seulement, la veille (la chouette attend, un fil tourne autour).
   const slow = state.init ? null : setTimeout(() => {
     const main = $("main");
-    if (main.getAttribute("aria-busy") === "true") fill(main, h("div", { class: "loading" }, veille({ libelle: "Chargement" })));
+    if (main.getAttribute("aria-busy") !== "true") return;
+    // La chouette réfléchit pendant que le service de l'extension répond (état réel : la demande est partie).
+    state.attente = true;
+    fill(main, h("div", { class: "loading" }, perchoir(60), h("p", { class: "sr-only", role: "status" }, "Chargement…")));
+    majChouette();
   }, 400);
   const res = await send<unknown>({ type: "popup.init" }, 10_000);
   if (slow) clearTimeout(slow);
   loading = false;
+  state.attente = false;
   const init = res.ok ? parseInit(res.data) : null;
   if (!init) {
     renderFailure(res.ok ? { code: "bad_response", message: "Réponse inattendue du service de l'extension.", retryable: true } : res.error, after === "retry");
     return;
   }
   state.init = init;
+  state.echec = false;
+  state.connexion = null;
   const next = new Map(init.jobs.map((j) => [j.key, j] as const));
   for (const j of pushedWhileLoading.values()) {
     const fresh = next.get(j.key);
@@ -290,12 +319,62 @@ function loadPlatforms(): Promise<void> {
   return platformsAsked;
 }
 
-// ---- la chouette (une par vue) -----------------------------------------------------------------------
+// ---- la chouette pixel (une pour tout le popup) ------------------------------------------------------------
+/** État grossier gardé sur .p-chouette (data-state, comme en 3.9) ; l'émotion fine est dans data-humeur. */
 type OwlState = "idle" | "curious" | "processing" | "success" | "error";
-/** Médaille (états vides, accueil), veille (attente), sceau (fichier prêt) ; data-state dit l'état réel. */
-function owlState(s: OwlState, size = 56): HTMLElement {
-  const el = s === "processing" ? veille({ libelle: "En cours" }) : s === "success" ? sceau({ taille: size }) : medaille({ taille: size });
-  return h("span", { class: "p-chouette", "data-state": s, "aria-hidden": s === "processing" ? null : "true" }, el);
+
+/** Où la chouette se pose dans la vue : au centre (60 px, 3 px par point) ou sur l'action (40 px, 2 px par point). */
+function perchoir(taille: 40 | 60, el?: HTMLElement): HTMLElement {
+  const lieu = el ?? h("div", { class: "perchoir perchoir--centre" });
+  lieu.dataset.perchoir = String(taille);
+  return lieu;
+}
+
+/** Ce que la chouette doit dire, d'après l'état RÉEL du popup (jamais une minuterie). */
+function humeurDuPopup(): [Humeur, OwlState] {
+  if (state.attente) return ["reflechit", "processing"];
+  if (state.echec) return ["triste", "error"];
+  const init = state.init;
+  if (!init) return ["neutre", "idle"];
+  const a = init.account;
+  if (!init.consent.accepted) return init.consent.outdated ? ["surprise", "idle"] : ["curieuse", "idle"];
+  if (!a.connected) {
+    if (state.connexion === "en-cours") return ["reflechit", "processing"];
+    if (state.connexion === "erreur") return ["triste", "error"];
+    return a.notice ? ["perplexe", "curious"] : ["clin", "idle"];
+  }
+  if (a.suspended || a.degraded) return ["triste", "error"];
+  if (state.lienRefuse) return ["perplexe", "curious"];
+  const hero = heroJob();
+  if (hero) {
+    if (hero.state === "queued") return ["reflechit", "processing"];
+    if (WORKING.has(hero.state)) return ["concentree", "processing"];
+    if (hero.state === "done") return [state.joie === hero.key ? "joie" : "contente", "success"];
+    if (hero.state === "error") return ["triste", "error"];
+    return ["neutre", "idle"];
+  }
+  if (state.starting) return ["reflechit", "processing"];
+  if (state.envoiRefuse) return ["triste", "error"];
+  if (quotaReached(a)) return ["endormie", "idle"]; // plus de conversion avant la remise à zéro : elle dort jusque-là
+  if (mediaOf(init)) return ["contente", "idle"]; // lien reconnu (onglet ou lien collé)
+  const actifs = [...state.jobs.values()].filter((j) => ACTIVE.has(j.state));
+  if (actifs.some((j) => WORKING.has(j.state))) return ["concentree", "processing"];
+  if (actifs.length) return ["reflechit", "processing"];
+  return state.champActif ? ["curieuse", "curious"] : ["neutre", "idle"];
+}
+
+/** Pose la chouette sur le perchoir de la vue (ou la retire s'il n'y en a pas) et lui donne l'émotion de l'état réel. */
+function majChouette(): void {
+  const lieu = state.view === "main" || !state.init ? document.querySelector<HTMLElement>("#main [data-perchoir]") : null;
+  if (!lieu) {
+    mascotte.el.remove();
+    return;
+  }
+  if (mascotte.el.parentElement !== lieu) lieu.append(mascotte.el);
+  mascotte.taille(lieu.dataset.perchoir === "60" ? 60 : 40);
+  const [humeur, etat] = humeurDuPopup();
+  mascotte.humeur(humeur);
+  mascotte.el.dataset.state = etat;
 }
 
 // ---- rendu --------------------------------------------------------------------------------------------
@@ -315,14 +394,17 @@ function render(init: PopupInit): void {
   main.removeAttribute("aria-busy");
   if (state.view === "apparence") {
     fill(main, themesView());
+    majChouette();
     return;
   }
   if (state.view === "plateformes") {
     fill(main, platformsView());
+    majChouette();
     return;
   }
   if (state.view === "compte" && connected) {
     fill(main, accountCard(a));
+    majChouette();
     return;
   }
   const notice = !a.connected ? a.notice : undefined;
@@ -347,12 +429,14 @@ function renderFailure(error: JobError, focusRetry = false): void {
     void load("retry");
   });
   const main = $("main");
+  state.echec = true;
   fill(main, h("section", { class: "failure", "aria-labelledby": "failure-title" },
-    owlState("error", 56),
+    perchoir(60),
     h("h2", { id: "failure-title" }, "Chargement impossible"),
     h("p", { class: "failure-text", role: "alert", "data-raw": "" }, error.message),
     retry));
   main.removeAttribute("aria-busy");
+  majChouette();
   if (focusRetry) retry.focus(); // nouvel échec après « Réessayer » : le focus ne se perd pas
 }
 
@@ -362,7 +446,7 @@ function gateCard(changed: { linked: boolean } | null): HTMLElement {
     ? `Elle couvre les nouvelles fonctions. ${changed.linked ? `Ta connexion est gardée${NB}; rien` : "Rien"} ne part avant ton accord.`
     : `Lis ce que l'extension fait de tes données, puis accepte${NB}: rien ne part avant.`;
   return h("section", { class: "hero", id: "gate", "aria-labelledby": "hero-title" },
-    owlState("idle", 56),
+    perchoir(60),
     h("h2", { id: "hero-title" }, changed ? "La notice a changé" : "Bienvenue"),
     h("p", { class: "hero-text" }, text),
     consentGate());
@@ -374,10 +458,14 @@ function gateCard(changed: { linked: boolean } | null): HTMLElement {
 function connectCard(notice?: AuthNotice): HTMLElement {
   const text = notice?.message ?? transientNotice;
   transientNotice = null;
-  const owlEl = owlState(notice ? "curious" : "idle", 56);
-  const login = loginControl({ block: true, describedBy: text ? "auth-notice" : undefined, onSuccess: () => load("connected"), onError: () => { owlEl.dataset.state = "error"; } });
+  state.connexion = null; // carte reconstruite : l'ancien message d'échec n'est plus affiché, la chouette non plus triste
+  const login = loginControl({
+    block: true, describedBy: text ? "auth-notice" : undefined, onSuccess: () => load("connected"),
+    onStart: () => { state.connexion = "en-cours"; majChouette(); },
+    onError: () => { state.connexion = "erreur"; majChouette(); },
+  });
   return h("section", { class: "hero", "aria-labelledby": "hero-title" },
-    owlEl,
+    perchoir(60),
     h("h2", { id: "hero-title" }, notice ? "Reconnecte-toi" : "Connecte-toi"),
     h("p", { class: "hero-text" }, "Même compte et même quota que sur le site."),
     text ? h("p", { class: "notice", id: "auth-notice", role: notice ? null : "status" }, icon("alert", 15), h("span", null, text)) : null,
@@ -704,7 +792,6 @@ function emptyCard(init: PopupInit): HTMLElement {
 
 function emptyMedia(hint: string | null): HTMLElement {
   return h("div", { class: "empty" },
-    owlState("idle", 52),
     h("p", { class: "empty-title", id: "empty-title" }, "Aucune vidéo ici"),
     hint
       ? h("p", { class: "empty-text", "data-raw": "" }, hint)
@@ -714,14 +801,27 @@ function emptyMedia(hint: string | null): HTMLElement {
 
 /** Coller un lien : YouTube, TikTok et X ; toute autre plateforme connue est dite avec son état réel (catalogue). */
 function pasteForm(init: PopupInit): HTMLElement {
+  // Champ reconstruit (vide, sans message) : ni refus ni regard en cours.
+  state.lienRefuse = false;
+  state.champActif = false;
   const input = h("input", { id: "paste-url", name: "url", type: "url", inputmode: "url", autocomplete: "off", spellcheck: false, placeholder: "Colle un lien", class: "paste-input", "aria-describedby": "paste-error" });
   const error = h("p", { class: "form-error", id: "paste-error", role: "alert" });
   const encart = h("div", { role: "status" });
-  const use = button("Utiliser", { variant: "secondary", size: "sm", icon: "link", action: "paste" });
+  const use = button("Utiliser", { variant: "primary", size: "sm", icon: "next", action: "paste" });
   use.type = "submit";
+  const champ = perchoir(40, h("div", { class: "eg-etabli champ" }, h("span", { class: "eg-etabli-lien", "aria-hidden": "true" }, icon("link", 18)), input, use));
   const form = h("form", { class: "paste", novalidate: true, "aria-label": "Coller un lien" },
-    h("label", { class: "sr-only", for: "paste-url" }, `Lien d'une vidéo ${PLATFORMS_OR}`),
-    h("div", { class: "eg-etabli" }, h("span", { class: "eg-etabli-lien", "aria-hidden": "true" }, icon("link", 18)), input, use), error);
+    h("label", { class: "sr-only", for: "paste-url" }, `Lien d'une vidéo ${PLATFORMS_OR}`), champ, error);
+  // La chouette regarde le champ quand il a le focus ou du texte (état réel du champ), comme sur le site.
+  const regarde = () => {
+    const actif = document.activeElement === input || input.value.trim() !== "";
+    if (state.lienRefuse && input.value.trim() === "") state.lienRefuse = false;
+    if (actif !== state.champActif) state.champActif = actif;
+    majChouette();
+  };
+  input.addEventListener("focus", regarde);
+  input.addEventListener("blur", regarde);
+  input.addEventListener("input", () => { state.lienRefuse = false; delete champ.dataset.etat; regarde(); });
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     error.textContent = "";
@@ -729,6 +829,11 @@ function pasteForm(init: PopupInit): HTMLElement {
     const raw = input.value.trim();
     const ref = parseMediaUrl(raw);
     if (!ref) {
+      // Lien refusé ou plateforme pas utilisable ici : la chouette est perplexe et le liseré du champ rouge (comme le
+      // champ du site) tant que le lien ne change pas.
+      state.lienRefuse = true;
+      champ.dataset.etat = "refus";
+      majChouette();
       const pf = plateformeDuLien(raw);
       if (pf) {
         encart.append(platformEncart(pf.id));
@@ -742,7 +847,10 @@ function pasteForm(init: PopupInit): HTMLElement {
     }
     state.pasted = { platform: ref.platform, kind: ref.kind, url: ref.url, id: ref.id };
     state.tab = "download";
+    state.lienRefuse = false;
+    state.champActif = false;
     render(init);
+    mascotte.sauter(); // un lien reconnu arrive : un saut et quelques battements d'ailes
     focusFirst("[data-action=start]:not(:disabled)", "#media-title");
   });
   const catalogue = button("Plateformes compatibles", { variant: "quiet", size: "sm", icon: "grid", action: "platforms" });
@@ -764,7 +872,7 @@ function platformEncart(id: string): HTMLElement {
   });
   const raison = raisonPlateforme(pf, etat);
   return h("div", { class: "encart" },
-    h("p", { class: "encart-head" }, icone(pf.icone, { taille: "s" }), h("span", null, pf.nom), pastille({ libelle: lib.mot, ton: lib.ton })),
+    h("p", { class: "encart-head" }, iconePh(pf.icone as NomPh, 16), h("span", null, pf.nom), pastille({ libelle: lib.mot, ton: lib.ton })),
     h("p", null, raison),
     see);
 }
@@ -849,6 +957,7 @@ function heroJob(): JobView | null {
 }
 
 function convertForm(init: PopupInit): HTMLElement {
+  state.envoiRefuse = false; // formulaire reconstruit : l'ancien refus n'est plus affiché
   const a = init.account;
   const gated = !init.consent.accepted;
   const connected = a.connected && !gated;
@@ -939,10 +1048,11 @@ function convertForm(init: PopupInit): HTMLElement {
   btn.disabled = !enabled;
   btn.classList.add("go");
   const error = h("p", { class: "form-error", id: "convert-error", role: "alert" });
-  // « Le bouton devient la progression » : le travail de cette vidéo prend sa place (fil, étape, Annuler), puis le sceau.
+  // « Le bouton devient la progression » : le travail de cette vidéo prend sa place dans une capsule (contexte, pixels de
+  // l'étape, statut, fil d'or quand le pourcentage est mesuré, Annuler) ; la chouette se pose sur l'action.
   const heroSlot = h("ul", { class: "hero-list", id: "hero-slot", "aria-label": "Téléchargement de cette vidéo" });
-  const summary = h("p", { class: "convert-summary" });
-  const form = h("form", { class: "convert", "aria-label": "Téléchargement", novalidate: true }, grid, summary, heroSlot, btn, hint, error);
+  const action = perchoir(40, h("div", { class: "action" }, heroSlot, btn));
+  const form = h("form", { class: "convert", "aria-label": "Téléchargement", novalidate: true }, grid, action, hint, error);
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     void start(btn, error);
@@ -971,13 +1081,17 @@ async function startJob(btn: HTMLButtonElement, error: HTMLElement, d: DetectedM
   if (title) req.title = title.slice(0, 200);
 
   state.starting = true;
+  state.envoiRefuse = false;
   error.textContent = "";
   setBusy(btn, true, "Envoi…");
+  majChouette();
   const res = await send<unknown>(req);
   state.starting = false;
   setBusy(btn, false);
   if (!res.ok) {
     error.textContent = res.error.message;
+    state.envoiRefuse = true; // refus réel du service (quota, réseau…) : la chouette est triste jusqu'au prochain essai
+    majChouette();
     return;
   }
   if (premiere && !state.premiereHintSeen) {
@@ -1046,6 +1160,8 @@ function upsertJob(job: JobView): void {
     return;
   }
   if (transition && (job.state === "done" || job.state === "error")) scheduleAccountRefresh();
+  // Un autre fichier devient prêt sous les yeux (image, miniature, travail d'un autre onglet) : un saut, rien d'autre.
+  if (transition && prev && job.state === "done" && heroJob()?.key !== job.key) mascotte.sauter();
 }
 
 function removeJob(key: string): void {
@@ -1082,23 +1198,24 @@ function findJobItem(key: string): HTMLLIElement | null {
   return document.querySelector<HTMLLIElement>(`li.job[data-key="${CSS.escape(key)}"]`);
 }
 
-/** Place chaque travail : celui de cette vidéo à la place du bouton, les autres dans le fil (3 lignes d'emblée). */
+/** Place chaque travail, puis la chouette suit l'état réel (travail de cette vidéo, file, prêt, erreur). */
 function renderJobs(): void {
+  placerTravaux();
+  majChouette();
+}
+
+/** Place chaque travail : celui de cette vidéo à la place du bouton, les autres dans le fil (3 lignes d'emblée). */
+function placerTravaux(): void {
   const slot = document.getElementById("job-slot");
   const section = document.getElementById("jobs");
   const heroSlot = document.getElementById("hero-slot");
   const startBtn = document.querySelector<HTMLButtonElement>("[data-action=start]");
   const hero = heroSlot ? heroJob() : null;
-  // Le bouton cède sa place pendant le travail, et les choix se résument en une ligne (« MP4 · 1080p → Téléchargements ») ;
-  // tout revient sous le résultat (« Télécharger » encore, autre format).
+  // Le bouton cède sa place pendant le travail : la capsule dit les choix en une ligne (« MP4 · 1080p → Téléchargements »)
+  // et l'étape ; tout revient sous le résultat (« Télécharger » encore, autre format).
   const working = !!hero && ACTIVE.has(hero.state);
   if (startBtn) startBtn.hidden = working;
-  const form = heroSlot?.closest<HTMLElement>("form.convert");
-  if (form) {
-    form.toggleAttribute("data-busy", working);
-    const summary = form.querySelector<HTMLElement>(".convert-summary");
-    if (summary) summary.textContent = working && hero ? `${itemLabel(hero)}${hero.dest === "premiere" ? ` → ${DEST_LABEL.premiere}` : ` → ${DEST_LABEL.downloads}`}` : "";
-  }
+  heroSlot?.closest<HTMLElement>("form.convert")?.toggleAttribute("data-busy", working);
   if (heroSlot) {
     const keep = heroSlot.querySelector<HTMLLIElement>(":scope > li.job");
     if (!hero) keep?.remove();
@@ -1169,6 +1286,11 @@ function updateJobItem(li: HTMLLIElement, job: JobView, hero: boolean): void {
     if (text) text.textContent = jobStatusText(job);
     const bar = li.querySelector<HTMLElement>(".progress");
     if (bar) setProgress(bar, job);
+    if (hero) {
+      // L'étape du serveur peut changer sans que la ligne change (récupération → conversion) : la lumière suit.
+      const [motif, teinte] = lumiere(job);
+      lumieres.jouer(motif, teinte, fondClair() ? "clair" : "sombre", calme());
+    }
     return;
   }
   const active = document.activeElement instanceof HTMLElement && li.contains(document.activeElement) ? document.activeElement : null;
@@ -1176,10 +1298,10 @@ function updateJobItem(li: HTMLLIElement, job: JobView, hero: boolean): void {
   const before = li.dataset.state && li.dataset.sig ? li.dataset.sig.split("|")[1] : null;
   buildJobItem(li, job, hero);
   li.dataset.sig = sig;
-  // Le sceau se frappe une fois, quand le fichier devient prêt sous les yeux (pas à la réouverture du popup).
+  // Fichier prêt SOUS LES YEUX (pas à la réouverture du popup) : la chouette saute de joie, une fois.
   if (hero && job.state === "done" && before && before !== "done") {
-    const s = li.querySelector<HTMLElement>(".eg-sceau");
-    if (s) frapperSceau(s);
+    state.joie = job.key;
+    mascotte.sauter();
   }
   if (active) {
     const target = (action && li.querySelector<HTMLElement>(`[data-action="${action}"]`)) || li.querySelector<HTMLElement>("[data-action]") || li;
@@ -1187,10 +1309,46 @@ function updateJobItem(li: HTMLLIElement, job: JobView, hero: boolean): void {
   }
 }
 
+/** Lumière de la capsule pour l'étape RÉELLE du travail (motif, teinte), d'après la capsule du site (LUMIERE). */
+function lumiere(job: JobView): [Motif, Teinte] {
+  const st = job.stage ?? "";
+  switch (job.state) {
+    case "queued":
+      return ["souffle", "or-pale"]; // en attente : la grille respire
+    case "converting":
+      if (st === "downloading") return ["flux", "bleu"]; // le serveur récupère la source
+      if (st === "starting") return ["encodage", "or-pale"];
+      if (st === "done" || st === "preview" || st === "finalizing") return ["convergence", "or-clair"];
+      return ["calcul", "calcul"];
+    case "downloading":
+      return st === "import" ? ["convergence", "or-clair"] : ["flux", "bleu"]; // le fichier arrive ; import dans Premiere
+    case "done":
+      return ["valide", "ivoire"];
+    case "error":
+      return ["erreur", "rouge"];
+    default:
+      return ["tiret", "gris"];
+  }
+}
+
+/** La surface du thème est-elle claire (Ivory…) ? Les pixels prennent alors des teintes franches (comme le site). */
+function fondClair(): boolean {
+  const v = getComputedStyle(document.documentElement).getPropertyValue("--eg-c-surface").trim();
+  const m = /^#([0-9a-f]{6})$/i.exec(v);
+  if (!m) return false;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16));
+  return 0.299 * r! + 0.587 * g! + 0.114 * b! > 150;
+}
+
+/** Mouvement réduit (thème Égide ou système) : la grille se pose sans boucle. */
+const calme = (): boolean => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--eg-move")) === 0;
+
 function jobMark(job: JobView, hero: boolean): HTMLElement {
-  if (hero && job.state === "done") {
-    // Une seule chouette dans la vue : le sceau du fichier prêt (frappé au passage à « done »).
-    return h("span", { class: "p-chouette", "data-state": "success", "aria-hidden": "true" }, sceau({ taille: 40, frappe: false }));
+  if (hero) {
+    // La capsule : une grille 3 × 3 de pixels lumineux pour l'étape réelle (une seule grille, déplacée de ligne en ligne).
+    const [motif, teinte] = lumiere(job);
+    lumieres.jouer(motif, teinte, fondClair() ? "clair" : "sombre", calme());
+    return h("span", { class: "job-icon cp-pixels" }, lumieres.el);
   }
   const etat = job.state === "done" ? "ok" : job.state === "error" ? "err" : job.state === "cancelled" ? "pause" : WORKING.has(job.state) ? "cours" : "attente";
   return h("span", { class: "job-icon" }, noeud(etat));
@@ -1206,6 +1364,7 @@ function buildJobItem(li: HTMLLIElement, job: JobView, hero: boolean): void {
     h("div", { class: "job-body" },
       h("p", { class: "job-title", id: titleId, dir: "auto", title: `${title || job.url}\n${meta}`, "data-raw": "" }, title || shortUrl(job.url)),
       h("p", { class: "job-meta" }, meta),
+      hero ? h("p", { class: "job-context" }, `${itemLabel(job)} → ${job.dest === "premiere" ? DEST_LABEL.premiere : DEST_LABEL.downloads}`) : null,
       statusLine(job),
       job.dest === "premiere" && job.desktop === "absent" && job.state !== "error" && job.state !== "cancelled"
         ? h("p", { class: "job-note" }, DESKTOP_MISSING) : null,
@@ -1353,9 +1512,9 @@ function accountCard(a: AccountView): HTMLElement {
       h("span", { class: "stat-value tabular" }, active === 0 ? "aucune conversion" : `${active} ${plural(active, "conversion", "conversions")}`)),
     a.stale && !a.degraded ? h("p", { class: "note" }, icon("info", 14), "Infos du compte non actualisées") : null,
     h("div", { class: "links" },
-      siteLink("Tableau de bord", DASHBOARD_URL, { className: "btn btn-secondary btn-sm", icon: "external" }),
+      avecTuile(siteLink("Tableau de bord", DASHBOARD_URL, { className: "btn btn-secondary btn-sm btn-tuile", icon: "external" }), "web"),
       siteLink("Historique", ACTIVITY_URL, { className: "btn btn-secondary btn-sm", icon: "external" }),
-      a.tools ? siteLink("Tools", TOOLS_URL, { className: "btn btn-secondary btn-sm", icon: "studio" }) : null),
+      a.tools ? avecTuile(siteLink("Tools", TOOLS_URL, { className: "btn btn-secondary btn-sm btn-tuile", icon: "external" }), "tools") : null),
     h("h3", { class: "subhead" }, a.degraded ? "Activité récente (dernière connue)" : "Activité récente"),
     recent.length
       ? h("ul", { class: "recent" }, ...recent.map((r) => {
@@ -1376,6 +1535,12 @@ function accountCard(a: AccountView): HTMLElement {
       await load("disconnected");
       state.loggingOut = false;
     }));
+}
+
+/** Lien vers un produit : sa tuile de la famille du site (décorative ; le nom est écrit). */
+function avecTuile<T extends HTMLElement>(el: T, produit: "web" | "tools"): T {
+  el.prepend(tuileProduit(produit, { taille: 26 }));
+  return el;
 }
 
 // ---- vue « Thème » : les six thèmes (préférence partagée avec les réglages et le menu des pages) ------------
@@ -1421,7 +1586,7 @@ function platformsView(): HTMLElement {
           NOMS_FORMATS[f], on ? null : h("span", { class: "sr-only" }, ` indisponible${raison ? ` : ${raison}` : ""}`));
       });
       return h("li", { class: "cat-item" },
-        icone(p.icone, { taille: "s" }),
+        iconePh(p.icone as NomPh, 16),
         h("span", { class: "cat-name" }, h("b", null, p.nom),
           p.statut === "refusee" ? null : h("span", { class: "cat-formats" }, ...formats),
           p.attribution && usable ? h("span", { class: "sr-only" }, "Auteur, licence et source donnés avec le fichier.") : null),
@@ -1531,7 +1696,11 @@ function onUpdateChanged(u: UpdateNotice | null): void {
 
 // ---- démarrage ------------------------------------------------------------------------------------------
 wireFrame();
-apparence.surChangement(() => { if (state.view === "apparence" && state.init) render(state.init); });
+apparence.surChangement(() => {
+  mascotte.relire();
+  if (state.view === "apparence" && state.init) render(state.init);
+  else placerTravaux(); // la capsule reprend les teintes du thème (fond clair ou sombre) et son mouvement
+});
 onPageEvents({
   job: (job) => {
     if (loading) pushedWhileLoading.set(job.key, job);

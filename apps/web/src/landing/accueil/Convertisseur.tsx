@@ -6,8 +6,11 @@
 // Sans compte : le lien et le format attendent dans l'onglet (sessionStorage) pendant la connexion ; au retour, l'analyse
 // reprend ici. La chouette pixel, posée sur le champ, cligne de temps en temps et bat des ailes quand un lien arrive et
 // quand le fichier est prêt. Textes : français, anglais ou espagnol (i18n/accueil.ts).
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+// « Pixel Atelier » (2026-11-17) : la chouette jette un œil au format qu'on vient de choisir ; les trois formats sont un
+// seul sélecteur, dont la glissière suit le choix. Chaque geste répond à une action ou dit un état réel ; le
+// fonctionnement du convertisseur ne change pas.
+import { AnimatePresence, motion, useMotionValue } from "motion/react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "react-router";
 import { ApiError } from "../../lib/api.ts";
 import { useCalm, useConfig, useMe } from "../../lib/hooks.ts";
@@ -19,8 +22,12 @@ import { deleteJob, deriveJob, getInfo, openSource, preview as apercu, waitJob, 
 import { choixSource } from "../../outils/choix.ts";
 import { exportBody, initialEdit, type Tool } from "../../outils/edit.ts";
 import { bytes, duration as duree, PLATFORM_NAME } from "../../outils/format.ts";
-import { Icone, Medaille, type NomIcone } from "../../ui/egide/Egide.tsx";
+import { Icone, type NomIcone } from "../../ui/egide/Egide.tsx";
+import { ConversionPill, type PillTextes } from "../../ui/pilule/ConversionPill.tsx";
 import { ChouettePixel, type Humeur } from "./ChouettePixel.tsx";
+import { NeigePosee } from "../../noel/NeigePosee.tsx";
+import { useNoel } from "../../lib/noel.ts";
+import { versPilule } from "./conversionPillAdapter.ts";
 
 export type Format = "mp4" | "mp3" | "gif";
 const FORMATS: { id: Format; nom: string; icone: NomIcone }[] = [
@@ -31,7 +38,7 @@ const FORMATS: { id: Format; nom: string; icone: NomIcone }[] = [
 /** Lien et format gardés dans l'onglet pendant la connexion (jamais envoyés au serveur avant l'analyse). */
 const ATTENTE = "aethryon.accueil.lien";
 
-type Etape =
+export type Etape =
   | { k: "repos" }
   | { k: "connexion" }
   | { k: "analyse" }
@@ -86,6 +93,23 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
   const [passage, setPassage] = useState<Passage>({ on: false, debut: 0, fin: 0 });
   const [saut, setSaut] = useState(0);
   const [focus, setFocus] = useState(false);
+  const [oeil, setOeil] = useState<{ n: number; vers: [number, number] }>({ n: 0, vers: [0, 1] });
+  const choisir = (f: Format) => { setFormat(f); setOeil((o) => ({ n: o.n + 1, vers: [FORMATS.findIndex((x) => x.id === f) - 1, 1] })); };
+  // Capsule de conversion : la dernière conversion a-t-elle été annulée ? Compteur des états reçus ; dimensions du champ
+  // (son ancrage) ; place réservée sous le champ, tenue par la capsule elle-même au rythme de son ressort.
+  const [annulee, setAnnulee] = useState(false);
+  const [parExtrait, setParExtrait] = useState(false);
+  const sequence = useRef(0);
+  const formulaire = useRef<HTMLFormElement>(null);
+  const [ancrage, setAncrage] = useState({ largeur: 640, hauteur: 60 });
+  const espace = useMotionValue(0);
+  useEffect(() => {
+    const f = formulaire.current;
+    if (!f || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setAncrage((a) => (a.largeur === f.offsetWidth && a.hauteur === f.offsetHeight ? a : { largeur: f.offsetWidth, hauteur: f.offsetHeight })));
+    ro.observe(f);
+    return () => ro.disconnect();
+  }, []);
   const arret = useRef<AbortController | null>(null);
   const courant = useRef<string | null>(null);
   const quotidien = cfg.data?.quotas?.daily ?? 10;
@@ -100,13 +124,17 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
   };
 
   const analyser = async (l: string, f: Format = format) => {
+    setAnnulee(false);
     setEtape({ k: "analyse" });
     try {
       const p = await apercu(l.trim());
       const d = p.duration ?? 0;
       const gifMax = limits?.gifMaxS ?? 15;
-      // Un GIF ne couvre qu'un passage court : proposé d'emblée quand le média dépasse la limite du serveur.
-      setPassage({ on: f === "gif" && d > gifMax, debut: 0, fin: f === "gif" ? Math.min(d, gifMax) : d });
+      // Un GIF ne couvre qu'un passage court : proposé d'emblée quand le média dépasse la limite du serveur. De même
+      // pour un média plus long que la limite d'un média entier (une vidéo de 8 h) : un passage, récupéré en extrait.
+      const long = !!limits?.maxDurationS && d > limits.maxDurationS && !!limits.extraitMaxS;
+      const max = f === "gif" ? gifMax : long ? limits!.extraitMaxS! : null;
+      setPassage({ on: (f === "gif" && d > gifMax) || long, debut: 0, fin: max ? Math.min(d, max) : d });
       setEtape({ k: "apercu", p });
     } catch (e) {
       setEtape({ k: "erreur", message: message(e, t), p: null });
@@ -142,14 +170,27 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
     await analyser(lien);
   };
 
-  const bornes = (p: Preview): { debut: number; fin: number } | string => {
+  // Un passage voyage en EXTRAIT (startMs/endMs, comme l'extension) dès qu'il tient dans la limite des extraits : le
+  // serveur média ne récupère que ce passage, jamais le média entier. C'est le seul chemin pour une source plus longue
+  // que la limite d'un média entier (une vidéo de 8 h) ; ailleurs, il évite de tout télécharger pour en garder un bout.
+  // Au-delà de la limite des extraits, le média entier puis la découpe, comme avant (s'il tient dans sa limite à lui).
+  const extraitMax = limits?.extraitMaxS ?? null;
+  const tropLong = (p: Preview) => !!p.duration && !!limits?.maxDurationS && p.duration > limits.maxDurationS;
+  const bornes = (p: Preview): Bornes | string => {
     const d = p.duration ?? 0;
-    if (!passage.on) return { debut: 0, fin: d };
-    const a = passage.debut, b = passage.fin;
-    if (b <= a) return t.errOrdre;
-    if (d && b > d + 0.5) return t.errDuree(horloge(d));
-    if (format === "gif" && limits?.gifMaxS && b - a > limits.gifMaxS) return t.errGif(limits.gifMaxS);
-    return { debut: a, fin: Math.min(b, d || b) };
+    let a = 0, b = d;
+    if (passage.on) {
+      a = passage.debut; b = passage.fin;
+      if (b <= a) return t.errOrdre;
+      if (d && b > d + 0.5) return t.errDuree(horloge(d));
+      if (format === "gif" && limits?.gifMaxS && b - a > limits.gifMaxS) return t.errGif(limits.gifMaxS);
+      b = Math.min(b, d || b);
+    } else if (format === "gif") {
+      b = Math.min(d, limits?.gifMaxS ?? 15); // « Depuis le début » : jusqu'à la longueur maximale d'un GIF
+    }
+    const extrait = (passage.on || format === "gif") && !!extraitMax && b > a && b - a <= extraitMax;
+    if (tropLong(p) && !extrait) return t.errLong(enClair(limits!.maxDurationS!), extraitMax ? enClair(extraitMax) : null);
+    return { debut: a, fin: b, extrait };
   };
 
   const convertir = async (p: Preview) => {
@@ -157,21 +198,46 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
     if (typeof b === "string") return;
     const ctrl = new AbortController();
     arret.current = ctrl;
+    setAnnulee(false);
     setEtape({ k: "conversion", p, phase: "source", job: null });
     const suivre = (j: ToolsJob) => setEtape((x) => (x.k === "conversion" ? { ...x, job: j } : x));
     try {
       const entree0 = p.entries?.[0];
-      let job = await openSource({ url: lien.trim(), ...choixSource(entree0 ? ({ ...p, ...entree0 } as Preview) : p), ...(entree0 ? { index: entree0.index ?? 1 } : {}) });
-      courant.current = job.id;
-      suivre(job);
-      job = await waitJob(job.id, suivre, ctrl.signal);
+      const corps = { url: lien.trim(), ...choixSource(entree0 ? ({ ...p, ...entree0 } as Preview) : p), ...(entree0 ? { index: entree0.index ?? 1 } : {}) };
+      const recuperer = async (c: Parameters<typeof openSource>[0]) => {
+        const j = await openSource(c);
+        courant.current = j.id;
+        suivre(j);
+        return waitJob(j.id, suivre, ctrl.signal);
+      };
+      // L'extrait d'abord. Si la plateforme ne s'y prête pas (extrait refusé pour elle, ou source illisible par
+      // morceaux) et que le média entier tient dans sa limite : le média entier puis la découpe, comme avant.
+      let extrait = b.extrait;
+      setParExtrait(extrait);
+      const repli = (code: string | null | undefined) => extrait && !tropLong(p) && (code === "format_unavailable" || code === "extrait_partiel_impossible");
+      let job: ToolsJob | null = null;
+      try {
+        job = await recuperer(extrait ? { ...corps, startMs: Math.round(b.debut * 1000), endMs: Math.round(b.fin * 1000) } : corps);
+      } catch (e) {
+        if (!(e instanceof ApiError && repli(e.code))) throw e;
+      }
+      if (!job || (job.status === "error" && repli(job.error))) {
+        extrait = false;
+        setParExtrait(false);
+        job = await recuperer(corps);
+      }
       if (job.status === "error") throw new Error(job.message ?? job.error ?? t.sourceKo);
       const source = job.id;
-      if (format !== "mp4" || passage.on) {
+      // L'extrait EST le passage : en MP4, c'est le fichier ; en MP3 ou en GIF, l'export le prend en entier.
+      if (format !== "mp4" || (passage.on && !extrait)) {
         // Comme l'éditeur (useStudio) : les caractéristiques du média, sinon demandées au serveur.
         const info = job.media ?? await getInfo(job.id);
         const outil: Tool = format === "mp3" ? "audio" : format === "gif" ? "gif" : "couper";
-        const reglage = { ...initialEdit(info, limits), ...(passage.on ? { start: b.debut, end: b.fin } : {}) };
+        // Bornes toujours données : sans elles, l'éditeur borne un export à la limite d'une VIDÉO (15 min), et le MP3
+        // d'un long média serait coupé.
+        const fin = info.duration || b.fin;
+        const plage = extrait ? { start: 0, end: fin } : { start: b.debut, end: passage.on || format === "gif" ? Math.min(b.fin, fin) : fin };
+        const reglage = { ...initialEdit(info, limits), ...plage };
         let d = await deriveJob(job.id, exportBody(outil, reglage, info));
         courant.current = d.id;
         setEtape({ k: "conversion", p, phase: "export", job: d });
@@ -192,12 +258,13 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
     arret.current?.abort();
     if (courant.current) void deleteJob(courant.current).catch(() => undefined);
     courant.current = null;
+    setAnnulee(true);
     setEtape({ k: "apercu", p });
   };
   function reinitialiser() {
     arret.current?.abort();
     courant.current = null;
-    setLien(""); setReco(null); setEtape({ k: "repos" });
+    setLien(""); setReco(null); setAnnulee(false); setEtape({ k: "repos" });
   }
 
   const occupe = etape.k === "analyse" || etape.k === "conversion";
@@ -211,14 +278,28 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
   const humeur: Humeur = etape.k === "pret" ? "joie" : etape.k === "erreur" ? "triste" : etape.k === "conversion" ? "concentree"
     : etape.k === "analyse" ? "reflechit" : etape.k === "connexion" ? "clin" : etape.k === "apercu" ? "contente"
     : reco && !reco.ok && lien.trim() ? "perplexe" : reco?.ok ? "contente" : focus || lien ? "curieuse" : "neutre";
+  const noel = useNoel().actif;
+  // La capsule de conversion lit les MÊMES états que les cartes (adaptateur), rien d'autre.
+  const seq = useMemo(() => ++sequence.current, [etape, annulee]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Un export suit la récupération pour un MP3, un GIF, ou un passage pris dans le média entier (pas pour un extrait MP4).
+  const prevu = etape.k === "apercu" ? bornes(etape.p) : null;
+  const extraitPrevu = etape.k === "apercu" ? typeof prevu === "object" && !!prevu?.extrait : parExtrait;
+  const exportSuit = format !== "mp4" || (passage.on && !extraitPrevu);
+  const pilule = versPilule(etape, {
+    format: FORMATS.find((f) => f.id === format)!.nom, plateforme: reco?.ok ? reco.r.nom : null,
+    export: exportSuit, annulee, sequence: seq,
+  });
+  const textesPilule: PillTextes = { ...t.pilule, duree: (s) => duree(s), octets: (n) => bytes(n) };
   const fondu = calm ? { initial: false as const, animate: { opacity: 1 }, exit: { opacity: 0, transition: { duration: 0.12 } } }
     : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0, transition: { duration: 0.32, ease: [0.22, 0.8, 0.26, 1] as const } }, exit: { opacity: 0, y: -4, transition: { duration: 0.16 } } };
 
   return (
     <div className="ac-centre" data-etape={etape.k}>
       {entree}
-      <form className="ac-champ" onSubmit={envoyer} action="/commencer" method="get" noValidate data-hero-champ="" data-etat={reco ? (reco.ok ? "ok" : "refus") : undefined}>
-        <ChouettePixel saut={saut} humeur={humeur} taille={60} />
+      <form ref={formulaire} className="ac-champ" onSubmit={envoyer} action="/commencer" method="get" noValidate data-hero-champ=""
+        data-etat={reco ? (reco.ok ? "ok" : "refus") : undefined} data-pilule={pilule.phase !== "idle" ? "" : undefined}>
+        {noel && <NeigePosee />}
+        <ChouettePixel saut={saut} humeur={humeur} taille={60} coupDOeil={oeil} />
         <label htmlFor={`${id}-lien`} className="eg-vh">{t.libelleChamp}</label>
         <Icone nom="lien" taille="s" className="ac-champ-icone" />
         <input ref={champ} id={`${id}-lien`} type="url" inputMode="url" autoComplete="off" spellCheck={false} enterKeyHint="go"
@@ -229,10 +310,16 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
           <span className="ac-convertir-long">{t.action[format]}</span><span className="ac-convertir-court" aria-hidden="true">{t.convertirCourt}</span>
           <Icone nom="droite" taille="s" />
         </button>
+        {/* La capsule sort du bord bas du champ : son ancrage. */}
+        <ConversionPill data={pilule} textes={textesPilule} ancrage={ancrage} espace={espace}
+          onCancel={etape.k === "conversion" ? () => annuler(etape.p) : undefined} />
       </form>
-      <div className="ac-formats" role="group" aria-label={t.formatGroupe}>
+      <motion.div className="cp-place" style={{ height: espace }} aria-hidden="true" />
+      {/* Un seul sélecteur : la glissière dorée suit le format choisi (data-choix : aucune position écrite en ligne). */}
+      <div className="ac-formats" role="group" aria-label={t.formatGroupe} data-choix={format}>
+        <span className="ac-formats-glissiere" aria-hidden="true" />
         {FORMATS.map((f) => (
-          <button key={f.id} type="button" className="ac-format" aria-pressed={format === f.id} aria-label={`${f.nom}, ${t.formats[f.id]}`} disabled={occupe} onClick={() => setFormat(f.id)} data-format={f.id}>
+          <button key={f.id} type="button" className="ac-format" aria-pressed={format === f.id} aria-label={`${f.nom}, ${t.formats[f.id]}`} disabled={occupe} onClick={() => choisir(f.id)} data-format={f.id}>
             <Icone nom={f.icone} taille="s" /><b>{f.nom}</b>
           </button>
         ))}
@@ -251,25 +338,21 @@ export function Convertisseur({ entree }: { entree?: ReactNode }) {
               </div>
             </motion.div>
           )}
-          {etape.k === "analyse" && (
-            <motion.div key="analyse" className="ac-carte ac-carte--attente" data-carte="analyse" role="status" {...fondu}>
-              <span className="ac-veille" aria-hidden="true" /><p className="ac-carte-texte">{t.analyse}</p>
-            </motion.div>
-          )}
           {(etape.k === "apercu" || etape.k === "conversion" || etape.k === "pret" || (etape.k === "erreur" && etape.p)) && (
             <motion.div key="media" className="ac-carte" data-carte={etape.k} {...fondu}>
               <Media p={(etape as { p: Preview }).p} t={t} />
               {etape.k === "apercu" && (
-                <ChoixPassage p={etape.p} format={format} passage={passage} setPassage={setPassage} t={t} gifMax={limits?.gifMaxS ?? null}
-                  erreur={(() => { const b = bornes(etape.p); return typeof b === "string" ? b : null; })()} />
+                <ChoixPassage p={etape.p} format={format} passage={passage} setPassage={setPassage} t={t}
+                  max={format === "gif" ? limits?.gifMaxS ?? null : tropLong(etape.p) ? extraitMax : null}
+                  erreur={typeof prevu === "string" ? prevu : null} />
               )}
               {etape.k === "apercu" && (
                 <div className="ac-actions">
-                  <button type="button" className="ac-bouton" onClick={() => void convertir(etape.p)} data-accueil-lancer=""><Icone nom="convertir" taille="s" />{t.action[format]}</button>
+                  <button type="button" className="ac-bouton" onClick={() => void convertir(etape.p)} disabled={typeof prevu === "string"} data-accueil-lancer=""><Icone nom="convertir" taille="s" />{t.action[format]}</button>
                   <button type="button" className="ac-lien" onClick={reinitialiser}>{t.changerLien}</button>
                 </div>
               )}
-              {etape.k === "apercu" && <p className="ac-note">{t.note(format !== "mp4" || passage.on)}</p>}
+              {etape.k === "apercu" && <p className="ac-note">{t.note(exportSuit)}</p>}
               {etape.k === "conversion" && <Progression etape={etape} t={t} onAnnuler={() => annuler(etape.p)} />}
               {etape.k === "pret" && <Resultat job={etape.job} source={etape.source} t={t} langue={langue} onAutre={() => { reinitialiser(); window.setTimeout(() => champ.current?.focus(), 60); }} />}
               {etape.k === "erreur" && <Echec message={etape.message} t={t} onReessayer={() => void convertir(etape.p!)} onAutre={reinitialiser} />}
@@ -302,6 +385,13 @@ function Media({ p, t }: { p: Preview; t: Textes }) {
 }
 
 type Passage = { on: boolean; debut: number; fin: number };
+/** Ce que la conversion récupère : début et fin (secondes), et si c'est un extrait (seul ce passage voyage). */
+type Bornes = { debut: number; fin: number; extrait: boolean };
+/** 3600 → « 1 h », 600 → « 10 min », 30 → « 30 s » : une limite, dite comme on la dit. */
+function enClair(v: number): string {
+  const s = Math.max(0, Math.round(v)), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60;
+  return [h ? `${h}\u00a0h` : "", m ? `${m}\u00a0min` : "", x || !s ? `${x}\u00a0s` : ""].filter(Boolean).join(" ");
+}
 
 /** Un temps modifiable (« 1:05 », « 65 », « 1 min 5 s ») : relu à chaque frappe, remis au propre en quittant le champ. */
 function Temps({ libelle, valeur, onValeur, invalide, decrit }: { libelle: string; valeur: number; onValeur: (s: number) => void; invalide: boolean; decrit?: string }) {
@@ -319,8 +409,10 @@ function Temps({ libelle, valeur, onValeur, invalide, decrit }: { libelle: strin
   );
 }
 
-function ChoixPassage({ p, format, passage, setPassage, erreur, t, gifMax }: {
-  p: Preview; format: Format; passage: Passage; setPassage: (f: (v: Passage) => Passage) => void; erreur: string | null; t: Textes; gifMax: number | null;
+function ChoixPassage({ p, format, passage, setPassage, erreur, t, max }: {
+  p: Preview; format: Format; passage: Passage; setPassage: (f: (v: Passage) => Passage) => void; erreur: string | null; t: Textes;
+  /** Longueur maximale du passage (un GIF, ou l'extrait d'un média trop long pour être pris en entier). */
+  max: number | null;
 }) {
   const id = useId();
   const d = Math.max(1, Math.round(p.duration ?? 0));
@@ -351,12 +443,12 @@ function ChoixPassage({ p, format, passage, setPassage, erreur, t, gifMax }: {
           </div>
           <div className="ac-frise-temps">
             <Temps libelle={t.debut} valeur={passage.debut} invalide={!!erreur} decrit={erreur ? `${id}-e` : undefined} onValeur={(v) => setPassage((x) => ({ ...x, debut: v }))} />
-            <span className="ac-frise-duree tabular" aria-live="polite">{horloge(Math.max(0, passage.fin - passage.debut))}{format === "gif" && gifMax ? <span className="ac-frise-max"> / {gifMax}{"\u00a0"}s max</span> : null}</span>
+            <span className="ac-frise-duree tabular" aria-live="polite">{horloge(Math.max(0, passage.fin - passage.debut))}{max ? <span className="ac-frise-max"> / {enClair(max)} max</span> : null}</span>
             <Temps libelle={t.fin} valeur={passage.fin} invalide={!!erreur} decrit={erreur ? `${id}-e` : undefined} onValeur={(v) => setPassage((x) => ({ ...x, fin: v }))} />
           </div>
         </div>
       )}
-      {passage.on && erreur && <p id={`${id}-e`} className="ac-erreur" role="alert">{erreur}</p>}
+      {erreur && <p id={`${id}-e`} className="ac-erreur" role="alert">{erreur}</p>}
     </fieldset>
   );
 }
@@ -368,7 +460,6 @@ function Progression({ etape, onAnnuler, t }: { etape: Extract<Etape, { k: "conv
   const N = 40, pleins = Math.round(v * N);
   return (
     <div className="ac-progression" data-phase={etape.phase} role="status">
-      <div className="ac-progression-ligne"><span>{libelle}</span><span className="tabular">{Math.round(v * 100)}{"\u00a0"}%</span></div>
       {/* Les points s'allument en or, comme la trame des ailes ; le suivant attend. */}
       <div className="ac-points" role="progressbar" aria-label={libelle} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)}>
         {Array.from({ length: N }, (_, i) => <span key={i} data-on={i < pleins ? "" : undefined} data-suivant={i === pleins ? "" : undefined} />)}
@@ -379,11 +470,31 @@ function Progression({ etape, onAnnuler, t }: { etape: Extract<Etape, { k: "conv
   );
 }
 
+// Le fichier prêt, en pixel (le pixel informe) : une feuille au coin plié, la coche d'or, le format en dessous.
+// 14 × 16 points de 3 px ; le format est écrit en Departure Mono à 11 px, sa taille nette.
+const FEUILLE: [number, number, number][] = [ // [x, y, largeur] : le contour
+  [1, 0, 9], [1, 1, 1], [9, 1, 2], [1, 2, 1], [9, 2, 1], [11, 2, 1], [1, 3, 1], [9, 3, 4],
+  ...Array.from({ length: 11 }, (_, i) => [[1, 4 + i, 1], [12, 4 + i, 1]] as [number, number, number][]).flat(), [1, 15, 12],
+];
+const COCHE: [number, number][] = [[8, 4], [7, 5], [4, 6], [6, 6], [5, 7]];
+function FichierPixel({ fmt }: { fmt: string }) {
+  return (
+    <span className="ac-fichier" aria-hidden="true">
+      <svg viewBox="0 0 14 16" width={42} height={48} shapeRendering="crispEdges" focusable="false">
+        <rect x={2} y={1} width={7} height={14} className="ac-fichier-fond" /><rect x={9} y={4} width={3} height={11} className="ac-fichier-fond" />
+        {FEUILLE.map(([x, y, w]) => <rect key={`${x}-${y}`} x={x} y={y} width={w} height={1} className="ac-fichier-trait" />)}
+        {COCHE.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} className="ac-fichier-coche" />)}
+      </svg>
+      {fmt && <span className="ac-fichier-fmt">{fmt}</span>}
+    </span>
+  );
+}
+
 function Resultat({ job, source, onAutre, t, langue }: { job: ToolsJob; source: string; onAutre: () => void; t: Textes; langue: string }) {
   const fmt = (job.filename?.match(/\.([a-z0-9]{2,5})$/i)?.[1] ?? "").toUpperCase();
   return (
     <div className="ac-resultat" data-resultat="">
-      <Medaille taille={44} sceau frappe className="ac-sceau" />
+      <FichierPixel fmt={fmt} />
       <div className="ac-resultat-texte">
         <p className="ac-carte-titre">{t.pret}</p>
         <p className="ac-media-meta">{[job.filename, fmt || null, job.sizeBytes ? bytes(job.sizeBytes) : null].filter(Boolean).join(" · ")}</p>

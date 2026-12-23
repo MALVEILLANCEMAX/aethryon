@@ -17,7 +17,7 @@ const env = { DISCORD_CLIENT_ID: "1558821698734923796", DISCORD_GUILD_ID: "13099
 test("configuration : identifiants numériques exigés, adresses par défaut", () => {
   const c = loadConfig(env);
   assert.equal(c.clientId, env.DISCORD_CLIENT_ID);
-  assert.equal(c.siteUrl, "https://raccourci.malvu.fr");
+  assert.equal(c.siteUrl, "https://aethryon.fr");
   assert.throws(() => loadConfig({ ...env, DISCORD_GUILD_ID: "abc" }), ConfigError);
   assert.throws(() => loadConfig({ DISCORD_GUILD_ID: env.DISCORD_GUILD_ID }), ConfigError);
 });

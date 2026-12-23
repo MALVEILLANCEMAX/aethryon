@@ -4,8 +4,8 @@
 // worker démarré, page d'accueil ouverte au premier lancement, popup / réglages / accueil sans erreur,
 // permissions exactement minimales, et l'avis de nouvelle version quand un latest.json de TEST annonce une
 // version plus récente.
-// Le paquet de production lit https://raccourci.malvu.fr/downloads/extension/latest.json : pour ce test SEUL, le
-// navigateur résout raccourci.malvu.fr vers un serveur HTTPS local (--host-resolver-rules, certificat de test
+// Le paquet de production lit https://aethryon.fr/downloads/extension/latest.json : pour ce test SEUL, le
+// navigateur résout aethryon.fr vers un serveur HTTPS local (--host-resolver-rules, certificat de test
 // accepté par --ignore-certificate-errors) ; tout autre nom est introuvable (aucune requête ne sort, ni vers la
 // production, ni vers une plateforme). L'adresse est donc configurable pour le test sans l'être dans le produit.
 //   node --test tests/browser/release.test.mjs
@@ -46,7 +46,7 @@ describe("ZIP distribué : chargé tel quel dans Chromium", () => {
     // latest.json de TEST : une version plus récente que celle du ZIP.
     const latest = { version: NEWER, file: `aethryon-extension-${NEWER}.zip`, sha256: "b".repeat(64), size: 300000, released: "2026-11-02", minChrome: 140, notes: ["Version de test annoncée par un latest.json local.", "Rien n'est téléchargé ni installé par l'extension."] };
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(tmp, "key.pem"), "-out", join(tmp, "cert.pem"), "-days", "1",
-      "-subj", "/CN=raccourci.malvu.fr", "-addext", "subjectAltName=DNS:raccourci.malvu.fr"], { stdio: "ignore" });
+      "-subj", "/CN=aethryon.fr", "-addext", "subjectAltName=DNS:aethryon.fr"], { stdio: "ignore" });
     server = createServer({ key: readFileSync(join(tmp, "key.pem")), cert: readFileSync(join(tmp, "cert.pem")) }, (req, res) => {
       hits.push({ method: req.method, url: req.url, host: req.headers.host, auth: !!req.headers.authorization, cookie: !!req.headers.cookie });
       if (req.url === "/downloads/extension/latest.json") {
@@ -61,7 +61,7 @@ describe("ZIP distribué : chargé tel quel dans Chromium", () => {
     writeFileSync(join(tmp, "port"), String(port));
     b = await launchWithExtension({
       extDir: ext, downloadDir: tmp, extensionId: RELEASE_ID,
-      extraArgs: [`--host-resolver-rules=MAP raccourci.malvu.fr 127.0.0.1:${port}, MAP * ~NOTFOUND`, "--ignore-certificate-errors"],
+      extraArgs: [`--host-resolver-rules=MAP aethryon.fr 127.0.0.1:${port}, MAP * ~NOTFOUND`, "--ignore-certificate-errors"],
     });
   });
 
@@ -104,11 +104,11 @@ describe("ZIP distribué : chargé tel quel dans Chromium", () => {
     assert.deepEqual(manifest.permissions, ["storage", "downloads", "identity", "alarms", "activeTab"]);
     // 3.5.2 : nativeMessaging FACULTATIVE (lien avec AETHRYON Desktop) : déclarée, jamais accordée à l'installation.
     assert.deepEqual(manifest.optional_permissions, ["notifications", "nativeMessaging"]);
-    assert.deepEqual(manifest.host_permissions, ["https://api.malvu.fr/*", "https://raccourci.malvu.fr/*"]);
+    assert.deepEqual(manifest.host_permissions, ["https://api.aethryon.fr/*", "https://aethryon.fr/*"]);
     const granted = await (await b.worker()).evaluate(() => chrome.permissions.getAll());
     assert.deepEqual([...granted.permissions].sort(), ["activeTab", "alarms", "downloads", "identity", "storage"]);
     assert.deepEqual([...granted.origins].sort(), [
-      "https://api.malvu.fr/*", "https://m.youtube.com/*", "https://mobile.twitter.com/*", "https://raccourci.malvu.fr/*",
+      "https://api.aethryon.fr/*", "https://m.youtube.com/*", "https://mobile.twitter.com/*", "https://aethryon.fr/*",
       "https://twitter.com/*", "https://www.tiktok.com/*", "https://www.youtube.com/*", "https://x.com/*",
     ], "hôtes : API, site, et les pages des trois plateformes (content scripts) seulement");
   });
@@ -133,11 +133,11 @@ describe("ZIP distribué : chargé tel quel dans Chromium", () => {
     assert.deepEqual([...o.errors, ...o.problems], []);
     await o.page.close();
     assert.deepEqual(hits, [], "aucune requête (pas même latest.json) avant l'accord à la notice");
-    // « Accepter » (vrai clic) : première vérification de mise à jour, vers raccourci.malvu.fr (serveur de test).
+    // « Accepter » (vrai clic) : première vérification de mise à jour, vers aethryon.fr (serveur de test).
     await w.page.locator("[data-action=consent-accept]").click();
     await w.page.waitForFunction(() => document.querySelector("#donnees")?.dataset.state === "done", null, { timeout: 10_000 });
     for (let i = 0; i < 100 && !hits.length; i++) await sleep(100);
-    assert.deepEqual(hits, [{ method: "GET", url: "/downloads/extension/latest.json", host: "raccourci.malvu.fr", auth: false, cookie: false }]);
+    assert.deepEqual(hits, [{ method: "GET", url: "/downloads/extension/latest.json", host: "aethryon.fr", auth: false, cookie: false }]);
     await w.page.close();
   });
 

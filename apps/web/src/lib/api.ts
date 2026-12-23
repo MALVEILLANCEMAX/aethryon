@@ -16,8 +16,9 @@ export class ApiError extends Error {
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-/** `headers` et `onResponse` : preuve de la vérification de sécurité (lib/verification.ts) et réponse du serveur. */
-export interface ApiInit { method?: Method; body?: unknown; signal?: AbortSignal; headers?: Record<string, string>; onResponse?: (res: Response) => void }
+/** `headers` et `onResponse` : preuve de la vérification de sécurité (lib/verification.ts) et réponse du serveur.
+ *  `keepalive` : la requête doit survivre à la page qui se ferme (suppression en attente envoyée à la fermeture). */
+export interface ApiInit { method?: Method; body?: unknown; signal?: AbortSignal; headers?: Record<string, string>; onResponse?: (res: Response) => void; keepalive?: boolean }
 
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const method = init.method ?? "GET";
@@ -29,6 +30,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
       headers: { ...(method === "GET" ? { accept: "application/json" } : { accept: "application/json", "content-type": "application/json" }), ...(init.headers ?? {}) },
       body: method === "GET" ? undefined : JSON.stringify(init.body ?? {}),
       signal: init.signal,
+      ...(init.keepalive ? { keepalive: true } : {}),
     });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;

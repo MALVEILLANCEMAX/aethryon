@@ -29,6 +29,8 @@ function errorAction(e: JobError): HTMLElement | null {
 
 export function loginControl(opts: {
   onSuccess: () => void | Promise<void>; onError?: (e: JobError) => void; size?: "md" | "lg"; block?: boolean; describedBy?: string;
+  /** 3.10.0 : la fenêtre de connexion s'ouvre (la chouette attend avec l'utilisateur). */
+  onStart?: () => void;
   /** Notice pas encore acceptée : bouton désactivé, raison écrite et lien vers la notice. */
   locked?: boolean;
 }): HTMLElement {
@@ -45,6 +47,7 @@ export function loginControl(opts: {
     actions.replaceChildren();
     setBusy(btn, true, "Connexion en cours…");
     status.textContent = `Une fenêtre AETHRYON s'ouvre${NB}: connecte-toi, puis autorise l'extension.`;
+    opts.onStart?.();
     // Pas de délai : l'utilisateur prend le temps qu'il faut dans la fenêtre de connexion.
     const res = await send<unknown>({ type: "auth.login" });
     if (res.ok) {

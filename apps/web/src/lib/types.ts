@@ -14,6 +14,8 @@ export interface PublicConfig {
   apiPublicUrl: string;
   /** exportMinutes : minutes d'export de Tools de Gratuit quand une limite s'applique, null sinon (absent : ancien serveur). */
   quotas: { daily: number; maxActive: number; maxKeys: number; exportMinutes?: number | null };
+  /** Cadeau du jour (Noël) : conversions offertes à tous aujourd'hui, null les autres jours (absent : ancien serveur). */
+  cadeau?: { jour: string; conversions: number } | null;
   changelog: Changelog[];
   /** Bandeau de l'administrateur (≤ 280 caractères), ou null. */
   maintenanceMessage?: string | null;
@@ -32,7 +34,7 @@ export interface User {
 }
 /** Espace › Abonnement (GET /api/abonnement) : l'offre réelle du compte et ses demandes « Me prévenir ». */
 /** Offre effective du compte ; `checkout` : paiement ouvert sur ce serveur (account, BILLING). */
-export interface Abonnement { plan: { id: "free" | "annuel" | "vie"; name: string; beta: boolean }; checkout: boolean; prevenir: boolean }
+export interface Abonnement { plan: { id: "free" | "annuel" | "plus" | "vie"; name: string; beta: boolean }; checkout: boolean; prevenir: boolean }
 export interface Me {
   user: User; today: Today; keys: { active: number; max: number }; maxActive: number;
   /** Façons de se connecter à ce compte (account ; absent : serveur plus ancien). */

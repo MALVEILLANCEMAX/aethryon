@@ -89,10 +89,13 @@ test("autonome et propre : manifeste + tout le nécessaire ; ni sources, ni cart
     "egide/genere/egide.css", "egide/genere/theme-boot.js", "egide/extension.css", "egide/aethryon-master.svg",
     "egide/fonts/marcellus-latin-400-normal.woff2", "egide/fonts/hanken-grotesk-latin-wght-normal.woff2",
     "egide/fonts/geist-mono-latin-wght-normal.woff2", "egide/fonts/LICENSE-marcellus.txt", "egide/fonts/LICENSE-hanken-grotesk.txt",
-    "egide/fonts/LICENSE-geist-mono.txt"]) {
+    "egide/fonts/LICENSE-geist-mono.txt",
+    // 3.10.0 : licence MIT des icônes Phosphor (le jeu du site) emballées dans les pages.
+    "assets/LICENSE-phosphor.txt"]) {
     assert.ok(names.includes(need), `fichier attendu : ${need}`);
   }
-  assert.equal(names.length, 28, `aucun fichier en trop : ${names.join(", ")}`);
+  assert.equal(names.length, 29, `aucun fichier en trop : ${names.join(", ")}`);
+  assert.match(entries.find((e) => e.name === "assets/LICENSE-phosphor.txt").data.toString("utf8"), /MIT License[\s\S]*Phosphor Icons/);
   assert.ok(!names.some((n) => /inter|playfair/i.test(n)), "anciennes polices retirées");
   // La chouette maître est le fichier de brand/master, octet pour octet.
   assert.ok(entries.find((e) => e.name === "egide/aethryon-master.svg").data.equals(readFileSync(join(ROOT, "../../packages/brand/master/aethryon-master.svg"))), "chouette maître");
@@ -124,18 +127,18 @@ test("autonome et propre : manifeste + tout le nécessaire ; ni sources, ni cart
   }
 });
 
-test("manifeste : identifiant stable necpohicddjeaeaaomaakehcbccapabg, version 3.9.0, permissions minimales exactes", () => {
+test("manifeste : identifiant stable necpohicddjeaeaaomaakehcbccapabg, version 3.10.0, permissions minimales exactes", () => {
   const m = JSON.parse(readZip(A.zip).find((e) => e.name === "manifest.json").data.toString("utf8"));
   assert.equal(extensionIdFromKey(m.key), RELEASE_ID);
   assert.equal(RELEASE_ID, "necpohicddjeaeaaomaakehcbccapabg");
   assert.equal(m.name, "AETHRYON");
   assert.equal(m.version, pkg.version);
-  assert.equal(m.version, "3.9.0");
+  assert.equal(m.version, "3.10.0");
   assert.equal(m.manifest_version, 3);
   assert.deepEqual(m.permissions, ["storage", "downloads", "identity", "alarms", "activeTab"]);
   // 3.5.2 : nativeMessaging facultative (lien local avec AETHRYON Desktop, demandée au choix « Premiere Pro »).
   assert.deepEqual(m.optional_permissions, ["notifications", "nativeMessaging"]);
-  assert.deepEqual(m.host_permissions, ["https://api.malvu.fr/*", "https://raccourci.malvu.fr/*"]);
+  assert.deepEqual(m.host_permissions, ["https://api.malvu.fr/*", "https://aethryon.fr/*"]);
   assert.deepEqual(m.content_scripts.map((c) => c.matches).flat(), ["https://www.youtube.com/*", "https://m.youtube.com/*", "https://www.tiktok.com/*", "https://x.com/*", "https://twitter.com/*", "https://mobile.twitter.com/*"]);
   // YouTube Music (music.youtube.com) fermé le 2026-10-23 : ni script injecté, ni permission d'hôte, ni joker *.youtube.com.
   assert.equal(/music\.youtube|youtubemusic/i.test(JSON.stringify(m)), false, "aucune mention de YouTube Music dans le manifeste");

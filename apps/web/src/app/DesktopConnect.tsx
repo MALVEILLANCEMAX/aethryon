@@ -50,17 +50,17 @@ const FINAL: Record<Exclude<DemandeState, "en-attente">, { title: string; body: 
   },
   refuse: {
     title: "Connexion refusée",
-    body: `AETHRYON Desktop n'a reçu aucun accès à ton compte. Si c'était une erreur, relance la liaison depuis AETHRYON Desktop (Paramètres › Compte)${NB}: un nouveau code s'affichera.`,
+    body: `AETHRYON Desktop n'a reçu aucun accès à ton compte. Si c'était une erreur, relance la liaison depuis ton profil, dans AETHRYON Desktop${NB}: un nouveau code s'affichera.`,
     owl: "idle", tone: "neutral",
   },
   expire: {
     title: "Ce code a expiré",
-    body: `Un code n'est valable que 10${NB}minutes. Relance la liaison depuis AETHRYON Desktop (Paramètres › Compte)${NB}: un nouveau code s'affichera.`,
+    body: `Un code n'est valable que 10${NB}minutes. Relance la liaison depuis ton profil, dans AETHRYON Desktop${NB}: un nouveau code s'affichera.`,
     owl: "curious", tone: "neutral",
   },
   utilise: {
     title: "Ce code a déjà été utilisé",
-    body: `Chaque code ne sert qu'une fois. Si AETHRYON Desktop n'est pas relié, relance la liaison depuis ses Paramètres › Compte${NB}: un nouveau code s'affichera.`,
+    body: `Chaque code ne sert qu'une fois. Si AETHRYON Desktop n'est pas relié, relance la liaison depuis ton profil, dans AETHRYON Desktop${NB}: un nouveau code s'affichera.`,
     owl: "curious", tone: "neutral",
   },
 };
@@ -99,7 +99,7 @@ function CodeEntry({ error, initial }: { error: string | null; initial: string }
           inputMode="text"
           maxLength={12}
           placeholder="BCDF-GHJK"
-          hint="8 lettres, affichées dans AETHRYON Desktop (Paramètres › Compte)."
+          hint="8 lettres, affichées dans AETHRYON Desktop, sur ton profil."
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? "code-erreur" : undefined}
           className="[&_input]:font-semibold [&_input]:tracking-[0.14em] [&_input]:uppercase"

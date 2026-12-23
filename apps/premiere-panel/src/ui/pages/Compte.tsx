@@ -157,8 +157,8 @@ function Connecte() {
               <p class="chiffre-phrase">
                 <span class="chiffre tab">{q.restant ?? 0}</span> {(q.restant ?? 0) > 1 ? "conversions restantes" : "conversion restante"}
               </p>
-              <Progression libelle="Quota utilisé" valeur={q.limite ? q.utilise / q.limite : 0} etat={q.restant === 0 ? "erreur" : "actif"} />
-              <p class="micro c3 tab">{q.utilise} sur {q.limite}{q.reinitialiseLe ? ` · remis à zéro ${dateRelative(q.reinitialiseLe).toLowerCase()}` : ""}</p>
+              <Progression libelle="Quota restant" valeur={q.limite ? Math.max(0, q.limite - q.utilise) / q.limite : 0} etat={q.restant === 0 ? "erreur" : "actif"} />
+              <p class="micro c3 tab">{q.utilise} {q.utilise > 1 ? "utilisées" : "utilisée"} sur {q.limite}{q.reinitialiseLe ? ` · remise à zéro ${dateRelative(q.reinitialiseLe).toLowerCase()}` : ""}</p>
             </>
           )
         ) : null}
@@ -181,7 +181,7 @@ function Connecte() {
                   <span class="conversion__glyphe">{pf && NOM_PLATEFORME[pf] ? <Icone nom={pf} taille={16} /> : <Icone nom="film" taille={16} />}</span>
                   <span class="grow">
                     <span class="ell">{pf && NOM_PLATEFORME[pf] ? NOM_PLATEFORME[pf] : "Fichier"} · {r.format.toUpperCase()}</span>
-                    <span class="micro c3 ell">{dateRelative(r.creeLe)}{r.etat === "error" && r.erreur ? ` · ${typo(r.erreur)}` : ""}</span>
+                    <span class={`micro c3 ${r.etat === "error" && r.erreur ? "ell2" : "ell"}`}>{dateRelative(r.creeLe)}{r.etat === "error" && r.erreur ? ` · ${typo(r.erreur)}` : ""}</span>
                   </span>
                   <span class={`micro ${e.classe}`}>{e.libelle}</span>
                 </li>

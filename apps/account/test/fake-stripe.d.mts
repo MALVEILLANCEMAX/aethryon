@@ -21,6 +21,8 @@ export interface FakeStripe {
     decline(sessionId: string): any[];
     patchSession(sessionId: string, patch: Record<string, unknown>): void;
     portalCancel(subId: string, cancel?: boolean): any[];
+    /** Changement d'offre dans le portail (autre prix annuel), prorata selon le réglage du portail. */
+    portalSwitch(subId: string, priceId: string, proration?: "create_prorations" | "always_invoice" | "none"): any[];
     endPeriod(subId: string): any[];
     failRenewal(subId: string): any[];
     unpaid(subId: string): any[];

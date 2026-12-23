@@ -92,8 +92,8 @@ describe("coque CEP (faux Premiere, vrai Node)", () => {
   });
   it("navigateur par défaut seulement en https ; menu du panneau ; touches J K L", async () => {
     await expect(hote.ouvrirUrl("http://exemple.com")).rejects.toThrow();
-    await hote.ouvrirUrl("https://raccourci.malvu.fr/premiere/connecter?code=ABCD-EFGH");
-    expect(urls).toEqual(["https://raccourci.malvu.fr/premiere/connecter?code=ABCD-EFGH"]);
+    await hote.ouvrirUrl("https://aethryon.fr/premiere/connecter?code=ABCD-EFGH");
+    expect(urls).toEqual(["https://aethryon.fr/premiere/connecter?code=ABCD-EFGH"]);
     hote.definirMenu([{ id: "accueil", libelle: "Accueil & <tout>" }, { id: "s", libelle: "", separateur: true }], () => {});
     expect(menus.pop()).toBe('<Menu><MenuItem Id="accueil" Label="Accueil &amp; &lt;tout>" Enabled="true" Checked="false"/><MenuItem Label="---" /></Menu>');
     hote.touchesVoulues([74, 75, 76]);

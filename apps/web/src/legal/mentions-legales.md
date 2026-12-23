@@ -2,7 +2,7 @@
 
 ## Éditeur du site
 
-Le site raccourci.malvu.fr est édité par {{editeur}}, sous le nom commercial **AETHRYON**.
+Le site {{site}} est édité par {{editeur}}, sous le nom commercial **AETHRYON**.
 
 | | |
 |---|---|

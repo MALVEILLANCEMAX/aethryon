@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raccourci.malvu.fr/schemas/aethryon-theme.v1.json",
+  "$id": "https://aethryon.fr/schemas/aethryon-theme.v1.json",
   "title": "AETHRYON — thème (aethryon-theme v1)",
   "description": "Un thème est une DONNÉE : aucune clé inconnue, aucune URL (sauf $schema), couleurs #RRGGBB uniquement, nombres bornés. Fichier de 16 Ko au plus (contrôlé par le validateur). Validateur de référence : design/src/schema.ts.",
   "type": "object",
@@ -14,7 +14,10 @@
   ],
   "properties": {
     "$schema": {
-      "const": "https://raccourci.malvu.fr/schemas/aethryon-theme.v1.json"
+      "enum": [
+        "https://aethryon.fr/schemas/aethryon-theme.v1.json",
+        "https://raccourci.malvu.fr/schemas/aethryon-theme.v1.json"
+      ]
     },
     "format": {
       "const": "aethryon-theme"

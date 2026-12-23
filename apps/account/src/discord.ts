@@ -46,8 +46,15 @@ const token32 = () => randomBytes(32).toString("base64url");
 /** Résultats du retour OAuth, lus par la page « Discord » du site (?liaison=…). */
 export type LinkResult = "ok" | "annulee" | "expiree" | "deja-liee" | "autre-discord" | "echec" | "fermee";
 /** V3.5 : issue d'une connexion par Discord, lue par la page /connexion (?discord=…). */
-export type LoginRefusal = "annulee" | "expiree" | "non-liee" | "echec" | "fermee" | "suspendu";
+export type LoginRefusal = "annulee" | "expiree" | "non-liee" | "echec" | "fermee" | "suspendu"
+  | "sans-email" | "compte-existant" | "inscriptions-fermees" | "invitation";
 export type LoginResult = { ok: true; ticket: string } | { ok: false; reason: LoginRefusal };
+/** 2026-12 : création d'un compte AETHRYON par Discord (Discord non lié, adresse e-mail VÉRIFIÉE par Discord, aucun
+ *  compte AETHRYON avec cette adresse). Le compte est créé par Better Auth (route /api/auth/discord-session, hooks de
+ *  création : invitations, inscriptions ouvertes, plafond MAX_USERS) puis lié à ce Discord. */
+export interface DiscordSignup { discordUserId: string; email: string; name: string; profile: DiscordProfile }
+export type TicketUse = { retour: string } & ({ userId: string; signup?: undefined } | { userId?: undefined; signup: DiscordSignup });
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 /** Jeton du navigateur qui a demandé la connexion (cookie HttpOnly, 10 min) : seul lui peut la terminer. */
 export const LOGIN_NONCE_COOKIE = "aethryon_dl";
 /** Ticket remis par le retour de Discord à Better Auth (création de la session) : usage unique, 60 s. */
@@ -145,16 +152,17 @@ export class DiscordOAuth {
     this.cfg = cfg; this.fetchImpl = () => fetchImpl ?? globalThis.fetch; this.timeoutMs = timeoutMs;
   }
 
-  authorizeUrl(state: string): string {
+  /** Liaison : `identify` seulement ; connexion (qui peut créer un compte) : `identify email`. */
+  authorizeUrl(state: string, scope: "identify" | "identify email" = "identify"): string {
     const q = new URLSearchParams({
       client_id: this.cfg.clientId, response_type: "code", redirect_uri: this.cfg.redirectUri,
-      scope: "identify", state, prompt: "consent",
+      scope, state, prompt: "consent",
     });
     return `${this.cfg.oauthBase}/oauth2/authorize?${q}`;
   }
 
   /** Code → identité Discord { id, name, display, avatar } ; OAuthFailure (motif sans secret) si Discord refuse ou ne répond pas. */
-  async identify(code: string): Promise<{ id: string } & DiscordProfile> {
+  async identify(code: string): Promise<DiscordIdentity> {
     const basic = Buffer.from(`${encodeURIComponent(this.cfg.clientId)}:${encodeURIComponent(this.cfg.clientSecret)}`).toString("base64");
     let res: Response;
     try {
@@ -183,16 +191,25 @@ export class DiscordOAuth {
     } catch (e) {
       throw new OAuthFailure((e as { name?: string })?.name === "TimeoutError" ? "me_timeout" : "me_network");
     }
-    const user = (await me.json().catch(() => null)) as { id?: unknown; username?: unknown; discriminator?: unknown; bot?: unknown; global_name?: unknown; avatar?: unknown } | null;
+    const user = (await me.json().catch(() => null)) as { id?: unknown; username?: unknown; discriminator?: unknown; bot?: unknown; global_name?: unknown; avatar?: unknown; email?: unknown; verified?: unknown } | null;
     if (me.status !== 200 || !user) throw new OAuthFailure(`me_http_${me.status}`);
     if (typeof user.id !== "string" || !SNOWFLAKE.test(user.id)) throw new OAuthFailure("me_id");
     if (user.bot === true) throw new OAuthFailure("me_bot");
     const name = cleanDiscordName(user.username, user.discriminator);
     if (!name) throw new OAuthFailure("me_name");
     const display = cleanDisplayName(user.global_name);
-    return { id: user.id, name, display: display && display !== name ? display : null, avatar: typeof user.avatar === "string" && AVATAR_RE.test(user.avatar) ? user.avatar : null };
+    // Adresse e-mail : présente seulement avec le scope « email » ; jamais journalisée.
+    const email = typeof user.email === "string" && user.email.length <= 254 && EMAIL_RE.test(user.email) ? user.email.toLowerCase() : null;
+    return {
+      id: user.id, name, display: display && display !== name ? display : null,
+      avatar: typeof user.avatar === "string" && AVATAR_RE.test(user.avatar) ? user.avatar : null,
+      email, emailVerified: email !== null && user.verified === true,
+    };
   }
 }
+
+/** Identité lue sur /users/@me (e-mail : null sans le scope « email » ou si Discord n'en donne pas). */
+export type DiscordIdentity = { id: string; email: string | null; emailVerified: boolean } & DiscordProfile;
 
 export interface DiscordDeps {
   cfg: Config; db: DB; keys: KeyService; usage: UsageService;
@@ -218,7 +235,7 @@ export class DiscordService {
   /** V3.5 : connexions par Discord en cours (empreinte du state → empreinte du jeton du navigateur), 10 min, en
    *  mémoire (un redémarrage d'account les annule : il suffit de recommencer) ; tickets (60 s, usage unique). */
   private logins = new Map<string, { nonce: string; retour: string; expires: number }>();
-  private tickets = new Map<string, { userId: string; nonce: string; retour: string; expires: number }>();
+  private tickets = new Map<string, TicketUse & { nonce: string; expires: number }>();
   constructor(d: DiscordDeps) {
     this.cfg = d.cfg; this.db = d.db; this.keys = d.keys; this.usage = d.usage;
     this.oauth = d.cfg.discord ? new DiscordOAuth(d.cfg.discord, d.discordFetch, d.discordTimeoutMs) : null;
@@ -258,10 +275,10 @@ export class DiscordService {
   /** « Continuer avec Discord » ouvert (DISCORD_LOGIN=1 et liaison configurée). */
   get loginEnabled(): boolean { return this.oauth !== null && this.cfg.discord?.login === true; }
 
-  // ---- V3.5 : connexion par Discord d'un compte DÉJÀ lié --------------------------------------------------------
-  // Jamais de création de compte ni de liaison ici : le compte Discord doit avoir été lié depuis l'espace, par
-  // quelqu'un déjà connecté (preuve que les deux comptes ont le même propriétaire). Les droits (Premium compris)
-  // sont ceux du compte AETHRYON, inchangés.
+  // ---- V3.5 : connexion par Discord ; 2026-12 : création de compte par Discord ---------------------------------
+  // Discord DÉJÀ lié : session sur ce compte, droits (Premium compris) inchangés. Discord NON lié : création d'un
+  // NOUVEAU compte seulement, avec l'adresse e-mail vérifiée par Discord, et jamais si un compte AETHRYON a déjà cette
+  // adresse (aucune liaison automatique à un compte existant : on s'y connecte, puis on lie Discord depuis l'espace).
 
   /** Démarre : state (32 octets, empreinte gardée 10 min) lié au jeton du navigateur (cookie posé par la route). */
   startLogin(nonce: string, retour: string): string {
@@ -270,7 +287,7 @@ export class DiscordService {
     if (this.logins.size >= MAX_PENDING_LOGINS) throw new DiscordError(503, "busy", TEXT.busy);
     const state = token32();
     this.logins.set(sha(state), { nonce: sha(nonce), retour: safeRetour(retour), expires: Date.now() + STATE_TTL_MS });
-    return this.oauth.authorizeUrl(state);
+    return this.oauth.authorizeUrl(state, "identify email");
   }
 
   /** Ce retour de Discord est-il celui d'une connexion (et non d'une liaison) ? */
@@ -281,7 +298,8 @@ export class DiscordService {
   /**
    * Retour de Discord pour une connexion. Ordre imposé : (1) state connu, non expiré, consommé (usage unique, quel que
    * soit le résultat), venu du MÊME navigateur (jeton) ; (2) seulement alors, échange du code et /users/@me ;
-   * (3) compte AETHRYON lié à ce Discord, sinon refus ; ticket d'une minute pour la création de la session.
+   * (3) compte AETHRYON lié à ce Discord ; sinon, création possible (adresse vérifiée, nouvelle, inscriptions ouvertes) ;
+   * ticket d'une minute pour la création de la session (et du compte).
    */
   async finishLogin(nonce: string | null, q: { code?: string; state?: string; error?: string }): Promise<LoginResult> {
     if (!this.oauth || !this.loginEnabled) return { ok: false, reason: "fermee" };
@@ -294,7 +312,7 @@ export class DiscordService {
     }
     if (q.error) return { ok: false, reason: q.error === "access_denied" ? "annulee" : "echec" };
     if (!q.code || !CODE_RE.test(q.code)) return { ok: false, reason: "echec" };
-    let who: { id: string } & DiscordProfile;
+    let who: DiscordIdentity;
     try {
       who = await this.oauth.identify(q.code);
     } catch (e) {
@@ -302,10 +320,7 @@ export class DiscordService {
       return { ok: false, reason: "echec" };
     }
     const link = this.linkOfDiscord(who.id);
-    if (!link) {
-      log("info", "discord login refused", { reason: "not_linked" });
-      return { ok: false, reason: "non-liee" };
-    }
+    if (!link) return this.signupTicket(who, st);
     // Profil à jour (nom, image), comme à chaque passage par Discord.
     await writeTx(this.db, () => {
       this.db.prepare("UPDATE ytc_discord_link SET discord_name = ?, discord_display = ?, discord_avatar = ? WHERE user_id = ?").run(who.name, who.display, who.avatar, link.user_id);
@@ -317,14 +332,51 @@ export class DiscordService {
     return { ok: true, ticket };
   }
 
+  /** Discord non lié : ticket de CRÉATION d'un compte, si tout le permet (vérifié de nouveau à la création). */
+  private signupTicket(who: DiscordIdentity, st: { nonce: string; retour: string }): LoginResult {
+    const refus = (reason: LoginRefusal, motif: string): LoginResult => {
+      log("info", "discord signup refused", { reason: motif });
+      return { ok: false, reason };
+    };
+    if (!who.email || !who.emailVerified) return refus("sans-email", "no_verified_email");
+    if (this.db.prepare('SELECT 1 AS x FROM "user" WHERE lower(email) = ?').get(who.email)) return refus("compte-existant", "email_taken");
+    if (this.cfg.allowedEmails.size > 0 && !this.cfg.allowedEmails.has(who.email)) return refus("invitation", "not_invited");
+    if (!getSettings(this.db).signupsOpen) return refus("inscriptions-fermees", "signups_closed");
+    this.purgeLogins();
+    const ticket = token32();
+    const name = Array.from(who.display ?? who.name.replace(/#\d{4}$/, "")).slice(0, 80).join("").trim() || "Discord";
+    this.tickets.set(sha(ticket), {
+      signup: { discordUserId: who.id, email: who.email, name, profile: { name: who.name, display: who.display, avatar: who.avatar } },
+      nonce: st.nonce, retour: st.retour, expires: Date.now() + TICKET_TTL_MS,
+    });
+    log("info", "discord signup ticket", {});
+    return { ok: true, ticket };
+  }
+
+  /** Compte tout juste créé par Discord (route /api/auth/discord-session) : liaison à ce Discord. Faux si ce Discord
+   *  vient d'être lié ailleurs (course) : l'appelant supprime alors le compte vide. */
+  async linkNewAccount(userId: string, s: DiscordSignup): Promise<boolean> {
+    try {
+      await writeTx(this.db, () => {
+        this.db.prepare("INSERT INTO ytc_discord_link (discord_user_id, user_id, discord_name, discord_display, discord_avatar, linked_at) VALUES (?, ?, ?, ?, ?, ?)")
+          .run(s.discordUserId, userId, s.profile.name, s.profile.display, s.profile.avatar, nowIso());
+      });
+    } catch (e) {
+      if (/UNIQUE|constraint/i.test(String((e as Error)?.message))) return false;
+      throw e;
+    }
+    log("info", "discord signup", { user: userId });
+    return true;
+  }
+
   /** Ticket présenté à Better Auth par le MÊME navigateur : compte et page de retour, une seule fois, 60 s. */
-  consumeTicket(ticket: string, nonce: string | null): { userId: string; retour: string } | null {
+  consumeTicket(ticket: string, nonce: string | null): TicketUse | null {
     if (!B64URL_43.test(ticket)) return null;
     const h = sha(ticket);
     const t = this.tickets.get(h);
     this.tickets.delete(h);
     if (!t || t.expires < Date.now() || !nonce || sha(nonce) !== t.nonce) return null;
-    return { userId: t.userId, retour: t.retour };
+    return t.signup ? { signup: t.signup, retour: t.retour } : { userId: t.userId!, retour: t.retour };
   }
 
   private purgeLogins(): void {
@@ -400,7 +452,7 @@ export class DiscordService {
       return q.error === "access_denied" ? "annulee" : "echec";
     }
     if (!q.code || !CODE_RE.test(q.code)) return "echec";
-    let who: { id: string } & DiscordProfile;
+    let who: DiscordIdentity;
     try {
       who = await this.oauth.identify(q.code);
     } catch (e) {

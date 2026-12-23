@@ -1,0 +1,111 @@
+/* Bandeau d'annonce (ui/Bandeau.tsx), tout en haut de la barre fixe du site.
+   Hauteur FIXE (44 px, une ligne à toute largeur ; 44 px : cibles tactiles de « Découvrir » et « Fermer ») : la place qu'il prend est réservée en haut de page par --s-bandeau,
+   posée ici avec :has() — donc juste dès le HTML pré-rendu, sans JavaScript ni décalage. Replié quand la page défile
+   (.is-defile) : la barre fixe redevient compacte ; le haut de page, lui, ne bouge pas (la barre est fixe). */
+:root:has(.s-bandeau) { --s-bandeau: 44px; }
+
+.s-bandeau {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--eg-c-thread) 55%, transparent) 0.6px, transparent 1.2px) 0 100% / 6px 3px repeat-x,
+    color-mix(in srgb, var(--eg-c-canvas) 82%, var(--eg-c-thread) 6%);
+  transition: grid-template-rows var(--eg-d-court, 180ms) var(--eg-e-out, ease-out), opacity var(--eg-d-court, 180ms) ease;
+}
+.s-bandeau-cadre {
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  width: 100%;
+  max-width: 1600px;
+  justify-self: center;
+  padding: 0 56px 0 max(16px, 4vw);
+  position: relative;
+}
+.s-bandeau-ligne {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--eg-f-ui);
+  font-size: 13px;
+  line-height: 1;
+  color: var(--eg-c-text);
+  white-space: nowrap;
+}
+.s-bandeau-pastille {
+  flex: none;
+  padding: 3px 6px 2px;
+  border: 1px solid color-mix(in srgb, var(--eg-c-thread) 70%, transparent);
+  border-radius: 3px;
+  font-family: var(--px-f);
+  font-size: var(--px-1);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--eg-c-accent-text, var(--eg-c-thread));
+}
+.s-bandeau-icone { flex: none; color: var(--eg-c-accent-text, var(--eg-c-thread)); }
+.s-bandeau-long, .s-bandeau-court { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.s-bandeau-court { display: none; }
+.s-bandeau-lien {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 2px;
+  font-weight: 600;
+  color: var(--eg-c-accent-text, var(--eg-c-thread));
+  text-decoration: none;
+}
+.s-bandeau-lien:focus-visible, .s-bandeau-fermer:focus-visible { outline: 2px solid var(--eg-c-focus, var(--eg-c-thread)); outline-offset: -2px; border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) { .s-bandeau-lien:hover { text-decoration: underline; text-underline-offset: 3px; } }
+.s-bandeau-fermer {
+  position: absolute;
+  top: 0;
+  right: max(4px, calc(4vw - 12px));
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--eg-c-text-2);
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) { .s-bandeau-fermer:hover { color: var(--eg-c-text); background: var(--eg-c-hover); } }
+
+/* La page défile : le bandeau se replie, la barre fixe redevient compacte. */
+.is-defile .s-bandeau { grid-template-rows: minmax(0, 0fr); opacity: 0; pointer-events: none; }
+.is-defile .s-bandeau-fermer { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .s-bandeau { transition: none; } }
+
+/* Téléphone : texte court, sans pastille, « Découvrir » réduit à son chevron (le mot reste lu par les lecteurs d'écran),
+   toujours sur une ligne. */
+@media (max-width: 640px) {
+  .s-bandeau-long, .s-bandeau-pastille { display: none; }
+  .s-bandeau-court { display: inline; }
+  .s-bandeau-ligne { gap: 8px; font-size: 12px; }
+  .s-bandeau-lien-texte { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .s-bandeau-lien { min-width: 44px; justify-content: center; }
+}
+@media (max-width: 380px) { .s-bandeau-icone { display: none; } }
+
+/* Place du bandeau : haut de l'accueil, liste du menu des pages intérieures. */
+.s-accueil { padding-top: calc(64px + var(--s-bandeau, 0px) + env(safe-area-inset-top)); }
+.s-tete:has(.s-bandeau):not(.is-defile) .s-tete-liste { top: calc(64px + var(--s-bandeau, 0px) + env(safe-area-inset-top)); }
+
+/* Barre de l'accueil sous 360 px (défaut trouvé le 2026-11-18, déjà présent en production) : « Forfait » chevauchait
+   « Menu ». Le bouton ne garde que son icône ; son nom reste lu par les lecteurs d'écran. */
+@media (max-width: 359.98px) {
+  .ac-pilule--forfait { width: 44px; padding: 0; justify-content: center; }
+  .ac-pilule--forfait .ac-forfait-court { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}

@@ -14,7 +14,7 @@ import { failureText, type Reply } from "../src/replies.ts";
 import { addSecret, redact } from "../src/log.ts";
 
 const IDS = { DISCORD_CLIENT_ID: "1558821698734923796", DISCORD_GUILD_ID: "1309973220362944633" };
-const SITE = "https://raccourci.malvu.fr";
+const SITE = "https://aethryon.fr";
 const DUSER = "123456789012345678";
 const SECRET = "secret-interne-du-bot-" + "x".repeat(32);
 const KEY = "ytc_" + "K".repeat(64);
@@ -26,7 +26,7 @@ test("drapeaux : liaison et conversion fermées par défaut ; conversion sans li
   const c = loadConfig(IDS);
   assert.deepEqual([c.linkEnabled, c.convertEnabled], [false, false]);
   assert.equal(c.accountUrl, "http://account-discord:3002");
-  assert.equal(c.ytapiUrl, "https://api.malvu.fr/media");
+  assert.equal(c.ytapiUrl, "https://api.aethryon.fr/media");
   const closed = { link: false, convert: false, files: false, library: false, guildConfig: false, autoEmbeds: false, preview: false, compress: false, clip: false, gif: false, tools: false };
   assert.deepEqual(featuresOf({}), closed, "toutes les fonctions fermées par défaut");
   assert.deepEqual(featuresOf({ LINK_ENABLED: "1" }), { ...closed, link: true });

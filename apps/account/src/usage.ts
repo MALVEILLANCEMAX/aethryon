@@ -47,7 +47,8 @@ export interface Policy {
   unlimitedByRole: boolean;    // illimité du seul fait du rôle admin
   baseDailyLimit: number;      // quota personnalisé, sinon quota global
   todayBonus: number;          // bonus accordés pour aujourd'hui (heure de Paris)
-  dailyLimit: number;          // base + bonus (sans effet quand `unlimited`)
+  cadeau: number;              // conversions offertes à tous aujourd'hui (CADEAU_JOURS), 0 les autres jours
+  dailyLimit: number;          // base + bonus + cadeau (sans effet quand `unlimited`)
   maxActive: number;           // jobs actifs simultanés autorisés
   resetAt: string | null;      // remise à zéro manuelle du compteur d'aujourd'hui, s'il y en a une
   plan: PlanId;                // offre appliquée (« free » tant que les offres ne sont pas actives)
@@ -165,6 +166,12 @@ export class UsageService {
     return Number(r.s);
   }
 
+  /** Cadeau du jour (Noël) : le même nombre pour tous les comptes, sans rien écrire en base ; 0 hors des jours choisis. */
+  cadeauDuJour(day = parisDay()): number {
+    const c = this.cfg.cadeau;
+    return c && c.jours.includes(day) ? c.conversions : 0;
+  }
+
   /** Règle effective, calcul pur (partagé par l'utilisateur seul et les listes). `plan` : offre effective quand les
    *  offres sont actives (null sinon) ; Free garde les réglages globaux (Control Center), Plus et Pro les leurs. */
   computePolicy(role: string | null, row: PolicyRow | null, bonus: number, st: Settings, day: string, plan: Plan | null = null): Policy {
@@ -175,8 +182,10 @@ export class UsageService {
     const tech = this.cfg.techMaxActive;
     const maxActive = unlimited ? tech : Math.max(1, Math.min(tech, row?.max_active ?? (paid ? paid.limits.maxActive : this.globalMaxActive(st))));
     const resetAt = row && row.reset_day === day ? row.reset_at : null;
+    // Un quota mis à 0 (compte ou service fermé par l'administrateur) reste à 0 : le cadeau ne rouvre rien.
+    const cadeau = unlimited || base <= 0 ? 0 : this.cadeauDuJour(day);
     return {
-      unlimited, unlimitedByRole, baseDailyLimit: base, todayBonus: bonus, dailyLimit: base + bonus, maxActive, resetAt,
+      unlimited, unlimitedByRole, baseDailyLimit: base, todayBonus: bonus, cadeau, dailyLimit: base + bonus + cadeau, maxActive, resetAt,
       plan: plan?.id ?? "free", monthlyLimit: plan && !unlimited ? plan.limits.monthly : null,
     };
   }
@@ -295,7 +304,7 @@ export class UsageService {
     if (p.unlimited) return { used, limit: null, remaining: null, unlimited: true, bonus: p.todayBonus, resetAt, ...extra };
     // Reste du jour : borné aussi par le plafond sur 30 jours (une offre payante ne dépasse jamais son mois).
     const monthLeft = month ? Math.max(0, month.limit - month.used) : Infinity;
-    return { used, limit: p.dailyLimit, remaining: Math.max(0, Math.min(p.dailyLimit - used, monthLeft)), unlimited: false, bonus: p.todayBonus, resetAt, ...extra };
+    return { used, limit: p.dailyLimit, remaining: Math.max(0, Math.min(p.dailyLimit - used, monthLeft)), unlimited: false, bonus: p.todayBonus + p.cadeau, resetAt, ...extra };
   }
 
   /** Quota du jour et règle effective, calculés ensemble (`kind` : accès qui demande, ex. « discord »). */

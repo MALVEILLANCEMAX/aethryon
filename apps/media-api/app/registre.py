@@ -30,7 +30,7 @@ FORMATS = ("mp4", "mp3", "gif", "extrait")
 # redirections (une carte ou un lien court peut mener le serveur n'importe où). Les extracteurs de listes des nouvelles
 # plateformes sont vérifiés par les essais (tests/test_plateformes.py, noms réels de yt-dlp).
 AGENTS = ("identifie",)
-AGENT_IDENTIFIE = "AETHRYON/1.0 (+https://raccourci.malvu.fr) yt-dlp"
+AGENT_IDENTIFIE = "AETHRYON/1.0 (+https://aethryon.fr) yt-dlp"
 FORBIDDEN_EXTRACTOR_NAMES = ("generic", "twitter:shortener", "facebookredirecturl", "generic:quoted-html")
 _ID_RE = re.compile(r"[a-z][a-z0-9_]{1,30}")
 _DOMAIN_RE = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+")

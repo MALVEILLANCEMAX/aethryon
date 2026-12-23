@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useDocumentTitle } from "../lib/hooks.ts";
 import { chargerSocle, majCouleurNavigateur } from "../lib/apparence.ts";
 import { Veille } from "../ui/egide/Egide.tsx";
+import { PageHeader } from "./common.tsx";
 
 export default function Apparence() {
   useDocumentTitle("Apparence");
@@ -30,12 +31,9 @@ export default function Apparence() {
 
   return (
     <div data-page-apparence="">
-      <h1 className="page-title">Apparence</h1>
-      <p className="mt-3 max-w-2xl text-lead text-ink-soft">
-        Six thèmes, et le tien. L'aperçu suit chaque réglage ; les contrastes sont vérifiés avant d'appliquer. Ton choix reste sur cet appareil.
-      </p>
+      <PageHeader title="Apparence" lead="Six thèmes, et le tien ; contrastes vérifiés. Ton choix reste sur cet appareil." />
       {!persistant && (
-        <p className="mt-4 rounded-control border border-warn bg-warn-bg px-4 py-3 text-ui text-warn" role="status">
+        <p className="es-encart mt-6" role="status">
           Ce navigateur refuse le stockage local : ton thème sera oublié à la fermeture de l'onglet.
         </p>
       )}

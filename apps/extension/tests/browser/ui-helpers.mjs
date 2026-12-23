@@ -144,9 +144,10 @@ function installMock(fixture) {
   document.addEventListener("securitypolicyviolation", (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`));
 }
 
-/** Ouvre une page de l'extension avec un faux service worker. */
-export async function openPage(ext, path, fixture, { colorScheme = "light", reducedMotion = "no-preference" } = {}) {
-  const page = await ext.context.newPage();
+/** Ouvre une page de l'extension avec un faux service worker (`page` : un onglet déjà préparé, par exemple avec
+ *  l'horloge simulée de Playwright installée avant le chargement). */
+export async function openPage(ext, path, fixture, { colorScheme = "light", reducedMotion = "no-preference", page: donnee = null } = {}) {
+  const page = donnee ?? await ext.context.newPage();
   const errors = [];
   page.on("console", (m) => { if (m.type() === "error") errors.push(m.text().slice(0, 300)); });
   page.on("pageerror", (e) => errors.push(String(e).slice(0, 300)));

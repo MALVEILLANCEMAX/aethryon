@@ -9,13 +9,13 @@
 :root {
   --at-marge: max(20px, 4vw);
   --at-max: 1440px;
-  --at-note: 14px;
+  --at-note: 15px;
   --at-texte: 17px;
   --at-phrase: clamp(20px, 1.2rem + 0.5vw, 26px);
   --at-titre: clamp(28px, 1.1rem + 1.6vw, 44px);
   --at-h2: clamp(36px, 1.6rem + 2.2vw, 60px);
   --at-affiche: clamp(52px, 1.6rem + 5.6vw, 116px);
-  --at-ecart: clamp(104px, 9vw, 168px);
+  --at-ecart: clamp(72px, 6.4vw, 112px);
 }
 
 .at-accueil { padding-top: 64px; /* la barre de navigation */ color: var(--eg-c-text); }
@@ -46,12 +46,6 @@
 .ap-scene { grid-column: 7 / span 6; min-width: 0; }
 .ap-panneau { display: grid; gap: 28px; }
 .ap-panneau[hidden] { display: none; }
-.ap-maquette { display: grid; place-items: center; min-height: 360px; padding: 32px; border-radius: var(--eg-r-sheet); background: var(--eg-c-surface); overflow: hidden; }
-[data-ui].ap-maquette .mq { zoom: 1.15; }
-/* Sur l'accueil, les fragments parlent la police du texte (pas de chasse fixe hors code) et l'image de la vidéo est un
-   aplat : la maquette montre l'interface, pas un effet. */
-[data-ui].ap-maquette :is(.eg-etiquette, .mq-tc, .mq-adresse, .mq-clip, .mq-dc-salon, .mq-fichier) { font-family: var(--eg-f-ui); letter-spacing: 0; }
-[data-ui].ap-maquette .mq-video { background: color-mix(in srgb, var(--eg-c-accent) 14%, var(--eg-c-sunken)); }
 .ap-info { display: grid; gap: 12px; max-width: 52ch; }
 .ap-titre { font-size: var(--at-texte); font-weight: 600; color: var(--eg-c-text); }
 .ap-statut { font-weight: 500; color: var(--eg-c-text-2); }
@@ -63,36 +57,65 @@
 @media (hover: hover) and (pointer: fine) { @supports not (-webkit-touch-callout: none) { .ap-info .pt-qr[data-device="desktop"] { display: flex; } } }
 .ap-info .pt-qr p { font-size: var(--at-note); color: var(--eg-c-text-2); }
 
-/* ---- 4. Ce qui marche aujourd'hui : les noms en une phrase, le reste replié ------------------------------------ */
-.pf-noms { max-width: 34ch; margin-top: 28px; font-family: var(--eg-f-display); font-size: var(--at-phrase) !important; line-height: 1.3 !important; color: var(--eg-c-text); text-wrap: balance; }
-.pf-formats { max-width: 52ch; margin-top: 16px; color: var(--eg-c-text); }
-/* Le détail : une tuile pleine. Dedans, la référence complète (onglets, plateformes, raisons), sans filet ni étiquette
-   cerclée : des pas de ton, et rien sous 14 px. */
-.pf .rg-autres { margin-top: 40px; max-width: 1080px; border: 0; border-radius: var(--eg-r-sheet); background: var(--eg-c-surface); }
-.pf .rg-autres > summary { min-height: 64px; padding: 0 24px; border-radius: var(--eg-r-sheet); font-size: var(--at-texte); font-weight: 600; color: var(--eg-c-text); }
-.pf .rg-autres > summary:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
-.pf .rg-autres > :not(summary) { margin: 0 24px 24px; }
-.pf .rg-autres:not([open]) > :not(summary) { display: none; } /* fermé : rien à mesurer ni à parcourir */
-.pf .rg { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: 8px; border: 0; border-radius: 0; background: none; overflow: visible; }
-.pf .rg-pf, .pf .rg-pf:nth-child(n) { grid-column: auto; padding: 18px 20px; border-radius: var(--eg-r-panel); background: var(--eg-c-canvas); }
-.pf .rg-nom { font-size: var(--at-phrase); }
-.pf :is(.rg-fmts, .s-fmts) { gap: 4px 14px; }
-.pf :is(.eg-etiquette, .s-fmt) { height: auto; padding: 0; border: 0; border-radius: 0; background: none; font-family: inherit; font-size: var(--at-note); font-weight: 500; color: var(--eg-c-text); }
-.pf :is(.eg-etiquette, .s-fmt).is-off { color: var(--eg-c-text-2); }
-.pf .s-catalogue { gap: 16px; }
-.pf .s-onglets { flex-wrap: wrap; gap: 4px; padding: 4px; border: 0; border-radius: var(--eg-r-control); background: var(--eg-c-canvas); overflow: visible; }
-.pf .s-onglets [role="tab"] { min-height: 44px; border-radius: calc(var(--eg-r-control) - 2px); font-size: var(--at-note); }
-.pf .s-onglets [role="tab"][aria-selected="true"] { background: var(--eg-c-raised); }
-.pf .s-onglets [role="tab"][aria-selected="true"]::after { content: none; }
-.pf .s-onglets .eg-mono { font-family: inherit; font-size: var(--at-note); }
-.pf .s-legende { gap: 6px 18px; }
-.pf .s-etat-pf { font-size: var(--at-note); }
-.pf .s-pf { border: 0; padding: 14px 16px; background: var(--eg-c-canvas); }
-.pf .s-pf-ico { background: var(--eg-c-surface); }
-.pf .s-pf-nom b { font-size: var(--at-texte); }
-.pf .s-pf-raison { font-size: var(--at-note); line-height: 1.5; }
-.pf .s-pfs-cat h3 { font-size: var(--at-texte); }
-.pf .s-pf-note { margin-top: 16px; font-size: var(--at-note); color: var(--eg-c-text-2); }
+/* ---- 4. Face aux autres : le comparatif (landing/egide/Comparatif.tsx, 2026-11-18) --------------------------------- */
+/* Deux vrais tableaux, un par besoin. Filets d'un pixel entre les lignes, aucune ombre ; notre colonne : une teinte d'or
+   légère, sans bordure ; les états en pixel (oui, en partie, non : « le pixel informe », docs/DESIGN.md §P), les
+   fonctions en icônes Phosphor épaisses. Le second tableau garde la largeur des colonnes du premier : notre colonne est
+   à la même place. Sur téléphone, chaque tableau défile dans son cadre, de bord à bord, la colonne des fonctions collée. */
+.cmp-date { display: inline-flex; align-items: center; gap: 10px; margin-top: 18px; font-family: var(--px-f); font-size: var(--px-1) !important; line-height: 1 !important;
+  letter-spacing: .06em; color: var(--eg-c-text-2); -webkit-font-smoothing: none; font-kerning: none; }
+.cmp-groupe { max-width: 1200px; margin-top: 48px; }
+.cmp-groupe + .cmp-groupe { margin-top: 56px; }
+.cmp-defile { position: relative; /* bloc conteneur des textes masqués (.eg-vh) : rognés par le cadre, ils ne débordent pas de la page */
+  overflow-x: auto; overscroll-behavior-x: contain; border-radius: var(--eg-r-panel);
+  scrollbar-width: thin; scrollbar-color: var(--eg-c-line-strong) transparent; }
+.cmp-defile:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 4px; }
+.cmp-table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--at-note); line-height: 1.45; color: var(--eg-c-text-2); }
+.cmp-table[data-comparatif="silences"] { width: 62%; }
+.cmp-col-fonction { width: 24%; }
+.cmp-col-produit { width: 19%; }
+.cmp-table[data-comparatif="silences"] .cmp-col-fonction { width: 38.7%; } /* 24 % du premier tableau */
+.cmp-table[data-comparatif="silences"] .cmp-col-produit { width: 30.65%; } /* 19 % */
+.cmp-legende { margin-bottom: 16px; font-size: var(--at-texte); font-weight: 600; line-height: 1.35; color: var(--eg-c-text); }
+.cmp-table :is(th, td) { padding: 16px; text-align: left; vertical-align: middle; font-weight: 400; }
+.cmp-table tbody :is(th, td) { border-top: 1px solid var(--eg-c-line); }
+.cmp-table thead th { padding-block: 20px 16px; vertical-align: bottom; font-weight: 600; line-height: 1.3; color: var(--eg-c-text); }
+.cmp-table tbody th { font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--eg-c-text); }
+.cmp-fonction { display: flex; align-items: center; gap: 12px; }
+.cmp-fonction .eg-i { flex: none; width: 20px; height: 20px; color: var(--eg-c-text-3); }
+.cmp-cellule { display: flex; align-items: flex-start; gap: 10px; }
+.cmp-texte { min-width: 0; }
+/* Les états : un carré de la signature = 2 px ; le oui à la couleur du texte (en or dans notre colonne), le « en partie »
+   plus doux, le non à peine marqué. */
+.cmp-marque-etat { flex: none; margin-top: 2px; fill: currentColor; }
+[data-etat="oui"] > .cmp-cellule > .cmp-marque-etat { color: var(--eg-c-text); }
+.cmp-nous[data-etat="oui"] > .cmp-cellule > .cmp-marque-etat { color: var(--eg-c-accent); }
+[data-etat="partiel"] > .cmp-cellule > .cmp-marque-etat { color: var(--eg-c-text-2); }
+[data-etat="non"] > .cmp-cellule > .cmp-marque-etat { color: var(--eg-c-text-3); }
+.cmp-badge { flex: none; vertical-align: 0; }
+/* Notre colonne : une teinte d'or légère, de l'en-tête à l'action ; son texte un pas plus clair. */
+.cmp-table .cmp-nous { background: color-mix(in srgb, var(--eg-c-accent) 7%, transparent); color: var(--eg-c-text); }
+.cmp-table thead .cmp-nous { border-radius: 14px 14px 0 0; }
+.cmp-table tfoot .cmp-nous { border-radius: 0 0 14px 14px; }
+.cmp-nom-nous { display: grid; justify-items: start; gap: 8px; }
+.cmp-marque { display: inline-flex; align-items: center; gap: 8px; font-family: var(--px-f); font-size: var(--px-1); line-height: 1; font-weight: 400; letter-spacing: .3em;
+  text-transform: uppercase; color: var(--eg-c-accent-text); -webkit-font-smoothing: none; font-kerning: none; }
+.cmp-marque::before { content: ""; flex: none; width: var(--px-u); height: var(--px-u); background: var(--eg-c-accent); }
+.cmp-suite { font-weight: 600; color: var(--eg-c-text); }
+.cmp-prix { display: block; font-family: var(--eg-f-display); font-weight: var(--eg-f-display-w); font-size: 28px; line-height: 1; letter-spacing: var(--eg-f-display-ls);
+  color: var(--eg-c-text); white-space: nowrap; }
+.cmp-offre, .cmp-detail { display: block; font-size: 13px; line-height: 1.4; }
+.cmp-offre { margin-top: 8px; color: var(--eg-c-text-2); }
+.cmp-detail { margin-top: 2px; color: var(--eg-c-text-2); }
+.cmp-nous .cmp-offre { color: var(--eg-c-text); }
+.cmp-nous .cmp-detail { color: var(--eg-c-text-2); }
+.cmp-ligne-action td { padding-block: 4px 20px; }
+.cmp .ac-bouton { text-decoration-line: none !important; } /* le soulignement des liens de l'accueil (.at-accueil a) ne vaut pas pour un bouton */
+.cmp-notes { display: grid; gap: 4px; max-width: 76ch; margin-top: 28px; }
+.cmp-notes p { font-size: var(--at-note); line-height: 1.55; color: var(--eg-c-text-2); }
+.cmp-lien { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: var(--eg-c-text); }
+.cmp-lien:hover { color: var(--eg-c-accent-text); }
+.cmp-lien .cmp-lien-ico { display: inline-block; margin-left: 4px; vertical-align: -3px; } /* la flèche suit le dernier mot, même sur deux lignes */
 
 /* ---- 5. Tarifs : le prix en grand, le sceau posé à côté ---------------------------------------------------------- */
 .px { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 24px; row-gap: 40px; align-items: start; }
@@ -146,8 +169,11 @@
 .pd-etat .eg-pastille { height: auto; padding: 0; border: 0; background: none; font-size: var(--at-note); }
 .pd-soutien { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--at-texte); font-weight: 600; color: var(--eg-c-text); }
 .pd-soutien:hover { color: var(--eg-c-accent-text); }
-.pd-nom { grid-column: 1 / -1; display: grid; place-items: center; min-height: clamp(120px, 14vw, 220px); background: var(--eg-c-surface); color: color-mix(in srgb, var(--eg-c-text) 82%, transparent); overflow: hidden; }
-.pd-nom span { font-family: var(--eg-f-marque, var(--eg-f-display)); font-size: clamp(40px, 8.4vw, 136px); line-height: 1; letter-spacing: .12em; padding-left: .12em; }
+/* La dernière tuile : un relief de points seul (ui/pied/ChampPied.tsx), des points ivoire peu contrastés qui montent du
+   bas et se fondent vers le bord ; au survol et au clic, des caractères en or (l'or marque l'action). */
+.pd-relief { position: relative; grid-column: 1 / -1; min-height: clamp(180px, 18vw, 260px); padding: 0; background: var(--eg-c-surface); overflow: hidden; -webkit-user-select: none; user-select: none; }
+.pd-champ { position: absolute; inset: 0; display: block; width: 100%; height: 100%; color: color-mix(in srgb, var(--eg-c-text) 26%, var(--eg-c-surface)); accent-color: var(--eg-c-accent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 68%, transparent); mask-image: linear-gradient(to bottom, #000 68%, transparent); }
 .pd-devise .pd-action { justify-self: start; margin: 4px 0 2px; }
 .pd-marques { max-width: 72ch; margin: 24px 0 0; padding-inline: 24px; font-size: var(--at-note) !important; line-height: 1.5; color: var(--eg-c-text-2); text-align: left; }
 
@@ -157,17 +183,14 @@
 .s-tete-d .eg-btn--secondaire { border-color: transparent; background: var(--eg-c-raised); }
 
 /* Première visite : tant que le panneau du cookie est ouvert, la fin de la page remonte au-dessus de lui. */
-body:has(.cookie-panel) .pd { padding-bottom: 200px; }
-@media (max-width: 480px) { body:has(.cookie-panel) .pd { padding-bottom: 240px; } }
+body:has(.cookie-panel) .pd { padding-bottom: 150px; }
+@media (max-width: 480px) { body:has(.cookie-panel) .pd { padding-bottom: 160px; } }
 
 /* ---- Tablette et téléphone ------------------------------------------------------------------------------------- */
 @media (max-width: 1023.98px) {
   .ap-index { grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 16px; }
   .ap-nom { font-size: var(--at-phrase); min-height: 56px; gap: 12px; }
-  .ap-nom > :first-child { width: 32px; height: 32px; }
   .ap-scene { grid-column: 1 / -1; }
-  .ap-maquette { min-height: 260px; padding: 20px; }
-  [data-ui].ap-maquette .mq { zoom: 1; }
   /* Une colonne : le titre, la phrase, l'offre gratuite ; la ligne Premium ensuite, en note. */
   .px { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
   .px-texte { display: contents; }
@@ -177,7 +200,42 @@ body:has(.cookie-panel) .pd { padding-bottom: 200px; }
   .fq-tete { grid-column: 1 / -1; position: static; }
   .fq-liste { grid-column: 1 / -1; }
   .pd-devise, .pd-liens, .pd-etat { grid-column: 1 / -1; }
-  .pd-nom { grid-column: 1 / -1; }
+  .pd-relief { grid-column: 1 / -1; }
+}
+/* Le comparatif sur tablette (760 à 1023 px) : cinq colonnes égales pour le premier tableau ; le second prend toute la
+   largeur (deux produits). */
+@media (min-width: 760px) and (max-width: 1023.98px) {
+  .cmp-table :is(th, td) { padding: 14px 12px; }
+  .cmp-table[data-comparatif="telecharger"] :is(.cmp-col-fonction, .cmp-col-produit) { width: 20%; }
+  .cmp-table[data-comparatif="silences"] { width: 100%; }
+  .cmp-table[data-comparatif="silences"] .cmp-col-fonction { width: 28%; }
+  .cmp-table[data-comparatif="silences"] .cmp-col-produit { width: 36%; }
+}
+/* Sous 760 px : chaque cadre va de bord à bord. Le premier tableau défile (largeurs fixes, notre colonne un peu plus
+   large pour son action, la colonne des fonctions collée à gauche sur le fond de la page) ; le second tient dans l'écran
+   dès 375 px, les deux produits côte à côte, et défile à son tour en dessous. */
+@media (max-width: 759.98px) {
+  .cmp-defile { margin-inline: calc(-1 * var(--at-marge)); padding-inline: var(--at-marge); border-radius: 0; }
+  .cmp-defile:focus-visible { outline-offset: -2px; }
+  .cmp-table { font-size: 13px; }
+  .cmp-table :is(th, td) { padding: 14px 10px; }
+  .cmp-table tbody th { font-size: 14px; }
+  .cmp-fonction { flex-direction: column; align-items: flex-start; gap: 6px; }
+  .cmp-fonction .eg-i { width: 18px; height: 18px; }
+  .cmp-cellule { gap: 8px; }
+  [data-etat="beta"] > .cmp-cellule { flex-direction: column; gap: 6px; } /* le badge au-dessus : le texte garde toute la largeur */
+  .cmp-prix { font-size: 24px; }
+  .cmp .ac-bouton { padding: 0 14px; }
+  /* Collée au bord de l'écran : l'écart du collage se compte depuis le bord intérieur du cadre (son rembourrage), d'où
+     le décalage négatif ; sinon le contenu défilerait visible dans la marge, à gauche de la colonne. */
+  .cmp-table :is(tbody th, .cmp-coin) { position: sticky; left: calc(-1 * var(--at-marge)); z-index: 1; background: var(--eg-c-canvas); }
+  .cmp-table[data-comparatif="telecharger"] { width: 724px; } /* 120 + 160 + 3 × 148 */
+  .cmp-table[data-comparatif="telecharger"] .cmp-col-fonction { width: 120px; }
+  .cmp-table[data-comparatif="telecharger"] .cmp-col-produit { width: 148px; }
+  .cmp-table[data-comparatif="telecharger"] .cmp-col-produit:nth-child(2) { width: 160px; }
+  .cmp-table[data-comparatif="silences"] { width: 100%; min-width: 330px; }
+  .cmp-table[data-comparatif="silences"] .cmp-col-fonction { width: 30%; }
+  .cmp-table[data-comparatif="silences"] .cmp-col-produit { width: 35%; }
 }
 @media (max-width: 559.98px) {
   :root { --at-marge: 20px; }

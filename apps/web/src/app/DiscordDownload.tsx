@@ -7,7 +7,7 @@ import { Link, useLocation } from "react-router";
 import { useDocumentTitle } from "../lib/hooks.ts";
 import { Alert } from "../ui/Alert.tsx";
 import { ButtonLink } from "../ui/Button.tsx";
-import { TuileProduit } from "../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../ui/brand/IconeProduit.tsx";
 import { Faits, Frontispice } from "../ui/passage/Passage.tsx";
 
 const link = "text-gold-text underline decoration-gold/50 underline-offset-4 transition-colors hover:decoration-gold-text";
@@ -30,7 +30,7 @@ export default function DiscordDownload() {
   const e = DOWNLOAD_ERRORS[code];
   return (
     <div className="container-site min-h-[60svh] pb-24 pt-28 sm:pt-32" data-telechargement={e ? code : "aucune"}>
-      <Frontispice embleme={<TuileProduit produit="discord" size={72} />} titre="Téléchargement"
+      <Frontispice embleme={<IconeProduit produit="discord" size={72} />} titre="Téléchargement"
         ligne="Les fichiers convertis depuis Discord se téléchargent avec le bouton « Télécharger » du message du bot." />
       {e && (
         <Alert tone={e.tone} title={e.title} className="mt-8 max-w-2xl">

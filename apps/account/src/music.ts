@@ -5,7 +5,7 @@
 //   l'autorise ; seul /api/cloud/* reste réservé à l'administrateur. La sauvegarde Cloud d'un import est décidée par
 //   ytapi et account (administrateur seulement), jamais par ce relais.
 // - Moindre privilège : la clé « desktop » ouvre ICI une liste FERMÉE de routes (MUSIC_ROUTES) ; elle reste refusée par
-//   /internal/v1/authorize (pas de conversions) et par /api/outils/*. Aucune autre clé (extension, Premiere, raccourci)
+//   /api/outils/* (et, depuis la 3.8.1, ouvre les conversions d'ytapi avec les quotas du compte : internal.ts). Aucune autre clé (extension, Premiere, raccourci)
 //   n'est acceptée en Bearer ici.
 // - ytapi reçoit la clé « outils » du compte (en mémoire, 15 min, outils.ts) : la clé « desktop » ne quitte jamais account.
 // - Les adresses d'ytapi ne sortent pas : `fichier.url` et la requête de l'action `importer` sont réécrites vers /api/music.

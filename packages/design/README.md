@@ -2,7 +2,7 @@
 
 **Égide** is the shared design foundation of AETHRYON: design tokens, the theme engine, the CSS layers, the icon set,
 the master owl and a few framework-free DOM components. It is one source for the website (`apps/web`, React 19), AETHRYON
-Desktop (`apps/desktop`, Tauri + React 18) and the browser extension (`apps/extension`, esbuild, Shadow DOM), and later
+Desktop up to version 2 (`apps/desktop`, Tauri + React 18) and the browser extension (`apps/extension`, esbuild, Shadow DOM), and later
 for the Premiere panel and mobile apps (`genere/tokens.json`).
 
 TypeScript + CSS, **no framework and no runtime dependency**. Code comments and user-facing messages are in French,
@@ -61,8 +61,8 @@ To change anything: edit `src/` or `css/`, run `node scripts/build.mjs --sync`, 
   `apps/web/src/egide` (made by `--sync`, verified by `--check`). Entry point: `apps/web/src/lib/egide.ts`;
   `src/main.tsx` imports `./egide/genere/egide.css` after `styles.css`; `vite.config.ts` emits `theme-boot.js` as a
   hashed asset at the top of `<head>`, and `scripts/check-dist.mjs` verifies it in every pre-rendered page.
-- **Desktop** (`apps/desktop`): no copy. `src/lib/egide.ts` re-exports `packages/design/src/index.ts` through a
-  relative path, `main.tsx` imports `genere/egide.css`, and `vite.config.ts` allows `packages/design` in `server.fs.allow`.
+- **Desktop** (`apps/desktop`): since version 3 the application no longer imports this package. Its colours, the same as
+  the website, live in `apps/desktop/src/pixel/jetons.css`, and all its drawing in `apps/desktop/src/pixel/`.
 - **Extension** (`apps/extension`): `src/shared/egide.ts` re-exports the package (esbuild, `tsc` and `node --test`
   resolve the relative path); `scripts/build.mjs` copies `genere/egide.css`, `fonts/` and the owl into `dist/egide/`.
   The injected menu uses a **closed** Shadow DOM root with an adopted stylesheet (accepted by strict page CSPs).

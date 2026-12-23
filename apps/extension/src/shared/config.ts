@@ -30,7 +30,7 @@ export const TOOLS_URL = `${SITE_BASE}/outils`;
 export const DOWNLOAD_PAGE_URL = `${SITE_BASE}/extension`;
 /**
  * Fichier public qui annonce la dernière version (docs/EXTENSION.md §8). Production :
- * https://raccourci.malvu.fr/downloads/extension/latest.json ; build de développement : la pile de test
+ * https://aethryon.fr/downloads/extension/latest.json ; build de développement : la pile de test
  * (AETHRYON_UPDATE_URL à la construction). Jamais modifiable à l'exécution.
  */
 export const UPDATE_URL = __UPDATE_URL__;

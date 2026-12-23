@@ -14,6 +14,7 @@ import type { ToolsJob, ToolsLimits } from "./api.ts";
 import { TOOL_ORDER, type Tool } from "./edit.ts";
 import { Intake, type IntakeHandle } from "./Intake.tsx";
 import { IconUpload } from "./icons.tsx";
+import { Lot } from "./Lot.tsx";
 import { Icone, type NomIcone } from "../ui/egide/Egide.tsx";
 import { Recents } from "./Recents.tsx";
 
@@ -34,6 +35,8 @@ export default function OutilsPage() {
   const intake = useRef<IntakeHandle>(null);
   const [tool, setTool] = useState<Tool | null>(null);
   const [dragging, setDragging] = useState(false);
+  /** La boîte de dépôt est-elle à l'écran quand le glisser commence ? Sinon, le voile plein écran prend le relais. */
+  const [boiteVue, setBoiteVue] = useState(true);
   const depth = useRef(0);
   const enter = (i: number) => (calm ? {} : {
     initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: DUR.reveal, ease: EASE.soft, delay: 0.05 + i * 0.08 },
@@ -42,7 +45,15 @@ export default function OutilsPage() {
   // Glisser-déposer n'importe où sur la page.
   useEffect(() => {
     const has = (e: globalThis.DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes("Files");
-    const onEnter = (e: globalThis.DragEvent) => { if (!has(e)) return; depth.current += 1; setDragging(true); };
+    const onEnter = (e: globalThis.DragEvent) => {
+      if (!has(e)) return;
+      if (!depth.current) {
+        const r = document.querySelector("[data-upl-zone]")?.getBoundingClientRect();
+        setBoiteVue(!!r && r.bottom > 0 && r.top < window.innerHeight);
+      }
+      depth.current += 1;
+      setDragging(true);
+    };
     const onLeave = (e: globalThis.DragEvent) => { if (!has(e)) return; depth.current = Math.max(0, depth.current - 1); if (!depth.current) setDragging(false); };
     const onOver = (e: globalThis.DragEvent) => { if (has(e)) e.preventDefault(); };
     const onDrop = (e: globalThis.DragEvent) => {
@@ -79,26 +90,25 @@ export default function OutilsPage() {
   return (
     <>
       <section aria-labelledby="outils-titre" className="hero-night outils-hero -mt-px pb-16 pt-28 sm:pb-20 sm:pt-36" data-outils-hero="">
-        <span aria-hidden className="hero-cross left-[10%] top-[24%] hidden sm:block" />
-        <span aria-hidden className="hero-cross right-[12%] top-[16%] hidden sm:block" />
-        <span aria-hidden className="hero-cross bottom-[22%] right-[18%] hidden md:block" />
         <div className="container-site relative flex flex-col items-center text-center">
-          <motion.p {...enter(0)} className="outils-mark">AETHRYON <span aria-hidden="true">/</span> Tools</motion.p>
-          <motion.h1 {...enter(1)} id="outils-titre" className="mt-6 font-display text-[clamp(2.7rem,1.5rem+5vw,5.6rem)] leading-[0.98] tracking-[-0.025em] text-fg">
-            <span className="block">Un lien.</span>
-            <span className="block">Toutes les possibilités.</span>
+          {/* Le nom, en pixel : la signature de l'accueil (Pixel Atelier, docs/DESIGN.md §P). */}
+          <motion.p {...enter(0)} className="outils-enseigne">AETHRYON <span>TOOLS</span></motion.p>
+          <motion.h1 {...enter(1)} id="outils-titre" className="outils-titre">
+            <span>Un lien.</span>{" "}
+            <span>Toutes les possibilités.</span>
           </motion.h1>
-          <motion.p {...enter(2)} className="mt-6 max-w-[36rem] text-[17px] leading-relaxed text-fg-2 sm:text-lead">
+          <motion.p {...enter(2)} className="outils-phrase">
             Depuis un lien YouTube, TikTok ou X, ou un fichier.
           </motion.p>
-          <motion.div {...enter(3)} id="entree" className="relative mt-10 w-full max-w-[760px] text-left">
+          <motion.div {...enter(3)} id="entree" className="outils-entree relative">
             {tool && (
               <p className="outils-chosen">Outil choisi&nbsp;: <b>{TOOL_TEXT[tool].name}</b> <button type="button" className="outils-chosen-x" onClick={() => setTool(null)}>changer</button></p>
             )}
-            <Intake ref={intake} tool={tool} limits={limits} remaining={remaining} />
+            <Intake ref={intake} tool={tool} limits={limits} remaining={remaining} near={dragging} />
+            <Lot signedIn={signedIn} remaining={remaining} onFini={() => void media.reload()} />
           </motion.div>
         </div>
-        {dragging && (
+        {dragging && !boiteVue && (
           <div className="outils-drop" aria-hidden="true">
             <span className="outils-drop-box"><IconUpload size={30} /><span>Lâche ton fichier pour l'ouvrir dans l'éditeur</span></span>
           </div>
@@ -137,7 +147,7 @@ export default function OutilsPage() {
             <li><IconShield size={24} duo /><p><b>À toi seul.</b> N'importe que ce que tu as le droit d'utiliser.</p></li>
             <li><IconBolt size={24} duo /><p><b>Sans service tiers.</b> Aperçu dans ton navigateur, export chez AETHRYON.</p></li>
           </ul>
-          <p className="outils-limits">Fichiers jusqu'à {limits?.maxUploadMb ? `${limits.maxUploadMb >= 1024 ? `${limits.maxUploadMb / 1024} Go` : `${limits.maxUploadMb} Mo`}` : "1 Go"} et {Math.round((limits?.maxDurationS ?? 3600) / 60)}&nbsp;min · vidéo exportée jusqu'à {Math.round((limits?.videoMaxS ?? 900) / 60)}&nbsp;min · GIF {limits?.gifMaxS ?? 30}&nbsp;s · MP4, MOV, WebM, MKV, MP3, M4A, WAV, OGG, FLAC. <Link to="/aide" className="underline decoration-line-strong underline-offset-4 hover:decoration-ink">Aide</Link></p>
+          <p className="outils-limits">Fichiers jusqu'à {limits?.maxUploadMb ? `${limits.maxUploadMb >= 1024 ? `${limits.maxUploadMb / 1024} Go` : `${limits.maxUploadMb} Mo`}` : "1 Go"} et {Math.round((limits?.maxDurationS ?? 3600) / 60)}&nbsp;min · vidéo exportée jusqu'à {Math.round((limits?.videoMaxS ?? 900) / 60)}&nbsp;min · GIF {limits?.gifMaxS ?? 30}&nbsp;s · MP4, MOV, WebM, MKV, MP3, M4A, WAV, OGG, FLAC. <Link to="/aide" className="relative underline before:absolute before:-inset-x-2 before:-inset-y-3 before:content-[''] decoration-line-strong underline-offset-4 hover:decoration-ink">Aide</Link></p>
         </div>
       </section>
     </>

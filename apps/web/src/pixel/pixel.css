@@ -1,0 +1,107 @@
+/* AETHRYON — « Pixel Atelier » (direction validée par le propriétaire le 2026-11-17 ; docs/DESIGN.md §P).
+   La couche de marque du site, posée sur le socle Égide sans le modifier : les polices, quelques jetons, et les petits
+   éléments en pixel. Les couleurs, les rayons et le mouvement restent ceux d'Égide (les six thèmes suivent).
+
+   Typographie (comparaisons sur la vraie page) :
+     - titres            Bricolage Grotesque (Atelier Triay, OFL), coupe d'AFFICHE (axe de taille optique : le dessin
+                         s'affine avec la taille), graisse 420 : moderne et reconnaissable, aussi calme que Marcellus ;
+     - interface, texte  Geist (OFL) : neutre, très lisible sur téléphone, cousin de Geist Mono déjà en place ;
+     - données           Geist Mono (socle) ;
+     - pixel             Departure Mono (Helena Zhang, OFL) : RÉSERVÉE aux petits éléments de personnalité — le nom,
+                         les badges, les légendes des démonstrations. Jamais un paragraphe.
+   Departure Mono est dessinée sur une grille de 11 px : elle n'est nette qu'à 11 ou 22 px (--px-1, --px-2).
+
+   Règle de la signature : le POINT décore (ailes, coutures), le PIXEL informe (état, choix, étape, progression, icônes).
+
+   Ces règles ne sont dans aucune couche (@layer) : elles l'emportent sur le socle et sur les utilitaires, qui sont tous
+   rangés dans des couches. */
+
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("./fonts/bricolage-grotesque-latin-opsz-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Geist";
+  src: url("./fonts/geist-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Departure Mono";
+  src: url("./fonts/departure-mono-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+/* Polices de secours ajustées aux mesures des vraies (chasse moyenne, hauteurs ; fontTools, sur les fichiers ci-dessus) :
+   quand la police arrive, le texte déjà affiché garde sa largeur et sa hauteur de ligne, la page ne bouge pas. */
+@font-face {
+  font-family: "Bricolage secours";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 101.7%;
+  ascent-override: 91.4%;
+  descent-override: 26.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Geist secours";
+  src: local("Arial"), local("Helvetica Neue"), local("Liberation Sans"), local("Roboto");
+  size-adjust: 104.6%;
+  ascent-override: 96.1%;
+  descent-override: 28.2%;
+  line-gap-override: 0%;
+}
+
+:root, [data-eg-theme] {
+  --eg-f-ui: "Geist", "Geist secours", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --eg-f-display: "Bricolage Grotesque", "Bricolage secours", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --eg-f-display-w: 420;
+  --eg-f-display-ls: -0.01em;
+  /* le nom « AETHRYON » : en pixel, c'est la signature */
+  --eg-f-marque: var(--px-f);
+  --px-f: "Departure Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --px-1: 11px;
+  --px-2: 22px;
+  /* le pixel de la signature : un carré de 3 px, comme un point de la chouette */
+  --px-u: 3px;
+}
+/* Thème Minimal et typographie « Sobre » (choix de l'utilisateur dans Apparence) : les titres prennent la police du texte. */
+[data-eg-theme="minimal"] { --eg-f-display: var(--eg-f-ui); --eg-f-display-w: 600; --eg-f-display-ls: -0.025em; }
+[data-eg-typo="egide"], [data-eg-typo="lecture"] {
+  --eg-f-display: "Bricolage Grotesque", "Bricolage secours", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --eg-f-display-w: 420;
+  --eg-f-display-ls: -0.01em;
+}
+[data-eg-typo="sobre"] { --eg-f-display: var(--eg-f-ui); --eg-f-display-w: 600; --eg-f-display-ls: -0.025em; }
+
+/* Le nom, partout où il est écrit en lettres (barre des pages, panneau du menu, espace, maquettes) : en pixel, à 11 px. */
+.eg-marque, .es-marque, .ac-panneau-marque, .mq-marque { font-family: var(--px-f); font-size: var(--px-1); line-height: 1; font-weight: 400;
+  letter-spacing: .3em; text-transform: uppercase; -webkit-font-smoothing: none; font-kerning: none; }
+
+/* ---- Le texte en pixel (classes .pix : la classe px est déjà celle de la section Tarifs) ------------------------------------------------------------------------------------------- */
+/* Toujours à une taille nette, sans lissage : les bords restent ceux de la grille. */
+.pix { font-family: var(--px-f); font-size: var(--px-1); line-height: 1.4545; font-weight: 400; letter-spacing: 0.04em;
+  -webkit-font-smoothing: none; text-rendering: optimizeSpeed; font-kerning: none; font-variant-ligatures: none; font-feature-settings: normal; }
+.pix--capitales { text-transform: uppercase; letter-spacing: 0.12em; }
+.pix--2 { font-size: var(--px-2); line-height: 1.0909; letter-spacing: 0; }
+
+/* Badge : l'état d'un produit (« Bêta », « En développement »), une étape. Un liseré, pas d'aplat. */
+.pix-badge { display: inline-flex; align-items: center; gap: 6px; height: 20px; padding: 0 7px; border-radius: 4px; vertical-align: 0.2em;
+  border: 1px solid color-mix(in srgb, var(--eg-c-accent) 42%, var(--eg-c-line)); color: var(--eg-c-accent-text);
+  font-family: var(--px-f); font-size: var(--px-1); line-height: 1; font-weight: 400; letter-spacing: 0.06em; white-space: nowrap;
+  -webkit-font-smoothing: none; font-kerning: none; }
+.pix-badge[data-ton="calme"] { border-color: var(--eg-c-line-strong); color: var(--eg-c-text-2); }
+
+/* Le pixel seul : un carré net, la plus petite marque d'AETHRYON (puce, témoin, tête de ligne). */
+.pix-point { display: inline-block; flex: none; width: var(--px-u); height: var(--px-u); background: currentColor; }
+.pix-point[data-ton="or"] { background: var(--eg-c-accent); }
+
+/* ---- Icônes des produits (ui/brand/IconeProduit.tsx) : la forme à la couleur du texte, le détail en or ---------- */
+.icone-produit { display: inline-block; flex: none; vertical-align: middle; overflow: visible; }
+.icone-produit .ip-forme { fill: currentColor; }
+.icone-produit .ip-demi { fill: currentColor; fill-opacity: .45; }
+.icone-produit .ip-or { fill: var(--eg-c-accent); }

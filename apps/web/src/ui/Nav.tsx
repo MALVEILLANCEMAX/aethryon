@@ -17,9 +17,12 @@ import { GITHUB_PUBLIC, GITHUB_URL } from "../lib/github.ts";
 import { GithubMark } from "./brand/GithubMark.tsx";
 import { useT } from "../i18n/accueil.ts";
 import { PREMIUM_PAGE } from "../lib/offres.ts";
+import { Bandeau } from "./Bandeau.tsx";
+import { choisirNoel, useNoel } from "../lib/noel.ts";
+import { PastilleNoel } from "../noel/PastilleNoel.tsx";
 
-// Pages intérieures : trois liens vers les sections de l'accueil et l'aide. L'accueil lui-même (2026-10-29) a une barre
-// minimale : « Menu » (le panneau latéral), le thème, le compte.
+// Pages intérieures : trois liens vers les sections de l'accueil et l'aide. L'accueil lui-même (2026-10-29) et l'espace
+// personnel (2026-11-03) ont une barre minimale : « Menu » (le panneau latéral), le thème, le compte.
 const LIENS = [
   { to: "/#applications", label: "Applications", section: "applications" },
   { to: "/#tarifs", label: TARIFS_LABEL, section: "tarifs" },
@@ -57,15 +60,23 @@ export function Nav() {
   }, [ouvert]);
 
   const themeActif = useThemeActif();
+  const noel = useNoel();
   const actif = (l: (typeof LIENS)[number]) => (l.section ? pathname === "/" && hash === `#${l.section}` : pathname.startsWith(l.to));
+  // Espace personnel (2026-11-03) : la barre minimale de l'accueil, avec le nom qui ramène à l'accueil (sans chouette : une
+  // seule par écran, la chouette pixel de la page) ; pas de choix de langue, l'espace est en français (DESIGN §0).
+  const espacePerso = pathname === "/dashboard" || pathname.startsWith("/dashboard/");
 
-  if (pathname === "/") {
+  if (pathname === "/" || espacePerso) {
     return (
-      <header className={cn("s-tete s-tete--accueil", defile && "is-defile")}>
+      <header className={cn("s-tete s-tete--accueil", espacePerso && "s-tete--espace", defile && "is-defile")}>
+        <Bandeau />
         <nav aria-label="Navigation principale" className="ac-barre">
-          <button ref={menuAccueil} type="button" className="ac-pilule" aria-haspopup="dialog" aria-expanded={panneau} onClick={() => setPanneau(true)} data-accueil-menu="">
-            <Icone nom="menu" taille="s" />{t.menu}
-          </button>
+          <div className="ac-barre-g">
+            <button ref={menuAccueil} type="button" className="ac-pilule" aria-haspopup="dialog" aria-expanded={panneau} onClick={() => setPanneau(true)} data-accueil-menu="">
+              <Icone nom="menu" taille="s" />{t.menu}
+            </button>
+            {espacePerso && <Link to="/" className="ac-marque eg-marque" aria-label="AETHRYON, accueil" data-nav-marque=""><span aria-hidden="true">AETHRYON</span></Link>}
+          </div>
           <div className="ac-barre-d">
             {/* Comme le « Augmenter le forfait » de la référence : il mène aux offres, qui disent honnêtement leur état. */}
             {PREMIUM_PAGE && (
@@ -79,10 +90,10 @@ export function Nav() {
                 <GithubMark size={18} /><span>{t.github}</span>
               </a>
             )}
-            <LangueMenu />
+            {!espacePerso && <LangueMenu />}
             <ThemeMenu className="ac-theme-barre" />
             {connecte
-              ? <Link to="/dashboard" className="ac-pilule ac-pilule--compte" aria-label={t.monEspace} data-nav-espace=""><Icone nom="compte" taille="s" /><span>{t.monEspace}</span></Link>
+              ? <Link to="/dashboard" className="ac-pilule ac-pilule--compte" aria-label={t.monEspace} aria-current={espacePerso ? "true" : undefined} data-nav-espace=""><Icone nom="compte" taille="s" /><span>{t.monEspace}</span></Link>
               : <Link to="/connexion" className="ac-pilule ac-pilule--compte" aria-label={t.seConnecter} data-nav-connexion=""><Icone nom="compte" taille="s" /><span>{t.seConnecter}</span></Link>}
           </div>
         </nav>
@@ -93,6 +104,7 @@ export function Nav() {
 
   return (
     <header className={cn("s-tete", defile && "is-defile")}>
+      <Bandeau />
       <nav aria-label="Navigation principale" className="s-tete-barre">
         <Link to="/" className="s-tete-marque eg-marque" aria-label="AETHRYON, accueil"><Chouette taille={26} /><span aria-hidden="true">AETHRYON</span></Link>
         <div className="s-tete-liens">
@@ -136,6 +148,9 @@ export function Nav() {
                 <span className="egw-pastille-theme eg-scope" data-eg-theme={t.id === "custom" ? undefined : t.id} data-custom={t.id === "custom" ? "" : undefined} aria-hidden="true" />{t.nom}
               </button>
             ))}
+            {noel.periode && (
+              <button type="button" className="no-reglage" aria-pressed={noel.actif} onClick={() => choisirNoel(!noel.actif)} data-noel-reglage=""><PastilleNoel />{t.noel}</button>
+            )}
           </div>
         </div>
       )}

@@ -1,6 +1,9 @@
-// Facturation sur le site, modèle V2 (docs/FACTURATION.md) : Annuel 5 € par an (abonnement Stripe Billing, renouvelé
-// automatiquement, résiliable en ligne) et À vie 20 € (paiement unique Stripe Checkout, sans renouvellement). Prix fixés
-// par le propriétaire ; le montant FACTURÉ est celui du prix Stripe, relu et vérifié (type et intervalle) avant la vente.
+// Facturation sur le site, modèle V2 (docs/FACTURATION.md) : Premium « annuel » 5 € par an et Premium+ « plus » 20 € par
+// an (abonnements Stripe Billing, renouvelés automatiquement, résiliables en ligne) et À vie 20 € (paiement unique Stripe
+// Checkout, sans renouvellement ; fermé à la vente par BILLING_OFFRE_VIE=0 depuis le 2026-11-23, achats passés gardés).
+// Prix fixés par le propriétaire ; le montant FACTURÉ est celui du prix Stripe, relu et vérifié (type et intervalle)
+// avant la vente. Premium ↔ Premium+ : changement de prix de l'abonnement dans le portail client de Stripe (prorata de
+// Stripe) ; le droit suit TOUJOURS le prix relu de l'abonnement, jamais le contenu d'un événement ni la page d'origine.
 // Règles tenues ici :
 // - aucune donnée de carte ne passe par AETHRYON ; la clé secrète ne quitte jamais le serveur ;
 // - aucun droit payant sans preuve de paiement valide relue chez Stripe (abonnement actif, ou page de paiement
@@ -10,16 +13,17 @@
 //   tout remboursement ; le renouvellement est annoncé au prix du catalogue (coupons « once ») ;
 // - chaque événement s'applique une fois (ytc_billing_event) et dans n'importe quel ordre : tout est relu chez Stripe
 //   (syncCustomer) et les droits recalculés depuis l'état réel ; un rapprochement périodique rattrape un webhook manqué ;
-// - un seul abonnement en cours ; un seul achat À vie : un second paiement est refusé (base ET Stripe), un doublon né
-//   d'une course (deux onglets) est remboursé ; À vie arrête le renouvellement de l'annuel, jamais l'inverse : un droit
-//   permanent n'est jamais dégradé automatiquement ;
+// - un seul abonnement en cours (Premium OU Premium+) ; un seul achat À vie : un second paiement est refusé (base ET
+//   Stripe), un doublon né d'une course (deux onglets) est remboursé ; À vie arrête le renouvellement de Premium, jamais
+//   l'inverse : un droit permanent n'est jamais dégradé automatiquement ; Premium+ (limites plus hautes qu'À vie) reste
+//   ouvert à un compte À vie et n'est jamais arrêté par lui ;
 // - À vie n'est retiré que par un remboursement TOTAL (rétractation, geste) ou un litige PERDU ; un litige en cours le
 //   suspend, un litige gagné le rend ;
 // - fermé par défaut (BILLING=off) ; mode réel impossible sans la confirmation du propriétaire (config.ts).
 //   GET  /api/facturation                 → état (offre, abonnement, achat À vie, prix réels lus chez Stripe)
 //   POST /api/facturation/paiement        {offre, executionImmediate, cgv} → {url} page de paiement Stripe
 //   POST /api/facturation/retour          {session} → état, après relecture serveur de la session
-//   POST /api/facturation/portail         {action: accueil|paiement|factures|resilier} → {url} portail Stripe
+//   POST /api/facturation/portail         {action: accueil|paiement|factures|resilier|changer} → {url} portail Stripe
 //   POST /api/facturation/reprendre       → annule une résiliation demandée (avant l'échéance)
 //   POST /api/facturation/resilier        {confirme} → résiliation en ligne de l'annuel (L215-1-1) : fin à l'échéance
 //   POST /api/facturation/retracter       {confirme, contrat?} → rétractation sous 14 jours (L221-18, D221-5)
@@ -33,7 +37,7 @@ import type { BillingConfig, Config } from "./config.ts";
 import { newId, writeTx, type DB } from "./db.ts";
 import { err, Limiter, type Vars } from "./http.ts";
 import { log } from "./log.ts";
-import { effectivePlan, isPaidPlan, PLANS, type PaidPlanId, type PlanId } from "./plans.ts";
+import { effectivePlan, isPaidPlan, isSubscriptionPlan, PLANS, type PaidPlanId, type PlanId, type SubscriptionPlanId } from "./plans.ts";
 import type { AccountMails } from "./mails.ts";
 import type { Attachment } from "./mailer.ts";
 import { nowIso } from "./time.ts";
@@ -63,8 +67,8 @@ export const NOTICE_MIN_MS = 33 * 86_400_000;
  *  exécuté). */
 export const CONSENT_TEXT_VERSION = "v3-2026-10-16";
 /** Version des CGV acceptées (case du récapitulatif), la même que web/src/lib/legal.tsx (CGV_VERSION, vérifié par un
- *  essai) ; enregistrée avec la demande expresse. */
-export const CGV_VERSION = "1.1";
+ *  essai) ; enregistrée avec la demande expresse. 1.2 (2026-11-23) : Premium+ et changement d'offre (CGV 6.7). */
+export const CGV_VERSION = "1.2";
 /** Rétractation : remboursement INTÉGRAL pour les deux offres (décision du 2026-10-16, CGV 8.4) ; AETHRYON renonce à
  *  la part du service déjà fourni que L221-25 lui permettrait de garder pour Annuel. */
 export const WITHDRAWAL_FULL_REFUND = true;
@@ -111,7 +115,7 @@ export function renewalDeadline(periodEndIso: string): string {
 }
 
 export interface SubRow {
-  stripe_subscription_id: string; user_id: string; stripe_customer_id: string; plan: "annuel" | null; status: string;
+  stripe_subscription_id: string; user_id: string; stripe_customer_id: string; plan: SubscriptionPlanId | null; status: string;
   cancel_at_period_end: number; current_period_start: string | null; current_period_end: string | null; canceled_at: string | null;
   renewal_notice_for: string | null; renewal_notice_at: string | null; confirmed_at: string | null;
   livemode: number; created_at: string; synced_at: string;
@@ -133,7 +137,7 @@ export class BillingError extends Error {
  *  résilier). Les clés fixes sont réservées à ce qui ne doit JAMAIS se faire deux fois (client, remboursements). */
 const once = (op: string) => `${op}-${randomUUID()}`;
 
-/** Droit tiré d'un abonnement annuel (calcul pur, testé) : fin d'accès et révocation, selon le statut RÉEL. */
+/** Droit tiré d'un abonnement annuel, Premium ou Premium+ (calcul pur, testé) : fin d'accès et révocation, selon le statut RÉEL. */
 export function entitlementFor(sub: Pick<SubRow, "status" | "plan" | "current_period_end" | "cancel_at_period_end"> & { current_period_start?: string | null },
   hold: string | null, graceDays: number, now = new Date()): { endsAt: string | null; revoked: boolean } {
   if (hold || !sub.plan || !sub.current_period_end) return { endsAt: null, revoked: true };
@@ -168,6 +172,7 @@ export function purchaseRight(p: Pick<PurchaseRow, "plan" | "amount" | "refunded
 const iso = (s: number | null | undefined) => (s ? new Date(s * 1000).toISOString() : null);
 const idOf = (x: string | { id: string } | null | undefined) => (typeof x === "string" ? x : x?.id ?? null);
 
+/** type « annuel » : prix récurrent d'un an (Premium et Premium+) ; « unique » : À vie. */
 export interface PriceView { montant: number; devise: string; type: "annuel" | "unique" }
 
 export interface BillingState {
@@ -183,6 +188,8 @@ export interface BillingState {
   abonnement: null | {
     /** Référence du contrat (identifiant de l'abonnement chez Stripe), demandée par la résiliation en ligne (D215-2). */
     reference: string;
+    /** Offre de l'abonnement, d'après son prix relu chez Stripe (Premium ou Premium+) ; null : prix inconnu. */
+    offre: SubscriptionPlanId | null;
     statut: string;
     etat: "actif" | "resilie" | "impaye" | "en_attente" | "termine";
     renouvellement: string | null;
@@ -219,7 +226,13 @@ export class BillingService {
 
   planOfPrice(id: string | null | undefined): PaidPlan | null {
     if (!this.b || !id) return null;
-    return id === this.b.prices.annuel ? "annuel" : id === this.b.prices.vie ? "vie" : null;
+    return id === this.b.prices.annuel ? "annuel" : id === this.b.prices.plus ? "plus" : id === this.b.prices.vie ? "vie" : null;
+  }
+
+  /** Offre d'un abonnement Stripe d'après le prix de sa ligne (Premium ou Premium+) ; null : prix inconnu, aucun droit. */
+  private subPlan(s: Pick<Stripe.Subscription, "items">): SubscriptionPlanId | null {
+    const p = this.planOfPrice(s.items?.data?.[0]?.price?.id);
+    return isSubscriptionPlan(p) ? p : null;
   }
 
   customerOf(userId: string): { stripe_customer_id: string; hold: "litige" | "remboursement" | null } | null {
@@ -290,25 +303,29 @@ export class BillingService {
     if (cgv !== published) throw new BillingError(409, "terms_changed", "Les conditions générales de vente viennent de changer : recharge la page pour lire la nouvelle version.");
     // Premium à vie peut être fermé à la vente (BILLING_OFFRE_VIE=0) sans toucher aux achats déjà faits.
     if (plan === "vie" && !this.b!.lifetimeOpen) throw new BillingError(503, "offer_unavailable", "Cette offre n'est pas disponible pour le moment.");
-    // Le prix vendu doit être celui de l'offre : récurrent annuel pour Annuel, unique pour À vie ; sinon, vente fermée.
+    // Le prix vendu doit être celui de l'offre : récurrent annuel pour Premium et Premium+, unique pour À vie ; sinon,
+    // vente fermée.
     const price = await this.price(plan, { fresh: true });
     if (!price) throw new BillingError(503, "offer_unavailable", "Cette offre n'est pas disponible pour le moment.");
-    if (this.hasLifetime(user.id)) throw new BillingError(409, "already_lifetime", "Ton compte a déjà l'offre Premium à vie : rien à payer de plus.");
-    if (plan === "annuel" && this.subscriptions(user.id).some((s) => OPEN.has(s.status))) {
-      throw new BillingError(409, "already_subscribed", "Un abonnement Premium est déjà en cours sur ce compte.");
-    }
+    // Un seul abonnement : Premium ↔ Premium+ se change dans le portail (« changer »), jamais par un second contrat. Un
+    // compte À vie n'a rien de plus à payer, sauf Premium+ (limites plus hautes).
+    const guard = () => {
+      if (plan !== "plus" && this.hasLifetime(user.id)) throw new BillingError(409, "already_lifetime", "Ton compte a déjà l'offre Premium à vie : rien à payer de plus.");
+      if (isSubscriptionPlan(plan) && this.subscriptions(user.id).some((s) => OPEN.has(s.status))) {
+        throw new BillingError(409, "already_subscribed", "Un abonnement est déjà en cours sur ce compte : pour passer de Premium à Premium+ (ou l'inverse), change d'offre depuis ton espace.");
+      }
+    };
+    guard();
     const customer = await this.ensureCustomer(user);
     // Vérification chez Stripe aussi : un webhook manqué ou une autre fenêtre ne doit pas ouvrir un second contrat.
     await this.syncCustomer(customer, { userHint: user.id });
-    if (this.hasLifetime(user.id)) throw new BillingError(409, "already_lifetime", "Ton compte a déjà l'offre Premium à vie : rien à payer de plus.");
-    if (plan === "annuel" && this.subscriptions(user.id).some((s) => OPEN.has(s.status))) {
-      throw new BillingError(409, "already_subscribed", "Un abonnement Premium est déjà en cours sur ce compte.");
-    }
+    guard();
     await writeTx(this.db, () => {
       this.db.prepare("INSERT INTO ytc_billing_consent (id, user_id, kind, text_version, plan, created_at) VALUES (?, ?, 'execution_immediate', ?, ?, ?)")
         .run(newId(), user.id, `${CONSENT_TEXT_VERSION}+cgv-${cgv}`, plan, nowIso());
     });
-    const annualOpen = this.subscriptions(user.id).some((s) => PAYING.has(s.status) && !s.cancel_at_period_end);
+    // Premium à vie acheté pendant un abonnement Premium en cours : son renouvellement sera arrêté (pas Premium+).
+    const annualOpen = this.subscriptions(user.id).some((s) => s.plan !== "plus" && PAYING.has(s.status) && !s.cancel_at_period_end);
     // Paramètres EXACTS de la page (checkout-params.ts, partagés avec le banc du mode test réel de Stripe).
     const params = checkoutSessionParams({
       plan, priceId: this.b!.prices[plan], customer, userId: user.id,
@@ -388,14 +405,18 @@ export class BillingService {
     }
     const lifetime = paid.find((p) => p.plan === "vie" && !purchaseRight(p).revoked) ?? null;
 
-    // Abonnements : doublons résiliés et remboursés ; un annuel souscrit APRÈS l'achat À vie est un doublon (remboursé) ;
-    // un annuel antérieur garde sa période payée mais ne se renouvelle plus.
+    // Abonnements : doublons résiliés et remboursés ; un Premium souscrit APRÈS l'achat À vie est un doublon (remboursé) ;
+    // un Premium antérieur garde sa période payée mais ne se renouvelle plus. Premium+ (limites plus hautes qu'À vie) n'est
+    // ni un doublon d'À vie ni arrêté par lui ; un abonnement NÉ Premium+ (métadonnée posée par ce serveur) puis passé à
+    // Premium dans le portail n'est jamais remboursé comme un doublon : seul son renouvellement est arrêté.
     let changed = false;
     const paying = subs.filter((s) => s.status === "active" || s.status === "trialing" || s.status === "past_due").sort((a, b) => a.created - b.created || a.id.localeCompare(b.id));
     for (const [i, s] of paying.entries()) {
-      if (lifetime && s.created * 1000 > Date.parse(lifetime.paid_at)) { await this.cancelDuplicate(s); changed = true; continue; }
+      const plus = this.subPlan(s) === "plus";
+      const bornPlus = s.metadata?.aethryon_plan === "plus";
+      if (lifetime && !plus && !bornPlus && s.created * 1000 > Date.parse(lifetime.paid_at)) { await this.cancelDuplicate(s); changed = true; continue; }
       if (i > 0) { await this.cancelDuplicate(s); changed = true; continue; }
-      if (lifetime && !s.cancel_at_period_end && !s.cancel_at) {
+      if (lifetime && !plus && !s.cancel_at_period_end && !s.cancel_at) {
         await stripe.subscriptions.update(s.id, { cancel_at_period_end: true, metadata: { ...s.metadata, aethryon_arret: "vie" } }, { idempotencyKey: `vie-arret-renouvellement-${s.id}` });
         changed = true;
         log("info", "billing annual renewal stopped by lifetime", { user: uid, subscription: s.id });
@@ -406,15 +427,42 @@ export class BillingService {
     // Résiliations programmées découvertes par CETTE relecture (espace, portail Stripe…) : un accusé chacune (L215-1-1),
     // décidé dans la transaction (une seule relecture voit le passage de « non » à « oui »). Pas pour l'arrêt automatique
     // du renouvellement après un achat À vie (aucune notification du client).
+    // Changement d'offre (Premium ↔ Premium+, portail de Stripe) découvert par cette relecture : une confirmation chacun.
     const terminated: Stripe.Subscription[] = [];
+    const switched: { sub: Stripe.Subscription; from: SubscriptionPlanId }[] = [];
     await writeTx(this.db, () => {
-      for (const s of subs) if (this.upsertSubSync(uid, customerId, s) && PAYING.has(s.status) && s.metadata?.aethryon_arret !== "vie") terminated.push(s);
+      for (const s of subs) {
+        const seen = this.upsertSubSync(uid, customerId, s);
+        if (seen.cancelled && PAYING.has(s.status) && s.metadata?.aethryon_arret !== "vie") terminated.push(s);
+        if (seen.switchedFrom && PAYING.has(s.status)) switched.push({ sub: s, from: seen.switchedFrom });
+      }
       for (const p of paid) this.upsertPurchaseSync(uid, customerId, p);
       this.recomputeSync(uid);
     });
     await this.confirmNew(uid);
     this.acknowledgeTerminations(uid, terminated);
+    await this.confirmSwitches(uid, switched);
     return uid;
+  }
+
+  /** Confirmation d'un changement d'offre (support durable) : nouvelle offre, prix annuel relu chez Stripe, prochaine
+   *  échéance. La régularisation au prorata est celle de Stripe (facture). */
+  private async confirmSwitches(userId: string, list: { sub: Stripe.Subscription; from: SubscriptionPlanId }[]): Promise<void> {
+    if (!this.mails || !list.length) return;
+    const user = this.db.prepare('SELECT email FROM "user" WHERE id = ?').get(userId) as { email: string } | undefined;
+    if (!user) return;
+    for (const { sub, from } of list) {
+      const row = this.subscriptions(userId).find((x) => x.stripe_subscription_id === sub.id);
+      if (!row?.plan) continue;
+      const price = await this.price(row.plan);
+      this.mails.billingPlanChange(user.email, {
+        from: PLANS[from].name, plan: PLANS[row.plan].name, amount: price ? money(price.montant, price.devise) : `${PLANS[row.plan].priceEur} €`,
+        vat: this.b?.vatMention ?? "TVA non applicable, art. 293 B du CGI",
+        renewal: row.current_period_end && !row.cancel_at_period_end ? dayFr.format(new Date(row.current_period_end)) : null,
+        at: momentFr.format(new Date()), reference: sub.id,
+      });
+      log("info", "billing plan change", { user: userId, subscription: sub.id, from, to: row.plan });
+    }
   }
 
   /** Accusé de résiliation (L215-1-1, D215-3) : date de fin et effets, sur support durable. */
@@ -425,7 +473,7 @@ export class BillingService {
     for (const s of subs) {
       const row = this.subscriptions(userId).find((x) => x.stripe_subscription_id === s.id);
       const fin = row?.current_period_end ?? null;
-      this.mails.billingTermination(user.email, { plan: PLANS.annuel.name, endsAt: fin ? dayFr.format(new Date(fin)) : "la fin de la période payée", at: momentFr.format(new Date()), reference: s.id });
+      this.mails.billingTermination(user.email, { plan: PLANS[row?.plan ?? "annuel"].name, endsAt: fin ? dayFr.format(new Date(fin)) : "la fin de la période payée", at: momentFr.format(new Date()), reference: s.id });
       log("info", "billing termination", { user: userId, subscription: s.id });
     }
   }
@@ -531,16 +579,18 @@ export class BillingService {
         amount = await this.cancelDuplicate(sub, "hors-france");
       } else continue;
       changed = true;
-      const plan = cs.mode === "payment" ? PLANS.vie.name : PLANS.annuel.name;
+      const orderSub = cs.mode === "subscription" ? subs.find((x) => x.id === idOf(cs.subscription as string | { id: string } | null)) : undefined;
+      const plan = cs.mode === "payment" ? PLANS.vie.name : PLANS[(orderSub && this.subPlan(orderSub)) ?? "annuel"].name;
       if (user) this.mails?.billingForeignRefund(user.email, { plan, amount: money(amount, cs.currency ?? "eur"), at: momentFr.format(new Date(cs.created * 1000)), reference: cs.id });
     }
     return changed;
   }
 
-  /** Enregistre l'état relu d'un abonnement ; vrai si une résiliation programmée vient d'apparaître (dans la transaction). */
-  private upsertSubSync(userId: string, customerId: string, s: Stripe.Subscription): boolean {
+  /** Enregistre l'état relu d'un abonnement (dans la transaction) ; dit si une résiliation programmée vient d'apparaître
+   *  et si l'offre a changé (Premium ↔ Premium+ : prix de l'abonnement changé dans le portail). */
+  private upsertSubSync(userId: string, customerId: string, s: Stripe.Subscription): { cancelled: boolean; switchedFrom: SubscriptionPlanId | null } {
     const item = s.items?.data?.[0];
-    const plan = this.planOfPrice(item?.price?.id) === "annuel" ? "annuel" : null;
+    const plan = this.subPlan(s);
     const periodEnd = iso(item?.current_period_end);
     const periodStart = iso(item?.current_period_start);
     // Résiliation programmée : à l'échéance (cancel_at_period_end) ou à une date (cancel_at, mode de facturation
@@ -548,7 +598,7 @@ export class BillingService {
     const scheduledCancel = s.cancel_at_period_end || !!s.cancel_at;
     const end = s.cancel_at ? iso(s.cancel_at) : periodEnd;
     const now = nowIso();
-    const prev = this.db.prepare("SELECT cancel_at_period_end AS c FROM ytc_billing_subscription WHERE stripe_subscription_id = ?").get(s.id) as { c: number } | undefined;
+    const prev = this.db.prepare("SELECT cancel_at_period_end AS c, plan FROM ytc_billing_subscription WHERE stripe_subscription_id = ?").get(s.id) as { c: number; plan: SubscriptionPlanId | null } | undefined;
     this.db.prepare(
       "INSERT INTO ytc_billing_subscription (stripe_subscription_id, user_id, stripe_customer_id, plan, status, cancel_at_period_end, current_period_start, " +
       "current_period_end, canceled_at, livemode, created_at, synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
@@ -556,7 +606,10 @@ export class BillingService {
       "cancel_at_period_end = excluded.cancel_at_period_end, current_period_start = excluded.current_period_start, current_period_end = excluded.current_period_end, " +
       "canceled_at = excluded.canceled_at, synced_at = excluded.synced_at",
     ).run(s.id, userId, customerId, plan, s.status, scheduledCancel ? 1 : 0, periodStart, end, iso(s.canceled_at), s.livemode ? 1 : 0, iso(s.created) ?? now, now);
-    return plan !== null && scheduledCancel && prev?.c === 0;
+    return {
+      cancelled: plan !== null && scheduledCancel && prev?.c === 0,
+      switchedFrom: plan !== null && prev?.plan && prev.plan !== plan ? prev.plan : null,
+    };
   }
 
   private upsertPurchaseSync(userId: string, customerId: string, p: PurchaseRow): void {
@@ -636,11 +689,11 @@ export class BillingService {
       if (s.confirmed_at || !s.plan || !PAYING.has(s.status)) continue;
       if (!claim("UPDATE ytc_billing_subscription SET confirmed_at = ? WHERE stripe_subscription_id = ? AND confirmed_at IS NULL", s.stripe_subscription_id)) continue;
       // Montant PAYÉ (première facture, remise comprise) et prix de renouvellement (catalogue, relu chez Stripe).
-      const price = await this.price("annuel");
+      const price = await this.price(s.plan);
       const first = await this.firstPayment(s.stripe_subscription_id);
       const catalog = price ? money(price.montant, price.devise) : null;
       this.mails.billingConfirmation(user.email, {
-        plan: PLANS.annuel.name, contract: "annuel", amount: first ? money(first.amount, first.currency) : catalog ?? "le prix affiché",
+        plan: PLANS[s.plan].name, contract: s.plan, amount: first ? money(first.amount, first.currency) : catalog ?? "le prix affiché",
         renewalAmount: catalog, reference: s.stripe_subscription_id,
         at: momentFr.format(new Date(s.created_at)), renewal: s.current_period_end ? dayFr.format(new Date(s.current_period_end)) : null,
         withdrawalUntil: dayFr.format(new Date(Date.parse(s.created_at) + WITHDRAWAL_MS)), seller, vat, terms,
@@ -672,10 +725,11 @@ export class BillingService {
 
   // ---- résiliation, reprise, rétractation, portail -------------------------------------------------------------------
 
-  /** Reprend un abonnement annuel résilié à l'échéance (avant la fin de la période) ; sans objet avec À vie. */
+  /** Reprend un abonnement annuel résilié à l'échéance (avant la fin de la période) ; sans objet avec À vie, sauf pour
+   *  Premium+ (limites plus hautes). */
   async resume(userId: string): Promise<void> {
-    if (this.hasLifetime(userId)) throw new BillingError(409, "already_lifetime", "Ton compte a l'offre Premium à vie : l'abonnement annuel n'a plus à se renouveler.");
     const row = this.subscriptions(userId).reverse().find((s) => PAYING.has(s.status) && s.cancel_at_period_end === 1);
+    if (row?.plan !== "plus" && this.hasLifetime(userId)) throw new BillingError(409, "already_lifetime", "Ton compte a l'offre Premium à vie : l'abonnement annuel n'a plus à se renouveler.");
     if (!row) throw new BillingError(409, "nothing_to_resume", "Aucune résiliation à annuler.");
     await this.sdk().subscriptions.update(row.stripe_subscription_id, { cancel_at_period_end: false }, { idempotencyKey: once("reprendre") });
     await this.syncCustomer(row.stripe_customer_id);
@@ -691,7 +745,7 @@ export class BillingService {
       await this.sdk().subscriptions.update(row.stripe_subscription_id, { cancel_at_period_end: true }, { idempotencyKey: once("resilier") });
       await this.syncCustomer(row.stripe_customer_id);
     } else {
-      this.mails?.billingTermination(user.email, { plan: PLANS.annuel.name, endsAt: row.current_period_end ? dayFr.format(new Date(row.current_period_end)) : "la fin de la période payée", at: momentFr.format(new Date()), reference: row.stripe_subscription_id });
+      this.mails?.billingTermination(user.email, { plan: PLANS[row.plan ?? "annuel"].name, endsAt: row.current_period_end ? dayFr.format(new Date(row.current_period_end)) : "la fin de la période payée", at: momentFr.format(new Date()), reference: row.stripe_subscription_id });
       log("info", "billing termination", { user: user.id, again: true });
     }
     const fresh = this.subscriptions(user.id).find((s) => s.stripe_subscription_id === row.stripe_subscription_id) ?? row;
@@ -703,13 +757,14 @@ export class BillingService {
     const sub = [...this.subscriptions(userId)].reverse().find((s) => OPEN.has(s.status) && now - Date.parse(s.created_at) <= WITHDRAWAL_MS);
     const buy = [...this.purchases(userId)].reverse().find((p) => !purchaseRight(p).revoked && now - Date.parse(p.paid_at) <= WITHDRAWAL_MS);
     const c: { contrat: PaidPlan; at: string }[] = [];
-    if (sub) c.push({ contrat: "annuel", at: sub.created_at });
+    if (sub) c.push({ contrat: sub.plan ?? "annuel", at: sub.created_at });
     if (buy) c.push({ contrat: "vie", at: buy.paid_at });
     return c.sort((a, b) => b.at.localeCompare(a.at))[0] ?? null;
   }
 
-  /** Rétractation sous 14 jours (L221-18, L221-21, D221-5), sans motif :
-   *  - Annuel : abonnement arrêté tout de suite, remboursement de la part non fournie au prorata de l'année (ou de
+  /** Rétractation sous 14 jours (L221-18, L221-21, D221-5), sans motif, comptés depuis la SOUSCRIPTION (un changement
+   *  d'offre Premium ↔ Premium+ dans le portail modifie le contrat en cours, il n'en ouvre pas un nouveau) :
+   *  - Premium et Premium+ (abonnements) : abonnement arrêté tout de suite, remboursement de la part non fournie au prorata de l'année (ou de
    *    tout, sans demande expresse de démarrage) ;
    *  - À vie : remboursement INTÉGRAL (aucune règle établie pour un prorata d'une durée indéfinie : choix prudent,
    *    docs/FACTURATION.md §7), droit retiré.
@@ -720,7 +775,9 @@ export class BillingService {
     if (!target || (contrat && contrat !== target.contrat && !this.withdrawableKind(user.id, contrat))) {
       throw new BillingError(409, "withdrawal_expired", "Le délai de rétractation de 14 jours est passé (ou rien n'a été souscrit) : un abonnement annuel reste résiliable, il s'arrêtera à la fin de la période payée.");
     }
-    const kind = contrat ?? target.contrat;
+    // Abonnement : un seul contrat, quel que soit le nom demandé (Premium ou Premium+) ; l'accusé dit son offre réelle.
+    const kind: PaidPlan = (contrat ?? target.contrat) === "vie" ? "vie" : "annuel";
+    let named: PaidPlan = kind;
     let refunded = 0;
     let currency = "eur";
     let reference = "";
@@ -738,11 +795,12 @@ export class BillingService {
       await this.syncCustomer(p.stripe_customer_id);
     } else {
       const row = [...this.subscriptions(user.id)].reverse().find((s) => OPEN.has(s.status) && Date.now() - Date.parse(s.created_at) <= WITHDRAWAL_MS)!;
+      named = row.plan ?? "annuel";
       reference = row.stripe_subscription_id;
       concluded = momentFr.format(new Date(row.created_at));
       // Demande expresse donnée AVANT la souscription (marge d'une heure : horloges de Stripe et du serveur).
       const before = new Date(Date.parse(row.created_at) + 3_600_000).toISOString();
-      const consent = !!this.db.prepare("SELECT 1 FROM ytc_billing_consent WHERE user_id = ? AND kind = 'execution_immediate' AND plan = 'annuel' AND created_at <= ?").get(user.id, before);
+      const consent = !!this.db.prepare("SELECT 1 FROM ytc_billing_consent WHERE user_id = ? AND kind = 'execution_immediate' AND plan IN ('annuel', 'plus') AND created_at <= ?").get(user.id, before);
       const sub = await stripe.subscriptions.retrieve(row.stripe_subscription_id);
       const item = sub.items.data[0];
       const nowS = Math.floor(Date.now() / 1000);
@@ -766,12 +824,12 @@ export class BillingService {
       await stripe.subscriptions.cancel(sub.id, { prorate: false, invoice_now: false }, { idempotencyKey: `retractation-${sub.id}` });
       await this.syncCustomer(row.stripe_customer_id);
     }
-    const named = this.db.prepare('SELECT name FROM "user" WHERE id = ?').get(user.id) as { name: string | null } | undefined;
+    const who = this.db.prepare('SELECT name FROM "user" WHERE id = ?').get(user.id) as { name: string | null } | undefined;
     this.mails?.billingWithdrawal(user.email, {
-      plan: PLANS[kind].name, at: momentFr.format(new Date()), refund: money(refunded, currency),
-      name: named?.name?.trim() || "Titulaire du compte", reference, concluded,
+      plan: PLANS[named].name, at: momentFr.format(new Date()), refund: money(refunded, currency),
+      name: who?.name?.trim() || "Titulaire du compte", reference, concluded,
     });
-    log("info", "billing withdrawal", { user: user.id, contrat: kind, refunded });
+    log("info", "billing withdrawal", { user: user.id, contrat: named, refunded });
     return { rembourse: refunded, devise: currency };
   }
 
@@ -783,8 +841,9 @@ export class BillingService {
   }
 
   /** Portail client Stripe : accueil (« Gérer mon abonnement ») ou lien direct vers le moyen de paiement, les factures,
-   *  la résiliation. */
-  async portal(userId: string, action: "accueil" | "paiement" | "factures" | "resilier"): Promise<{ url: string }> {
+   *  la résiliation, le changement d'offre (Premium ↔ Premium+ : le portail doit autoriser la mise à jour de l'abonnement
+   *  entre les deux prix annuels ; prorata réglé dans sa configuration chez Stripe). */
+  async portal(userId: string, action: "accueil" | "paiement" | "factures" | "resilier" | "changer"): Promise<{ url: string }> {
     const customer = this.customerOf(userId);
     if (!customer) throw new BillingError(404, "no_customer", "Aucun paiement n'a encore été fait avec ce compte.");
     const back = `${this.cfg.publicUrl}/dashboard/abonnement`;
@@ -794,6 +853,14 @@ export class BillingService {
       const row = this.subscriptions(userId).reverse().find((s) => PAYING.has(s.status) || s.status === "past_due");
       if (!row) throw new BillingError(409, "no_subscription", "Aucun abonnement actif à résilier.");
       flow = { type: "subscription_cancel", subscription_cancel: { subscription: row.stripe_subscription_id }, after_completion: { type: "redirect", redirect: { return_url: `${back}?resiliation=faite` } } };
+    }
+    if (action === "changer") {
+      // Changement d'offre : un abonnement en cours, payé et non résilié ; ventes ouvertes (c'est un nouvel engagement).
+      if (!this.b!.salesOpen) throw new BillingError(403, "sales_closed", "Les ventes sont fermées pour le moment : ton offre actuelle n'est pas touchée.");
+      const row = this.subscriptions(userId).reverse().find((s) => PAYING.has(s.status) && s.plan !== null);
+      if (!row) throw new BillingError(409, "no_subscription", "Aucun abonnement actif à changer.");
+      if (row.cancel_at_period_end) throw new BillingError(409, "subscription_ending", "Ton abonnement est résilié : reprends-le d'abord pour changer d'offre.");
+      flow = { type: "subscription_update", subscription_update: { subscription: row.stripe_subscription_id }, after_completion: { type: "redirect", redirect: { return_url: `${back}?changement=fait` } } };
     }
     const s = await this.sdk().billingPortal.sessions.create({
       customer: customer.stripe_customer_id, return_url: back, locale: "fr",
@@ -809,11 +876,24 @@ export class BillingService {
     if (!customer || !this.enabled) return [];
     const stripe = this.sdk();
     const list = await stripe.invoices.list({ customer: customer.stripe_customer_id, limit: 24 });
+    const subs = this.subscriptions(userId);
+    // Offre d'une facture d'abonnement : le prix de sa ligne (Premium ou Premium+ au moment de la facture), sinon l'offre
+    // actuelle de l'abonnement.
+    const objet = (i: Stripe.Invoice): string => {
+      if (i.parent?.type !== "subscription_details") return PLANS.vie.name;
+      // La DERNIÈRE ligne au prix connu : sur une facture de changement d'offre, le crédit de l'ancienne offre vient avant
+      // la ligne de la nouvelle.
+      const line = [...(i.lines?.data ?? [])].reverse().find((l) => this.planOfPrice(l.pricing?.price_details?.price as string | undefined));
+      const p = this.planOfPrice(line?.pricing?.price_details?.price as string | undefined);
+      if (isSubscriptionPlan(p)) return PLANS[p].name;
+      const subId = idOf(i.parent.subscription_details?.subscription as string | { id: string } | null | undefined);
+      return PLANS[subs.find((s) => s.stripe_subscription_id === subId)?.plan ?? "annuel"].name;
+    };
     // Montant PAYÉ (remise comprise) pour une facture payée ; sinon le total dû.
     const out = list.data.filter((i) => i.status !== "draft").map((i) => ({
       id: i.id ?? "", numero: i.number ?? null, date: iso(i.created), montant: i.status === "paid" ? i.amount_paid : i.total, devise: i.currency,
       statut: i.status ?? null, lien: i.hosted_invoice_url ?? null, pdf: i.invoice_pdf ?? null,
-      objet: i.parent?.type === "subscription_details" ? PLANS.annuel.name : PLANS.vie.name,
+      objet: objet(i),
     }));
     // Achats À vie sans facture Stripe : le reçu de Stripe (lien hébergé), relu ici.
     for (const p of this.purchases(userId)) {
@@ -833,7 +913,7 @@ export class BillingService {
   }
 
   /** Prix RÉELS lus chez Stripe (affichés tels qu'ils seront facturés), gardés 10 min. Un prix dont le type ne
-   *  correspond pas à l'offre (annuel récurrent d'un an ; À vie unique) ferme la vente de l'offre. */
+   *  correspond pas à l'offre (Premium et Premium+ récurrents d'un an ; À vie unique) ferme la vente de l'offre. */
   async price(plan: PaidPlan, opts: { fresh?: boolean } = {}): Promise<PriceView | null> {
     if (!this.enabled) return null;
     const hit = this.prices.get(plan);
@@ -842,9 +922,10 @@ export class BillingService {
       const p = await this.sdk().prices.retrieve(this.b!.prices[plan]);
       const yearly = p.type === "recurring" && p.recurring?.interval === "year" && (p.recurring.interval_count ?? 1) === 1;
       const oneTime = p.type === "one_time" && !p.recurring;
-      const ok = p.active !== false && p.unit_amount !== null && p.unit_amount > 0 && (plan === "annuel" ? yearly : oneTime);
+      const sub = isSubscriptionPlan(plan);
+      const ok = p.active !== false && p.unit_amount !== null && p.unit_amount > 0 && (sub ? yearly : oneTime);
       if (!ok) log("error", "billing price does not match its offer", { plan });
-      const value: PriceView | null = ok ? { montant: p.unit_amount!, devise: p.currency, type: plan === "annuel" ? "annuel" : "unique" } : null;
+      const value: PriceView | null = ok ? { montant: p.unit_amount!, devise: p.currency, type: sub ? "annuel" : "unique" } : null;
       this.prices.set(plan, { value, at: Date.now() });
       return value;
     } catch (e) {
@@ -866,10 +947,10 @@ export class BillingService {
         : PAYING.has(sub.status) ? (sub.cancel_at_period_end ? "resilie" : "actif")
         : "termine";
       abonnement = {
-        reference: sub.stripe_subscription_id, statut: sub.status, etat,
+        reference: sub.stripe_subscription_id, offre: sub.plan, statut: sub.status, etat,
         renouvellement: etat === "actif" ? sub.current_period_end : null,
         fin: etat === "resilie" ? sub.current_period_end : etat === "impaye" ? e.endsAt : null,
-        arretParVie: etat === "resilie" && this.hasLifetime(userId),
+        arretParVie: etat === "resilie" && sub.plan !== "plus" && this.hasLifetime(userId),
       };
     }
     const life = this.lifetime(userId);
@@ -880,7 +961,7 @@ export class BillingService {
       mode: this.b?.mode ?? null,
       codesPromo: !!this.b?.promoCodes,
       offre: { id: plan.id, nom: plan.name },
-      prix: { annuel: await this.price("annuel"), vie: this.b?.lifetimeOpen === false ? null : await this.price("vie") },
+      prix: { annuel: await this.price("annuel"), plus: await this.price("plus"), vie: this.b?.lifetimeOpen === false ? null : await this.price("vie") },
       abonnement,
       vie: life ? { reference: life.stripe_session_id, achete: life.paid_at, montant: life.amount, devise: life.currency, etat: purchaseRight(life).etat } : null,
       suspendu: customer?.hold ?? null,
@@ -890,15 +971,14 @@ export class BillingService {
 
   // ---- rappel de reconduction (L215-1) -------------------------------------------------------------------------------
 
-  /** Annuels actifs dont l'échéance tombe dans 31 à 60 jours et sans rappel pour cette échéance : e-mail dédié avec la
+  /** Abonnements (Premium, Premium+) actifs dont l'échéance tombe dans 31 à 60 jours et sans rappel pour cette échéance : e-mail dédié avec la
    *  date limite pour refuser la reconduction dans un encadré apparent. Une fois par échéance. */
   async renewalNotices(now = Date.now()): Promise<number> {
     if (!this.enabled || !this.mails) return 0;
     const rows = this.db.prepare(
-      "SELECT s.*, u.email FROM ytc_billing_subscription s JOIN \"user\" u ON u.id = s.user_id WHERE s.plan = 'annuel' AND s.status IN ('active', 'trialing') " +
+      "SELECT s.*, u.email FROM ytc_billing_subscription s JOIN \"user\" u ON u.id = s.user_id WHERE s.plan IN ('annuel', 'plus') AND s.status IN ('active', 'trialing') " +
       "AND s.cancel_at_period_end = 0 AND s.current_period_end IS NOT NULL AND (s.renewal_notice_for IS NULL OR s.renewal_notice_for <> s.current_period_end)",
     ).all() as unknown as (SubRow & { email: string })[];
-    const price = await this.price("annuel");
     let sent = 0;
     for (const r of rows) {
       const left = Date.parse(r.current_period_end!) - now;
@@ -909,8 +989,11 @@ export class BillingService {
       ).run(r.current_period_end, nowIso(), r.stripe_subscription_id, r.current_period_end) as { changes: number | bigint }).changes));
       if (claimed !== 1) continue;
       const date = dayFr.format(new Date(r.current_period_end!));
+      // Prix de l'offre ACTUELLE de l'abonnement (Premium ou Premium+), relu chez Stripe.
+      const plan = r.plan ?? "annuel";
+      const price = await this.price(plan);
       this.mails.billingRenewalNotice(r.email, {
-        renewal: date, deadline: renewalDeadline(r.current_period_end!), amount: price ? money(price.montant, price.devise) : "le prix de l'offre",
+        plan: PLANS[plan].name, renewal: date, deadline: renewalDeadline(r.current_period_end!), amount: price ? money(price.montant, price.devise) : "le prix de l'offre",
         reference: r.stripe_subscription_id, vat: this.b?.vatMention ?? "TVA non applicable, art. 293 B du CGI",
       });
       sent++;
@@ -1123,7 +1206,7 @@ export function mountFacturation(app: Hono<{ Variables: Vars }>, s: { billing: B
   action("/api/facturation/reprendre", async (u) => { await billing.resume(u.id); return null; });
   action("/api/facturation/portail", (u, b) => {
     const a = b.action;
-    if (a !== "accueil" && a !== "paiement" && a !== "factures" && a !== "resilier") throw new BillingError(400, "invalid_request", "Action inconnue.");
+    if (a !== "accueil" && a !== "paiement" && a !== "factures" && a !== "resilier" && a !== "changer") throw new BillingError(400, "invalid_request", "Action inconnue.");
     return billing.portal(u.id, a);
   });
 

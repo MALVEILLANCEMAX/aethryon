@@ -1,23 +1,25 @@
-// Les deux offres payantes, UN composant pour la page /premium (cartes obsidienne pleines, avantages compris), pour
-// l'accueil et pour l'espace (billets posés dans le panneau Premium de ui/offres/Pricing.tsx, sans les avantages, dits une
-// fois au-dessus). Même rang visuel pour les deux : « Premium » 5 € par an (bouton « S'abonner ») et « Premium à vie »
-// 20 € une seule fois (bouton « Acheter », masquée par VITE_OFFRE_VIE=0). Textes, prix du catalogue et avantages :
+// Les offres payantes, UN composant pour la page /premium (cartes obsidienne pleines, avantages compris), pour l'accueil
+// et pour l'espace (billets posés dans le panneau Premium de ui/offres/Pricing.tsx ; leurs limites y sont dites une fois
+// au-dessus quand elles sont les mêmes, sinon sur chaque billet). Même rang visuel pour toutes : « Premium » 5 € par an et
+// « Premium+ » 20 € par an (bouton « S'abonner »), « Premium à vie » 20 € une seule fois (bouton « Acheter », masquée par
+// VITE_OFFRE_VIE=0). Textes, prix du catalogue et avantages :
 // lib/offres.ts (mêmes valeurs qu'account/src/plans.ts) ; prix réels lus chez Stripe quand la vente est ouverte.
 // États d'un bouton :
 // - vente fermée (aperçu, production aujourd'hui) : le MÊME bouton, aria-disabled, avec sa raison écrite ; aucun appel
 //   au paiement ;
 // - vente ouverte : `onChoose` (la page ouvre le récapitulatif légal) ou un lien (sans compte : connexion, puis retour sur
 //   /premium avec l'offre présélectionnée ; avec compte : /premium?offre=…) ;
-// - offre du compte : « Ton offre actuelle » et « Mon abonnement », jamais un second paiement ;
+// - offre du compte : « Ton offre actuelle » et « Mon abonnement », jamais un second paiement ; l'AUTRE abonnement
+//   (Premium ↔ Premium+) : « Changer d'offre » dans l'espace (portail de Stripe), jamais un second abonnement ;
 // - refus du serveur (ventes fermées, offre indisponible, Stripe injoignable) : message dans la carte.
 import type { MouseEvent, ReactNode } from "react";
 import { cn } from "../../lib/cn.ts";
-import { formatEuros, HOW, LIFETIME_LINE, PERIOD, PREMIUM_RENEW_LINE, type FeatureRow, type OfferPlan, type PaidPlanId, type PlanId } from "../../lib/offres.ts";
+import { formatEuros, HOW, isSubscriptionPlan, LIFETIME_LINE, PERIOD, planById, PREMIUM_RENEW_LINE, type FeatureRow, type OfferPlan, type PaidPlanId, type PlanId } from "../../lib/offres.ts";
 import { Button, ButtonLink } from "../Button.tsx";
 import { IconArrowRight, IconCheck } from "../Icon.tsx";
 
 /** Libellé du bouton d'achat de chaque offre. */
-export const BUY_LABEL: Record<PaidPlanId, string> = { annuel: "S'abonner", vie: "Acheter" };
+export const BUY_LABEL: Record<PaidPlanId, string> = { annuel: "S'abonner", plus: "S'abonner", vie: "Acheter" };
 /** La mention de l'aperçu (ventes fermées), dite une fois près des cartes. */
 export const APERCU_LINE = "Les paiements ouvrent très bientôt\u00a0: aucun prélèvement n'est possible aujourd'hui.";
 /** La ligne sous les cartes quand la vente est ouverte. */
@@ -38,8 +40,10 @@ export interface OfferCardsProps {
   look: "carte" | "billet";
   /** Offres payantes proposées, prix réels compris (lib/offres.ts OFFERED_PLANS). */
   plans: readonly OfferPlan[];
-  /** Avantages (look « carte ») : lignes de lib/offres.ts où Premium diffère de Gratuit. */
+  /** Avantages (look « carte ») : lignes de lib/offres.ts où une offre payante diffère de Gratuit. */
   rows?: readonly FeatureRow[];
+  /** Limites sur chaque billet (look « billet ») quand les offres n'ont pas toutes les mêmes (Premium et Premium+). */
+  limits?: readonly FeatureRow[];
   currentPlan: PlanId;
   signedIn: boolean;
   /** Vente ouverte sur ce site (OFFRES=vente et, dans l'espace, facturation ouverte). Faux : aperçu. */
@@ -76,7 +80,17 @@ function Action({ plan, props }: { plan: OfferPlan; props: OfferCardsProps }) {
     </>
   );
   if (signedIn && currentPlan === id) return own("Ton offre actuelle");
-  if (signedIn && currentPlan === "vie") return own("Compris dans Premium à vie");
+  // Premium à vie comprend les limites de Premium, pas celles de Premium+ (plus hautes) : Premium+ reste proposé.
+  if (signedIn && currentPlan === "vie" && id !== "plus") return own("Compris dans Premium à vie");
+  // Un seul abonnement : l'autre (Premium ↔ Premium+) se change depuis l'espace (portail de Stripe), sans second contrat.
+  if (signedIn && isSubscriptionPlan(currentPlan) && isSubscriptionPlan(id)) {
+    return (
+      <>
+        <p className="tarif-current offer-own" data-offre-changer={id}>Ton abonnement{"\u00a0"}: {planById(currentPlan).name}</p>
+        {context !== "espace" && <ButtonLink to="/dashboard/abonnement" variant="night" className="h-12 w-full" data-mon-abonnement="">Changer d'offre</ButtonLink>}
+      </>
+    );
+  }
   const inert = !sale || !!note?.blocks;
   let button: ReactNode;
   if (inert) {
@@ -102,10 +116,10 @@ function Action({ plan, props }: { plan: OfferPlan; props: OfferCardsProps }) {
 }
 
 export function OfferCards(props: OfferCardsProps) {
-  const { context, look, plans, rows = [], currentPlan, signedIn, selected } = props;
+  const { context, look, plans, rows = [], limits = [], currentPlan, signedIn, selected } = props;
   const card = look === "carte";
   return (
-    <div className={cn("offer-cards", `is-${look}`, plans.length === 1 && "is-single")} data-offres-cartes={context}>
+    <div className={cn("offer-cards", `is-${look}`, plans.length === 1 && "is-single", plans.length === 3 && "is-triple", !card && limits.length > 0 && "has-limits")} data-offres-cartes={context}>
       {plans.map((p) => {
         const id = p.id as PaidPlanId;
         const current = signedIn && currentPlan === id;
@@ -120,10 +134,15 @@ export function OfferCards(props: OfferCardsProps) {
             <Price plan={p} />
             <div className="offer-how">
               {card
-                ? <p>{id === "annuel" ? PREMIUM_RENEW_LINE : HOW.once}</p>
+                ? <p>{p.billing === "year" ? PREMIUM_RENEW_LINE : HOW.once}</p>
                 : <p>{HOW[p.billing]}</p>}
               {card && id === "vie" && <p className="offer-how-note" data-premium-vie="">{LIFETIME_LINE}</p>}
             </div>
+            {!card && limits.length > 0 && (
+              <ul className="tarif-limits is-dark offer-limits" aria-label={`Limites de ${p.name}`} data-offre-limites={id}>
+                {limits.map((r) => <li key={r.id} data-ligne={r.id}><span>{r.label}</span><b>{r.value(p)}</b></li>)}
+              </ul>
+            )}
             <div className="offer-cta"><Action plan={p} props={props} /></div>
             {card && rows.length > 0 && (
               <ul className="offer-rows" aria-label={`Ce que comprend ${p.name}`} data-premium-avantages="">

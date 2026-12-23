@@ -1,0 +1,89 @@
+/* ══ ConversionPill (ui/pilule) ══════════════════════════════════════════════════════════════════════════════════════
+   La capsule de conversion : sa matière, ses deux lignes, ses pixels, son détail. Ses jetons sont posés sur SA racine et
+   pris dans Égide (rien sur :root) : la matière et le liseré sont ceux de l'ancrage — le champ de lien — pour que les
+   deux ne fassent qu'un objet dans chacun des six thèmes ; texte et texte secondaire du thème ; or pour la progression. */
+.cp {
+  --cp-matiere: var(--eg-c-surface);
+  --cp-lisere: var(--champ-bord, var(--eg-c-line));
+  --cp-texte: var(--eg-c-text);
+  --cp-texte-2: var(--eg-c-text-2);
+  --cp-marge: 22px;
+  /* ombre de la référence (douce, sous le volume) et, sur fond sombre où une ombre ne se voit pas, une lueur d'or très
+     faible, comme le halo du champ */
+  --cp-ombre: color-mix(in srgb, #000 30%, transparent);
+  --cp-lueur: color-mix(in srgb, var(--eg-c-accent) 14%, transparent);
+  /* origine = bord bas EXTÉRIEUR de l'ancrage (son liseré de 1 px occupe y ∈ [−1, 0]) : un enfant absolu se place par
+     rapport à la boîte de remplissage, d'où le pixel de liseré rendu de chaque côté */
+  position: absolute;
+  top: calc(100% + 1px);
+  left: -1px;
+  right: -1px;
+  z-index: 3;
+  height: 0;
+  font-family: var(--eg-f-ui);
+}
+.cp[data-etroit] { --cp-marge: 16px; }
+
+/* La forme : la seule chose dessinée en SVG. L'ombre suit la silhouette (drop-shadow lit l'alpha du dessin). */
+.cp-forme { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none;
+  filter: drop-shadow(0 10px 14px var(--cp-ombre)) drop-shadow(0 6px 22px var(--cp-lueur)); }
+.cp-forme-matiere { fill: var(--cp-matiere); }
+.cp-forme-lisere { fill: none; stroke: var(--cp-lisere); stroke-width: 1; transition: stroke 160ms ease; }
+
+/* Le contenu : centré sur l'ancrage, de la largeur et de la hauteur animées de la capsule ; ce qui dépasse est coupé
+   (les coins du bas ont le rayon de la forme), comme le texte que la vidéo laisse filer sous le bord qui se resserre. */
+.cp-corps { position: absolute; top: 0; left: 50%; translate: -50% 0; overflow: hidden; border-radius: 0 0 23px 23px; color: var(--cp-texte); }
+
+.cp-bouton { display: grid; justify-items: center; align-content: start; row-gap: 8px; width: 100%; height: 74px; padding: 12px var(--cp-marge) 0;
+  border: 0; background: none; color: inherit; font: inherit; text-align: center; cursor: pointer; }
+.cp-bouton:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: -5px; border-radius: 6px 6px 20px 20px; }
+
+/* Les deux rangées prennent leur largeur naturelle et débordent, centrées, de la boîte du bouton : c'est la capsule qui
+   les coupe pendant qu'elle s'élargit ; à sa largeur visée, elles tiennent (cette largeur vient de leur mesure). */
+.cp-contexte { display: flex; justify-content: center; width: max-content; height: 18px; font-size: 13px; line-height: 18px; color: var(--cp-texte-2); }
+.cp-contexte .cp-texte { min-width: 0; }
+.cp-pct--contexte { font-size: inherit; font-weight: 400; }
+.cp-statut { display: flex; align-items: center; justify-content: center; gap: 9px; width: max-content; height: 26px; font-size: 17px; font-weight: 500; line-height: 26px; }
+/* place du texte du statut : la largeur visée moins ce qui l'entoure (icône, écarts, pourcentage), MESURÉ */
+.cp-statut .cp-texte, .cp-statut .cp-texte-ligne { max-width: var(--cp-statut-max, 100%); }
+.cp-pct { flex: none; font-size: 15px; font-weight: 500; color: var(--cp-texte-2); }
+
+/* Une ligne qui passe : le conteneur garde sa place, la ligne tronque proprement si elle ne tient pas. */
+/* Une ligne qui passe : l'ancienne et la nouvelle partagent la même case de grille (elles se superposent sans position
+   absolue), centrées ; la ligne tronque proprement si elle ne tient pas. */
+.cp-texte { display: inline-grid; flex: none; max-width: var(--cp-texte-max, 100%); vertical-align: top; }
+.cp-texte-ligne { grid-area: 1 / 1; justify-self: center; max-width: var(--cp-texte-max, 100%); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+.cp-pixels { flex: none; overflow: visible; }
+.cp-pixels-place { display: inline-block; flex: none; width: 18px; height: 18px; }
+
+/* La mesure du texte cible : mêmes polices, largeur naturelle, invisible et hors du flux. */
+.cp-mesure { position: absolute; top: 0; left: 0; visibility: hidden; pointer-events: none; }
+.cp-mesure > * { width: max-content; white-space: nowrap; }
+.cp-mesure .cp-statut { display: flex; }
+
+/* Le détail (clic) : il est dans la même matière, révélé par la capsule qui s'allonge. */
+.cp-detail { display: grid; gap: 8px; padding: 2px var(--cp-marge) 16px; text-align: left; }
+.cp-detail[hidden] { display: none; }
+.cp-detail-titre { overflow: hidden; font-size: 14px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.cp-detail-ligne { min-height: 18px; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--cp-texte-2); }
+.cp-barre { display: block; height: 3px; overflow: hidden; border-radius: 2px; background: color-mix(in srgb, var(--cp-texte) 10%, transparent); }
+.cp-barre > span { display: block; height: 100%; background: var(--eg-c-accent); transform-origin: left center; transition: transform 260ms ease-out; }
+.cp-detail-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; }
+.cp-action { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--eg-c-accent) 60%, transparent);
+  color: var(--cp-texte); font-size: 14px; font-weight: 600; }
+.cp-action:hover { background: color-mix(in srgb, var(--eg-c-accent) 10%, transparent); }
+.cp-action--lien { padding: 0; border: 0; background: none; color: var(--cp-texte-2); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font: inherit; font-size: 14px; }
+.cp-action:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; }
+
+/* La place réservée sous l'ancrage : elle suit la hauteur de la capsule au même ressort (rien ne saute). */
+.cp-place { display: block; width: 100%; }
+
+@media (max-width: 560px) {
+  .cp-statut { font-size: 16px; }
+  .cp-contexte { font-size: 12.5px; }
+}
+:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.cp-barre > span, .cp-forme-lisere) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-eg-motion-explicite="1"]) :is(.cp-barre > span, .cp-forme-lisere) { transition: none; }
+}

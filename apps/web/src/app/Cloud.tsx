@@ -5,6 +5,9 @@
 // fournisseur), téléchargement par le navigateur (lien signé en pièce jointe), « Copier un lien temporaire » (durée
 // affichée), suppression confirmée, « Expire dans X jours » et date, statuts, erreurs de synchronisation lisibles.
 // Aucune clé du fournisseur n'arrive ici ; les liens signés ne sont jamais gardés (ni stockage, ni journal).
+// « Les ailes » (2026-10-30, espace.css) : la jauge dans la carte cousue de points d'or, la recherche dans le champ en
+// pilule, une tuile par fichier (data-ligne : la suppression animée « Liquid Delete Row » se branchera dessus) ; vide ou
+// absente, la chouette pixel.
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { api, ApiError } from "../lib/api.ts";
@@ -16,7 +19,7 @@ import { Dialog } from "../ui/Dialog.tsx";
 import { IconAlert, IconChevron, IconDownload, IconLink, IconPlay, IconRefresh, IconTrash } from "../ui/Icon.tsx";
 import { SegmentedControl } from "../ui/SegmentedControl.tsx";
 import { useToast } from "../ui/Toasts.tsx";
-import { AethryonMascot } from "../ui/brand/AethryonMascot.tsx";
+import { ChouettePixel } from "../landing/accueil/ChouettePixel.tsx";
 import { LoadError, PageHeader, toastError, useRequireUser } from "./common.tsx";
 import { dureeLien, erreurCloud, expiration, jaugeCloud, octets, STATUTS, type EtatCloud, type ListeCloud, type ObjetCloud } from "../lib/cloud.ts";
 
@@ -32,11 +35,11 @@ const ORIGINES: Record<string, string> = { desktop: "depuis le Desktop", ytapi: 
 /** Page absente pour un compte qui n'est pas administrateur (le serveur refuse de toute façon chaque appel). */
 function Absente() {
   return (
-    <div className="flex flex-col items-center px-6 py-16 text-center" data-cloud-absent="">
-      <AethryonMascot still state="curious" size={112} />
-      <h1 className="font-display mt-4 text-titre-m">Cette page n'existe pas pour ton compte</h1>
-      <p className="mx-auto mt-2 max-w-md text-ui leading-relaxed text-ink-soft">AETHRYON Cloud est réservé à l'administrateur.</p>
-      <ButtonLink to="/dashboard" variant="secondary" className="mt-6">Mon espace</ButtonLink>
+    <div className="es-carte es-carte--perchee es-attente" data-cloud-absent="">
+      <ChouettePixel humeur="perplexe" taille={60} className="es-chouette" />
+      <h1 className="es-carte-nom">Cette page n'existe pas pour ton compte</h1>
+      <p className="es-texte">AETHRYON Cloud est réservé à l'administrateur.</p>
+      <div className="es-actions"><ButtonLink to="/dashboard" variant="secondary">Mon espace</ButtonLink></div>
     </div>
   );
 }
@@ -44,7 +47,7 @@ function Absente() {
 function Jauge({ e }: { e: EtatCloud }) {
   const j = jaugeCloud(e.quota);
   return (
-    <section aria-label="Espace AETHRYON Cloud" className="mt-8 rounded-panel border border-line bg-pearl/60 p-5 shadow-card sm:p-6" data-niveau={j.niveau}>
+    <section aria-label="Espace AETHRYON Cloud" className="es-carte es-carte--bloc mt-8" data-niveau={j.niveau}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <p><span className="font-display tabular text-[34px] leading-none">{j.utilise}</span><span className="ml-2 text-ui text-ink-soft">utilisés sur {j.max}</span></p>
         <p className="tabular text-ui text-ink-soft"><span className="font-semibold text-ink">{j.disponible}</span> disponibles{e.quota.reserve > 0 ? ` · ${octets(e.quota.reserve)} réservés par des envois en cours` : ""}</p>
@@ -72,7 +75,7 @@ function Ligne({ o, busy, onApercu, onTelecharger, onLien, onSupprimer }: { o: O
   const meta = [o.type.split("/")[1]?.replace("x-matroska", "mkv").replace("quicktime", "mov").replace("mpeg", "mp3").toUpperCase(), octets(o.taille), ORIGINES[o.origine]].filter(Boolean).join(" · ");
   const btn = "inline-flex h-11 w-11 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-sand/60 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-text disabled:opacity-50";
   return (
-    <li className="grid grid-cols-1 items-center gap-x-4 gap-y-2 px-5 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(170px,auto)_176px]" data-objet={o.id} data-statut={o.statut} aria-busy={busy || undefined}>
+    <li className="es-rang grid grid-cols-1 items-center gap-x-4 gap-y-2 sm:grid-cols-[minmax(0,1fr)_minmax(170px,auto)_176px]" data-ligne="fichier" data-id={o.id} data-objet={o.id} data-statut={o.statut} aria-busy={busy || undefined}>
       <div className="min-w-0">
         <p className="truncate text-ui font-medium" title={o.nom}>{o.nom}</p>
         <p className="mt-0.5 text-note text-muted">{meta}</p>
@@ -156,11 +159,11 @@ export default function Cloud() {
   return (
     <div>
       <PageHeader title="Cloud" lead={`Sauvegarde temporaire de tes téléchargements${NB}: ${etat.data?.retentionJours ?? 30}${NB}jours, réservée à l'administrateur.`}>
-        <Button variant="secondary" size="sm" className="h-11" icon={<IconRefresh size={16} />} onClick={recharger}>Actualiser</Button>
+        <Button variant="secondary" size="sm" icon={<IconRefresh size={16} />} onClick={recharger}>Actualiser</Button>
       </PageHeader>
 
       {ferme ? (
-        <div className="mt-8 rounded-panel border border-line bg-pearl/60 p-6 text-ui leading-relaxed text-ink-soft" data-cloud-ferme="">
+        <div className="es-tuile es-texte mt-8" data-cloud-ferme="">
           AETHRYON Cloud n'est pas activé sur ce serveur pour le moment. Rien n'a été envoyé ni gardé.
         </div>
       ) : etat.data ? <Jauge e={etat.data} /> : etat.error ? (
@@ -173,8 +176,7 @@ export default function Cloud() {
             <div className="flex flex-1 flex-wrap items-center gap-3">
               <label className="relative min-w-[220px] flex-1">
                 <span className="sr-only">Rechercher dans le Cloud</span>
-                <input type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher dans le Cloud"
-                  className="h-12 w-full rounded-card border border-field bg-surface px-4 text-corps text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-text" />
+                <input type="search" value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} placeholder="Rechercher dans le Cloud" className="es-saisie" />
               </label>
               <SegmentedControl label="Type de fichier" value={type} onChange={(v) => setType(v as "" | "video" | "audio")} options={TYPES.map((t) => ({ value: t.value, label: t.label }))} size="sm" />
             </div>
@@ -192,28 +194,28 @@ export default function Cloud() {
             </div>
           </div>
 
-          <div className="mt-5 overflow-hidden rounded-panel border border-line bg-pearl/60 shadow-card">
+          <div className="mt-5">
             {liste.loading && !liste.data ? (
-              <div className="divide-y divide-line" aria-busy="true" aria-label="Chargement du Cloud">
-                {[0, 1, 2].map((i) => <div key={i} className="flex items-center gap-6 px-5 py-5"><Skeleton className="h-4 w-56" /><Skeleton className="ml-auto h-6 w-24 rounded-full" /></div>)}
+              <div className="es-liste" aria-busy="true" aria-label="Chargement du Cloud">
+                {[0, 1, 2].map((i) => <div key={i} className="es-rang flex items-center gap-6"><Skeleton className="h-4 w-56" /><Skeleton className="ml-auto h-6 w-24 rounded-full" /></div>)}
               </div>
             ) : liste.error && !liste.data ? (
-              <LoadError className="p-5 sm:p-6" onRetry={() => void liste.reload()}>La liste du Cloud n'a pas pu être chargée. Rien n'est perdu.</LoadError>
+              <LoadError className="es-tuile" onRetry={() => void liste.reload()}>La liste du Cloud n'a pas pu être chargée. Rien n'est perdu.</LoadError>
             ) : items.length === 0 ? (
-              <div className="flex flex-col items-center px-6 py-12 text-center" data-vide="">
-                {!filtre && <AethryonMascot still state="idle" size={112} />}
-                <h2 className="font-display mt-4 text-titre-s">{filtre ? "Aucun fichier ne correspond" : "Ton Cloud est vide"}</h2>
-                {!filtre && <p className="mx-auto mt-2 max-w-md text-ui leading-relaxed text-ink-soft">Les téléchargements de l'administrateur et les envois depuis AETHRYON Desktop arrivent ici, puis disparaissent d'eux-mêmes après 30{NB}jours.</p>}
-                {filtre && <Button variant="secondary" className="mt-5" onClick={() => { setQ(""); setStatut(""); setType(""); }}>Effacer les filtres</Button>}
+              <div className="es-tuile es-attente" data-vide="">
+                {!filtre && <ChouettePixel taille={60} className="es-chouette--libre" />}
+                <h2 className="es-carte-nom">{filtre ? "Aucun fichier ne correspond" : "Ton Cloud est vide"}</h2>
+                {!filtre && <p className="es-texte">Les téléchargements de l'administrateur et les envois depuis AETHRYON Desktop arrivent ici, puis disparaissent d'eux-mêmes après 30{NB}jours.</p>}
+                {filtre && <div className="es-actions"><Button variant="secondary" onClick={() => { setQ(""); setStatut(""); setType(""); }}>Effacer les filtres</Button></div>}
               </div>
             ) : (
-              <ul className="divide-y divide-line" aria-label="Fichiers du Cloud">
+              <ul className="es-liste" aria-label="Fichiers du Cloud">
                 {items.map((o) => <Ligne key={o.id} o={o} busy={busy === o.id} onApercu={() => void voir(o)} onTelecharger={() => void telecharger(o)} onLien={() => void copier(o)} onSupprimer={() => setASupprimer(o)} />)}
               </ul>
             )}
           </div>
           {liste.data && liste.data.total > items.length && <p className="mt-3 text-note text-muted">{items.length} fichiers affichés sur {liste.data.total}{NB}: précise la recherche.</p>}
-          <p className="mt-3 text-note leading-relaxed text-muted">Pour envoyer un fichier de ton ordinateur, utilise AETHRYON Desktop (<Link to="/installer" className="text-gold-text underline decoration-gold/50 underline-offset-4">installer</Link>).</p>
+          <p className="es-note mt-3">Pour envoyer un fichier de ton ordinateur, utilise AETHRYON Desktop (<Link to="/installer">installer</Link>).</p>
         </>
       )}
 

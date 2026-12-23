@@ -9,12 +9,19 @@ import { createHash } from "node:crypto";
 const MASCOT = process.env.VITE_MASCOT ?? "master";
 if (MASCOT !== "master") throw new Error(`VITE_MASCOT : seule la tête maître existe depuis Égide (reçu : ${MASCOT})`);
 
+// Adresse publique du site (src/lib/site.ts ; %VITE_SITE_URL% dans index.html) : SITE_URL, obligatoire dans le Dockerfile
+// (https://aethryon.fr en production, https://raccourci.malvu.fr en développement). Hors Docker (essais, aperçu local) :
+// l'adresse de production par défaut.
+process.env.VITE_SITE_URL = (process.env.VITE_SITE_URL || "https://aethryon.fr").replace(/\/+$/, "");
+if (!/^https?:\/\/[a-z0-9.-]+(:\d+)?$/i.test(process.env.VITE_SITE_URL)) throw new Error(`VITE_SITE_URL invalide : ${process.env.VITE_SITE_URL}`);
+
 // Égide (paquet design/, copie src/egide par `node ../../packages/design/scripts/build.mjs --sync`) : script de démarrage du thème,
 // EXTERNE (CSP script-src 'self' : aucun script en ligne), chargé de façon bloquante en tête de <head> avant les
 // feuilles, haché dans /assets/ (cache immuable de nginx, archive des anciennes versions). Il ne fait rien sans
 // préférence enregistrée (Obsidian vient de la feuille) ; sinon il pose le thème choisi AVANT le premier rendu.
 function egideThemeBoot(): Plugin {
-  const source = readFileSync(new URL("./src/egide/genere/theme-boot.js", import.meta.url), "utf8");
+  // Décor de Noël (src/noel/amorce.js) : à la suite, dans le même fichier (une seule requête bloquante).
+  const source = ["./src/egide/genere/theme-boot.js", "./src/noel/amorce.js"].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
   const fichier = `assets/theme-boot-${createHash("sha256").update(source).digest("hex").slice(0, 10)}.js`;
   return {
     name: "egide-theme-boot",

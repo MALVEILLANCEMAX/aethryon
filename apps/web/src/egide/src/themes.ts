@@ -94,7 +94,9 @@ export type JetonPerso = (typeof JETONS_PERSO)[number];
 export type JetonsTheme = { [K in `c-${Role}`]?: string } & { "r-panel"?: number };
 
 export const FORMAT = "aethryon-theme";
-export const SCHEMA_URL = "https://raccourci.malvu.fr/schemas/aethryon-theme.v1.json";
+export const SCHEMA_URL = "https://aethryon.fr/schemas/aethryon-theme.v1.json";
+/** Ancien identifiant (avant la bascule de production vers aethryon.fr) : accepté à l'import seulement, jamais écrit. */
+export const SCHEMA_URL_ANCIEN = "https://raccourci.malvu.fr/schemas/aethryon-theme.v1.json";
 /** Taille maximale d'un fichier de thème (octets UTF-8). */
 export const TAILLE_MAX = 16384;
 

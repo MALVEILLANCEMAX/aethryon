@@ -2,6 +2,7 @@
 import { render } from "preact";
 import "./styles/tokens.css";
 import "./styles/app.css";
+import "./styles/pixel.css";
 import type { ConfigServeur } from "./api/client";
 import { creerApp } from "./etat/app";
 import type { Hote } from "./hote/types";

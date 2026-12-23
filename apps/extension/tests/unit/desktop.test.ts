@@ -79,7 +79,7 @@ test("propriété (5 000 travaux tirés au hasard, graine fixe) : liste fermée 
   const hex = (n: number) => Array.from({ length: n }, () => "0123456789abcdef"[Math.floor(r() * 16)]).join("");
   const alnum = (n: number) => Array.from({ length: n }, () => "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(r() * 62)]).join("");
   const secretUrl = () => pick([
-    `https://api.malvu.fr/media/jobs/${hex(12)}/file/x.mp4?sig=${hex(32)}&exp=${Math.floor(r() * 1e10)}`,
+    `https://api.aethryon.fr/media/jobs/${hex(12)}/file/x.mp4?sig=${hex(32)}&exp=${Math.floor(r() * 1e10)}`,
     `https://www.youtube.com/watch?v=${alnum(11)}`, `http://127.0.0.1:18111/jobs/${hex(8)}`, `www.${alnum(6)}.fr/${alnum(4)}`,
     `data:image/png;base64,${alnum(24)}`, `blob:https://x.com/${hex(8)}`, `chrome-extension://dnllfjakdgmgfiompaheickmbjjlgjdc/${alnum(5)}`,
     `file:///C:/Users/${alnum(5)}/secret.txt`, `javascript:alert(${hex(4)})`,

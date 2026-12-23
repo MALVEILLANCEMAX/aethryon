@@ -11,9 +11,14 @@
 // fonctions futures, ni des services tiers pour toujours : ce sont les limites ci-dessous, pour la durée de vie du
 // service (CGV). Affichage : web/src/lib/offres.ts (mêmes valeurs, vérifiées par un essai).
 //
+// Premium+ (décision du propriétaire, 2026-11-23) : 20 € par an, abonnement renouvelé chaque année comme Premium, avec des
+// limites plus hautes (PLUS_LIMITS) ; identifiant interne « plus ». Premium (5 € par an) reste en vente, inchangé ; Premium
+// à vie sort de la vente (BILLING_OFFRE_VIE=0, OFFRE_VIE=0 côté site) mais les achats passés restent valables. Passage
+// Premium ↔ Premium+ : portail client de Stripe (changement de prix de l'abonnement), le droit suit le PRIX relu.
+//
 // Budget YouTube (Go par mois) : appliqué SEULEMENT si des proxys payants deviennent nécessaires (youtubeBudgetActive).
 
-export type PlanId = "free" | "annuel" | "vie";
+export type PlanId = "free" | "annuel" | "vie" | "plus";
 export type PaidPlanId = Exclude<PlanId, "free">;
 
 export interface PlanLimits {
@@ -46,7 +51,8 @@ export interface Plan {
   name: string;
   /** Prix TTC fixé par le propriétaire (€) ; jamais facturé tant que BILLING=off. Le prix FACTURÉ est celui lu chez Stripe. */
   priceEur: number;
-  /** none : gratuit ; year : abonnement annuel renouvelé automatiquement ; once : paiement unique, sans renouvellement. */
+  /** none : gratuit ; year : abonnement annuel renouvelé automatiquement (Premium, Premium+) ; once : paiement unique, sans
+   *  renouvellement. */
   billing: "none" | "year" | "once";
   limits: PlanLimits;
 }
@@ -60,6 +66,10 @@ const PAID_LIMITS: PlanLimits = {
   clipMaxS: 180, gifMaxS: 30, exportMaxS: 900, savedMax: 200, historyDays: 365, youtubeGbMonthly: 0.15,
 };
 
+/** Premium+ : les limites de Premium, sauf le volume (150 par jour, 2 500 sur 30 jours glissants), la simultanéité (3) et
+ *  l'export de Tools (300 min pondérées par jour). Décision du propriétaire du 2026-11-23. */
+const PLUS_LIMITS: PlanLimits = { ...PAID_LIMITS, daily: 150, monthly: 2500, maxActive: 3, exportMinutesDaily: 300 };
+
 export const PLANS: Readonly<Record<PlanId, Plan>> = {
   free: { id: "free", name: "Gratuit", priceEur: 0, billing: "none", limits: {
     daily: 10, monthly: null, maxActive: 1, exportMinutesDaily: 30, maxQuality: 2160, maxBitrate: 320, maxFileMb: 1500,
@@ -68,10 +78,14 @@ export const PLANS: Readonly<Record<PlanId, Plan>> = {
   // inchangés (annuel, vie : base, Stripe, URL), aucune migration.
   annuel: { id: "annuel", name: "Premium", priceEur: 5, billing: "year", limits: PAID_LIMITS },
   vie: { id: "vie", name: "Premium à vie", priceEur: 20, billing: "once", limits: PAID_LIMITS },
+  plus: { id: "plus", name: "Premium+", priceEur: 20, billing: "year", limits: PLUS_LIMITS },
 };
 
-export const PAID_PLANS: readonly PaidPlanId[] = ["annuel", "vie"];
-export const isPaidPlan = (v: unknown): v is PaidPlanId => v === "annuel" || v === "vie";
+export const PAID_PLANS: readonly PaidPlanId[] = ["annuel", "plus", "vie"];
+export const isPaidPlan = (v: unknown): v is PaidPlanId => v === "annuel" || v === "plus" || v === "vie";
+/** Offres vendues par abonnement annuel (Stripe Billing) ; « vie » est un paiement unique. */
+export type SubscriptionPlanId = "annuel" | "plus";
+export const isSubscriptionPlan = (v: unknown): v is SubscriptionPlanId => v === "annuel" || v === "plus";
 
 /** D'où vient un droit : paiement web (Stripe), abonnement Discord (Premium Apps, non branché), ou attribution manuelle
  *  par un administrateur (tests, partenaires ; journalisée). Un seul compte AETHRYON : web, Tools, extension, Discord et
@@ -88,8 +102,9 @@ export interface Entitlement {
   revoked?: boolean;
 }
 
-// À vie passe devant Annuel (même limites, mais droit permanent : c'est lui que l'on affiche).
-const RANK: Record<PlanId, number> = { free: 0, annuel: 1, vie: 2 };
+// À vie passe devant Annuel (même limites, mais droit permanent : c'est lui que l'on affiche) ; Premium+ passe devant
+// les deux (limites plus hautes) : un compte À vie abonné à Premium+ a les limites de Premium+, puis retrouve À vie.
+const RANK: Record<PlanId, number> = { free: 0, annuel: 1, vie: 2, plus: 3 };
 
 /** Offre effective d'un compte : la plus haute parmi ses droits ACTIFS à l'instant `now`, sinon Gratuit. */
 export function effectivePlan(entitlements: readonly Entitlement[], now = new Date()): Plan {

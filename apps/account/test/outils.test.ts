@@ -27,7 +27,7 @@ function fakeTools(h: Harness) {
   };
   h.ytapi.handler = async ({ method, url, headers, body }) => {
     const p = url.pathname;
-    const tools = /^\/(preview|jobs|uploads)(\/|$)/.test(p);
+    const tools = /^\/(preview|jobs|uploads|limites)(\/|$)/.test(p);
     if (!tools || /^\/jobs\/[^/]+\/file$/.test(p) && !jobs.has(decodeURIComponent(p.split("/")[2]!))) return null;
     const key = /^Bearer (ytc_\S+)$/.exec(headers.get("authorization") ?? "")?.[1] ?? null;
     seen.push({ method, path: p + url.search, key, body: typeof body === "string" ? JSON.parse(body) : body });
@@ -48,6 +48,7 @@ function fakeTools(h: Harness) {
       jobs.set(id, { user, status: "done", kind: "download", body: "0123456789".repeat(10), title: "Coucher de soleil" });
       return json(view(id), 200);
     }
+    if (p === "/limites" && method === "GET") return json({ extraitsActifs: true, extraitDureeMaxMs: 600000, gifDureeMaxMs: 30000 });
     if (p === "/jobs" && method === "GET") {
       return json({ jobs: [...jobs.keys()].filter((id) => own(id)).map(view), ttl_min: 60, keep_min: 120, keep_max_min: 360,
                     max_upload_mb: 1024, chunk_mb: 5, max_duration_s: 3600, video_max_s: 900, gif_max_s: 30 });
@@ -161,7 +162,7 @@ test("relais : aperçu (vignette réécrite), ouverture d'un lien (une unité du
     assert.equal(list.status, 200);
     assert.deepEqual(list.body.items.map((i: { id: string }) => i.id), [src.body.id]);
     assert.deepEqual(list.body.limits, { ttlMin: 60, keepMin: 120, keepMaxMin: 360, maxUploadMb: 1024, chunkMb: 5, maxDurationS: 3600, videoMaxS: 900, gifMaxS: 30,
-      exportMinutes: { used: 0, limit: null } });
+      extraitMaxS: 600, exportMinutes: { used: 0, limit: null } });
     const board = await u.json(`/api/outils/medias/${src.body.id}/planche`);
     assert.equal(board.body.image, `/api/outils/medias/${src.body.id}/planche.jpg`);
     assert.equal(JSON.stringify(board.body).includes("ytapi-internal"), false);
@@ -326,13 +327,13 @@ test("migration 010 : up → down → up ; clés « outils » effacées au retou
     await h.s.tools.createRef(uid, "src1", "discord");
     const kinds = () => (db.prepare("SELECT kind FROM ytc_key_meta ORDER BY kind").all() as { kind: string }[]).map((r) => r.kind);
     assert.deepEqual(kinds(), ["outils", "shortcut"]);
-    assert.deepEqual(migrateDown(db, 7), [16, 15, 14, 13, 12, 11, 10]); // le panneau Premiere (012) et la facturation (011) sont au-dessus
+    assert.deepEqual(migrateDown(db, 8), [17, 16, 15, 14, 13, 12, 11, 10]); // le panneau Premiere (012) et la facturation (011) sont au-dessus
     assert.deepEqual(kinds(), ["shortcut"]);
     assert.equal(db.prepare("SELECT count(*) AS n FROM apikey").get()!.n, 1, "la clé du raccourci reste, celle des outils est effacée");
     assert.equal(db.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name = 'ytc_outils_ref'").get()!.n, 0);
     assert.throws(() => db.prepare("INSERT INTO ytc_key_meta (key_id, user_id, created_at, kind) VALUES ('z', ?, 'x', 'outils')").run(uid));
-    assert.deepEqual(migrateUp(db), [10, 11, 12, 13, 14, 15, 16]);
-    assert.deepEqual(appliedVersions(db).at(-1), 16);
+    assert.deepEqual(migrateUp(db), [10, 11, 12, 13, 14, 15, 16, 17]);
+    assert.deepEqual(appliedVersions(db).at(-1), 17);
     assert.deepEqual(kinds(), ["shortcut"]);
     assert.equal((db.prepare("SELECT key_id FROM ytc_key_meta").get() as { key_id: string }).key_id, short);
   } finally { h.close(); }
@@ -415,5 +416,28 @@ test("minutes d'export : effacées avec l'historique (90 jours par défaut), cel
     ins.run("recent", uid, new Date().toISOString().slice(0, 10), "b".repeat(64), new Date().toISOString());
     await h.s.usage.purge();
     assert.deepEqual(h.s.db.prepare("SELECT id FROM ytc_tools_export ORDER BY id").all().map((r) => (r as { id: string }).id), ["recent"]);
+  } finally { h.close(); }
+});
+
+test("extrait d'une source (startMs/endMs) : relayé tel quel à ytapi, une unité du quota ; bornes invalides refusées sans rien relayer", async () => {
+  const h = await tooled();
+  try {
+    const { seen } = fakeTools(h);
+    const u = await newUser(h, "extrait@example.test");
+    const url = "https://www.youtube.com/watch?v=jNQXAC9IVRw";
+    const before = (await u.json("/api/me")).body.today.used;
+    // Un passage de 2 min au milieu d'une vidéo de 8 h : seules ces bornes partent, le serveur média fait le reste.
+    const src = await u.json("/api/outils/sources", { method: "POST", body: { url, startMs: 4 * 3600_000, endMs: 4 * 3600_000 + 120_000 } });
+    assert.equal(src.status, 200);
+    assert.deepEqual(seen.at(-1)!.body, { url, fmt: "mp4", startMs: 14_400_000, endMs: 14_520_000 });
+    assert.equal((await u.json("/api/me")).body.today.used, before + 1, "une unité, comme une vidéo entière");
+    const relayes = seen.length;
+    for (const bornes of [{ startMs: 5000 }, { startMs: 9000, endMs: 9000 }, { startMs: 9000, endMs: 3000 }, { startMs: -1, endMs: 3000 }, { startMs: 1.5, endMs: 3000 }, { startMs: "0", endMs: 3000 }]) {
+      const r = await u.json("/api/outils/sources", { method: "POST", body: { url, ...bornes } });
+      assert.equal(r.status, 400, JSON.stringify(bornes));
+      assert.equal(r.body.error, "extrait_invalide", JSON.stringify(bornes));
+    }
+    assert.equal(seen.length, relayes, "aucune demande invalide n'est relayée");
+    assert.equal((await u.json("/api/me")).body.today.used, before + 1, "aucune unité pour une demande refusée");
   } finally { h.close(); }
 });

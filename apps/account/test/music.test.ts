@@ -152,15 +152,18 @@ test("clé « desktop » : les 11 routes Music ouvertes, origine refusée ; autr
         assert.equal(r.status, 401, `${method} ${path} avec une clé non « desktop »`);
       }
     }
-    // Moindre privilège : la clé « desktop » n'ouvre ni AETHRYON Tools ni les conversions d'ytapi.
+    // Moindre privilège : la clé « desktop » n'ouvre pas AETHRYON Tools. Depuis la 3.8.1 (internal.ts), elle ouvre les
+    // conversions d'ytapi, comme celle de l'extension : au nom de son compte, avec ses quotas, et plus une fois révoquée.
     assert.equal((await core(h, "/api/outils/medias", { token: k })).status, 401);
     const a = await h.s.authorizer.authorize({ key: k, action: "access" });
-    assert.ok(!("badRequest" in a) && !a.allow, "ytapi refuse la clé « desktop »");
+    assert.ok(!("badRequest" in a) && a.allow && a.key_kind === "desktop" && a.limits.daily > 0 && a.limits.max_active >= 1, JSON.stringify(a));
     // Clé révoquée dans « Mes jetons » : 401 token_revoked.
     const list = (await b.json("/api/keys")).body;
     const dk = (list.keys ?? list).find((x: { kind?: string; name: string }) => x.kind === "desktop" || /Desktop/.test(x.name));
     assert.ok(dk, JSON.stringify(list));
     assert.equal((await b.json(`/api/keys/${dk.id}/revoke`, { method: "POST" })).status, 200);
+    const apres = await h.s.authorizer.authorize({ key: k, action: "access" });
+    assert.ok(!("badRequest" in apres) && !apres.allow && apres.reason === "invalid_key", "clé révoquée : refusée aussi par ytapi");
     assert.equal((await core(h, "/api/music/connecteurs", { token: k })).body.error, "token_revoked");
   } finally { h.close(); }
 });
@@ -233,10 +236,10 @@ test("migration 015 : réversible, le reste intact ; effacée avec le compte", a
     const b = await newUser(h, "mig@example.test");
     await b.json("/api/music/analyser", { method: "POST", body: { url: "https://archive.org/details/gymnopedie" } });
     const users = (db.prepare('SELECT COUNT(*) AS n FROM "user"').get() as { n: number }).n;
-    assert.deepEqual(migrateDown(db, 2), [16, 15]);
+    assert.deepEqual(migrateDown(db, 3), [17, 16, 15]);
     assert.equal(db.prepare("SELECT name FROM sqlite_master WHERE name = 'ytc_music_historique'").get(), undefined);
     assert.equal((db.prepare('SELECT COUNT(*) AS n FROM "user"').get() as { n: number }).n, users);
-    assert.deepEqual(migrateUp(db), [15, 16]);
+    assert.deepEqual(migrateUp(db), [15, 16, 17]);
     await b.json("/api/music/analyser", { method: "POST", body: { url: "https://archive.org/details/gymnopedie" } });
     db.exec("PRAGMA foreign_keys = ON");
     db.prepare('DELETE FROM "user" WHERE email = ?').run("mig@example.test");

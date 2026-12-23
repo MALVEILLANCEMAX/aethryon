@@ -1,9 +1,11 @@
-// Petits outils d'interface partagés par le popup, la page de réglages et la page d'accueil, en Égide (3.9.0) : création
-// d'éléments sans innerHTML (tout texte passe par des nœuds texte), icônes du jeu Égide (grille 24, trait 1,6, aucune
-// marque dessinée), chouette maître (fichier design/assets/aethryon-master.svg servi tel quel par l'extension, dans un
-// <img>), logotype en Marcellus, ouverture de liens dans un nouvel onglet.
+// Petits outils d'interface partagés par le popup, la page de réglages et la page d'accueil : création d'éléments sans
+// innerHTML (tout texte passe par des nœuds texte), icônes Phosphor ÉPAISSES (3.10.0 : le jeu du site, docs/DESIGN.md
+// § 7 ter, « des icônes pleines, jamais des traits fins » ; sous-ensemble src/shared/ph.gen.ts, aucune marque dessinée),
+// chouette maître (fichier design/assets/aethryon-master.svg servi tel quel par l'extension, dans un <img>), logotype en
+// Marcellus, ouverture de liens dans un nouvel onglet.
 import { platformIcon } from "../shared/icons.ts";
-import { chouette, icone, type NomIcone } from "../shared/egide.ts";
+import { chouette } from "../shared/egide.ts";
+import { PH, PH_PLEIN, type NomPh } from "../shared/ph.gen.ts";
 import type { Platform } from "../shared/urls.ts";
 
 type Child = Node | string | number | null | undefined | false;
@@ -44,27 +46,38 @@ export function $(id: string): HTMLElement {
   return el;
 }
 
-// ---- icônes : noms de l'extension → jeu Égide (une seule source, design/src/icones.ts) ------------------------------
+// ---- icônes : noms de l'extension → jeu Phosphor du site (mêmes noms qu'Égide pour les 57 premiers) ----------------
 const ICONS = {
   settings: "reglages", download: "convertir", folder: "dossier", retry: "retour", close: "croix", external: "ouvrir", check: "ok",
-  alert: "alerte", info: "info", logout: "partager", film: "video", music: "son", chevron: "bas", clock: "horloge", stop: "interdit",
-  user: "compte", lock: "cadenas", puzzle: "extension", pin: "plus", eye: "oeil", shield: "droits", spark: "plus", wifi: "flux",
+  alert: "alerte", info: "info", logout: "deconnexion", film: "video", music: "son", chevron: "bas", clock: "horloge", stop: "interdit",
+  user: "compte", lock: "cadenas", puzzle: "extension", pin: "plus", eye: "oeil", shield: "bouclier", spark: "etincelle", wifi: "flux",
   cut: "ciseaux", camera: "image", image: "grille", gif: "gif", studio: "fenetre", link: "lien", theme: "theme", premiere: "chutier",
   owl: "compte", fil: "fil", list: "liste", paste: "coller", copy: "copier", import: "importer", export: "exporter", forbidden: "interdit",
-  grid: "grille", archive: "archive", wave: "onde", vertical: "vertical", post: "post", live: "direct", back: "chevron", plus: "plus",
-  start: "debut", end: "fin", play: "lecture", pause: "pause", search: "cherche", browser: "navigateur",
-} as const satisfies Record<string, NomIcone>;
+  grid: "grille", archive: "archive", wave: "onde", vertical: "vertical", post: "post", live: "direct", back: "precedent", plus: "plus",
+  start: "debut", end: "fin", play: "lecture", pause: "pause", search: "cherche", browser: "navigateur", next: "droite", done: "coche",
+  wait: "sablier", share: "partager", rights: "droits",
+} as const satisfies Record<string, NomPh>;
 export type IconName = keyof typeof ICONS;
+/** Lecture et pause : graisse pleine, comme le site. */
+const PLEINES: Partial<Record<IconName, keyof typeof PH_PLEIN>> = { play: "lecture", pause: "pause" };
+const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Icône décorative (aria-hidden) du jeu Égide, couleur héritée. */
-export function icon(name: IconName, size = 18, className?: string): SVGElement {
-  const svg = icone(ICONS[name]);
-  svg.setAttribute("width", String(size));
-  svg.setAttribute("height", String(size));
+/** Icône Phosphor (grille 256, couleur héritée), décorative ; `nom` est un nom du jeu du site. */
+export function iconePh(nom: NomPh, size = 18, className?: string, plein?: keyof typeof PH_PLEIN): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 256 256", width: String(size), height: String(size), fill: "currentColor", "aria-hidden": "true", focusable: "false", "data-ph": nom })) svg.setAttribute(k, v);
+  svg.setAttribute("class", ["eg-i", "ph", className].filter(Boolean).join(" "));
   svg.style.setProperty("width", `${size}px`);
   svg.style.setProperty("height", `${size}px`);
-  if (className) svg.classList.add(...className.split(" ").filter(Boolean));
+  const path = document.createElementNS(SVG_NS, "path");
+  path.setAttribute("d", plein ? PH_PLEIN[plein] : PH[nom]);
+  svg.append(path);
   return svg;
+}
+
+/** Icône décorative (aria-hidden) du jeu Phosphor, couleur héritée. */
+export function icon(name: IconName, size = 18, className?: string): SVGElement {
+  return iconePh(ICONS[name], size, className, PLEINES[name]);
 }
 
 /** La chouette maître (fichier tel quel), décorative. */

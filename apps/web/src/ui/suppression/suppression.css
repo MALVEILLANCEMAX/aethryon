@@ -1,0 +1,108 @@
+/* ══ Ligne supprimable (ui/suppression) ═══════════════════════════════════════════════════════════════════════════════
+   Matières et couleurs de la suppression animée, prises dans Égide pour les six thèmes (rien sur :root). La capsule est
+   TOUJOURS obsidienne, texte ivoire : sur un thème clair (Ivory, Minimal), c'est la capsule noire de la référence ; sur
+   un thème sombre, une obsidienne un peu plus claire que la carte, bordée d'un liseré, pour garder le contraste.
+   light-dark() suit le color-scheme de chaque thème (posé par Égide). Le rouge reste discret et n'est jamais l'or. */
+.sl-liste {
+  --sl-r: var(--eg-r-panel);
+  --sl-survol: color-mix(in srgb, var(--eg-c-text) 4.5%, transparent);
+  /* Repli (navigateur sans light-dark()) : la capsule obsidienne de la référence, quel que soit le thème. */
+  --sl-capsule: #1D1E22;
+  --sl-capsule-bord: rgb(255 255 255 / 0.12);
+  --sl-capsule-texte: #EEE8DC;
+  --sl-capsule-texte-2: #ACA597;
+  --sl-capsule-focus: #E2C58E;
+  --sl-annuler-fond: #FAF8F3;
+  --sl-annuler-texte: #17150F;
+  /* dans la capsule (toujours sombre), le rouge clair et désaturé de l'obsidienne */
+  --sl-rouge: #E3896F;
+  --sl-rouge-fond: color-mix(in srgb, var(--sl-rouge) 20%, var(--sl-capsule));
+  --sl-ombre: 0 1px 1px rgb(0 0 0 / 0.12), 0 10px 22px -14px rgb(0 0 0 / 0.55);
+  display: block;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@supports (color: light-dark(#000, #fff)) {
+  .sl-liste {
+    --sl-capsule: light-dark(#1D1E22, color-mix(in srgb, var(--eg-c-text) 9%, var(--eg-c-raised)));
+    --sl-capsule-bord: light-dark(transparent, color-mix(in srgb, var(--eg-c-text) 15%, transparent));
+    --sl-capsule-texte: light-dark(#EEE8DC, var(--eg-c-text));
+    --sl-capsule-texte-2: light-dark(#ACA597, var(--eg-c-text-2));
+    --sl-capsule-focus: light-dark(#E2C58E, var(--eg-c-focus));
+    --sl-annuler-fond: light-dark(#FAF8F3, var(--eg-c-text));
+    --sl-annuler-texte: light-dark(#17150F, var(--eg-c-canvas));
+    --sl-rouge: light-dark(#E3896F, var(--eg-c-err));
+  }
+}
+
+.sl-place { display: block; }
+
+/* La ligne : la boîte que la capsule recouvre exactement (fond de survol, rayon du thème). */
+.sl-ligne { position: relative; border-radius: var(--sl-r); isolation: isolate; }
+.sl-ligne::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--sl-survol);
+  opacity: 0; transition: opacity 140ms ease-out; pointer-events: none;
+}
+.sl-ligne:has(:focus-visible)::before { opacity: 1; }
+.sl-contenu { position: relative; }
+.sl-ligne[aria-busy="true"] .sl-contenu { opacity: 0.55; transition: opacity 140ms ease-out; }
+
+/* ── la corbeille : discrète, révélée au survol ; au toucher, toujours là ──────────────────────────────────────────── */
+.sl-corbeille {
+  display: grid; flex: none; width: 44px; height: 44px; place-items: center; border-radius: var(--eg-r-control);
+  color: var(--eg-c-text-3); background: transparent;
+  transition: background-color 120ms ease-out, color 120ms ease-out, opacity 140ms ease-out, translate 140ms ease-out, scale 140ms ease-out;
+}
+.sl-corbeille:focus-visible { outline: 2px solid var(--eg-c-focus); outline-offset: 2px; color: var(--eg-c-text); }
+.sl-corbeille:active:not(:disabled) { scale: 0.94; background: color-mix(in srgb, var(--eg-c-err) 18%, var(--eg-c-err-soft)); color: var(--eg-c-err); transition-duration: 70ms; }
+.sl-corbeille:disabled { cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .sl-ligne:hover::before { opacity: 1; }
+  .sl-ligne:not(:hover):not(:focus-within) .sl-corbeille:not(:focus-visible) { opacity: 0; translate: 4px 0; scale: 0.96; }
+  .sl-corbeille:hover:not(:disabled) { background: var(--eg-c-err-soft); color: var(--eg-c-err); }
+}
+
+/* ── la capsule ──────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.sl-capsule { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.sl-capsule-fond { position: absolute; background: var(--sl-capsule); border: 1px solid var(--sl-capsule-bord);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), var(--sl-ombre); }
+.sl-capsule-contenu { position: absolute; inset: 0; }
+.sl-capsule-bande { position: absolute; left: 0; display: flex; align-items: center; gap: 10px; padding-left: 18px; }
+.sl-message { display: flex; flex: 1 1 auto; min-width: 0; align-items: baseline; margin: 0; font-family: var(--eg-f-ui); font-size: 14.5px; line-height: 20px; white-space: nowrap; color: var(--sl-capsule-texte); }
+/* Place étroite : la précision (« , avec ses 2 exports ») s'abrège la première, puis le nom (qui garde au moins quelques
+   lettres) ; « supprimé » reste toujours entier. */
+.sl-message-nom { flex: 0 1 auto; min-width: 3em; overflow: hidden; text-overflow: ellipsis; font-weight: 550; }
+.sl-message-verbe { flex: none; margin-left: 0.3em; color: var(--sl-capsule-texte-2); }
+.sl-message-verbe:only-child { margin-left: 0; }
+.sl-message-suite { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--sl-capsule-texte-2); }
+.sl-message-erreur { overflow: hidden; text-overflow: ellipsis; color: var(--sl-rouge); }
+.sl-annuler {
+  flex: none; height: 100%; min-height: 44px; padding: 0 18px; border-radius: var(--eg-r-control); pointer-events: auto;
+  background: var(--sl-annuler-fond); color: var(--sl-annuler-texte); font-family: var(--eg-f-ui); font-size: 14px; font-weight: 600;
+  transition: background-color 120ms ease-out;
+}
+.sl-annuler:hover:not(:disabled) { background: color-mix(in srgb, var(--sl-annuler-fond) 88%, var(--sl-annuler-texte)); }
+.sl-annuler:active:not(:disabled) { background: color-mix(in srgb, var(--sl-annuler-fond) 80%, var(--sl-annuler-texte)); }
+.sl-annuler:focus-visible { outline: 2px solid var(--sl-capsule-focus); outline-offset: 2px; }
+.sl-annuler:disabled { cursor: default; opacity: 0.55; }
+.sl-capsule-corbeille { position: relative; display: grid; flex: none; place-items: center; background: var(--sl-rouge-fond); color: var(--sl-rouge); }
+.sl-decompte { position: absolute; inset: 3px; width: calc(100% - 6px); height: calc(100% - 6px); rotate: -90deg; overflow: visible; pointer-events: none; }
+.sl-decompte circle { fill: none; stroke: var(--sl-rouge); stroke-width: 1.6; stroke-linecap: round; opacity: 0.5; }
+
+/* ── échec ──────────────────────────────────────────────────────────────────────────────────────────────────────────── */
+.sl-erreur { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 14px 12px; font-size: 13.5px; line-height: 1.4; color: var(--eg-c-err); }
+
+/* ── compteur (dans un titre) ───────────────────────────────────────────────────────────────────────────────────────── */
+.sl-compteur { display: inline-grid; vertical-align: baseline; margin-left: 0.35em; font-weight: 400; color: var(--eg-c-text-3); }
+.sl-compteur-n { grid-area: 1 / 1; justify-self: start; }
+
+@media (max-width: 420px) {
+  .sl-capsule-bande { gap: 8px; padding-left: 14px; }
+  .sl-annuler { padding: 0 14px; }
+  .sl-message { font-size: 14px; }
+}
+:is([data-eg-motion="reduite"], [data-eg-motion="aucune"]) :is(.sl-corbeille, .sl-ligne::before) { transition-duration: 0ms; translate: none; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-eg-motion-explicite="1"]) :is(.sl-corbeille, .sl-ligne::before) { transition-duration: 0ms; translate: none; }
+}

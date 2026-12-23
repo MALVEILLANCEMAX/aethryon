@@ -220,10 +220,10 @@ describe("installation et mise à jour manuelles (Chromium en français, ZIP de 
     execFileSync("unzip", ["-q", PREVIOUS_ZIP, "-d", v1]);
     const folder = join(tmp, "AETHRYON-depuis-1.0.0");
     cpSync(v1, folder, { recursive: true });
-    // Serveur HTTPS local à la place de raccourci.malvu.fr et api.malvu.fr : chaque requête est NOTÉE (méthode, hôte,
+    // Serveur HTTPS local à la place de aethryon.fr et api.aethryon.fr : chaque requête est NOTÉE (méthode, hôte,
     // chemin, présence d'une clé) ; latest.json annonce la version publiée ; tout le reste est coupé, comme hors ligne.
     execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", join(tmp, "key.pem"), "-out", join(tmp, "cert.pem"), "-days", "1",
-      "-subj", "/CN=raccourci.malvu.fr", "-addext", "subjectAltName=DNS:raccourci.malvu.fr,DNS:api.malvu.fr"], { stdio: "ignore" });
+      "-subj", "/CN=aethryon.fr", "-addext", "subjectAltName=DNS:aethryon.fr,DNS:api.aethryon.fr"], { stdio: "ignore" });
     const hits = [];
     const server = createServer({ key: readFileSync(join(tmp, "key.pem")), cert: readFileSync(join(tmp, "cert.pem")) }, (req, res) => {
       hits.push({ method: req.method, host: req.headers.host, url: req.url, auth: !!req.headers.authorization });
@@ -239,7 +239,7 @@ describe("installation et mise à jour manuelles (Chromium en français, ZIP de 
     const b = await launchWithExtension({
       extDir: folder, downloadDir: dl, extensionId: ID, prefs: DEV_MODE, env: FR.env,
       extraArgs: ["--lang=fr", "--enable-unsafe-extension-debugging", "--ignore-certificate-errors",
-        `--host-resolver-rules=MAP raccourci.malvu.fr 127.0.0.1:${port}, MAP api.malvu.fr 127.0.0.1:${port}, MAP * ~NOTFOUND`],
+        `--host-resolver-rules=MAP aethryon.fr 127.0.0.1:${port}, MAP api.aethryon.fr 127.0.0.1:${port}, MAP * ~NOTFOUND`],
     });
     const state = (w) => w.evaluate(async () => {
       const l = await chrome.storage.local.get(["consent", "auth"]);
@@ -312,7 +312,7 @@ describe("installation et mise à jour manuelles (Chromium en français, ZIP de 
       assert.equal((await state(sw)).consent, CONSENT_VERSION, "nouvel accord enregistré");
       for (let i = 0; i < 100 && !hits.length; i++) await sleep(100);
       assert.ok(hits.length > 0, "les requêtes reprennent après le nouvel accord");
-      assert.ok(hits.every((x) => ["raccourci.malvu.fr", "api.malvu.fr"].includes(x.host)), JSON.stringify(hits));
+      assert.ok(hits.every((x) => ["aethryon.fr", "api.aethryon.fr"].includes(x.host)), JSON.stringify(hits));
       // Popup rouvert : plus de notice ; liaison gardée (hors ligne ici : le compte n'est pas joignable).
       await popup.close().catch(() => undefined);
       const again = await b.context.newPage();

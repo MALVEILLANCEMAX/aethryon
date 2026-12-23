@@ -294,7 +294,7 @@ class Settings:
     music_deezer_api: bool = False  # Deezer API terms: non-commercial use only -> off (links + official widget only)
     music_direct_files: bool = True  # direct audio links, with the user's declaration of rights
     music_allow_local_sources: bool = False  # TESTS ONLY: http and private addresses for sources
-    music_user_agent: str = "AETHRYON-Music/1.0 (+https://raccourci.malvu.fr)"
+    music_user_agent: str = "AETHRYON-Music/1.0 (+https://aethryon.fr)"
 
     @property
     def extrait_sortie_max_bytes(self) -> int:

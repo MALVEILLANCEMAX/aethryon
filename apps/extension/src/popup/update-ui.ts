@@ -10,6 +10,7 @@ import { askDesktopLink } from "../shared/desktop.ts";
 import type { LoadHint, UpdateNotice, UpdateProgress, UpdateStep } from "../shared/types.ts";
 import { parseInstallResult, send } from "./bg.ts";
 import { NB } from "./text.ts";
+import { tuileProduit } from "../shared/tuiles.ts";
 import { button, h, icon, openTab, setBusy } from "./ui.ts";
 
 const DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -138,7 +139,8 @@ export function updateCard(u: UpdateNotice, opts: { onDismissed: () => void; com
     return h("section", { class: "card update compact", id: "update", "aria-labelledby": "update-title" },
       h("div", { class: "update-line" },
         h("div", { class: "update-head" },
-          h("span", { class: "update-icon", "aria-hidden": "true" }, icon("spark", 15)),
+          // 3.10.0 : l'icône du produit, la tuile « extension » de la famille du site.
+          h("span", { class: "update-icon update-icon--tuile", "aria-hidden": "true" }, tuileProduit("extension", { taille: 28 })),
           h("div", null,
             h("h2", { id: "update-title", class: "update-title" }, `Nouvelle version ${u.version} disponible`),
             date ? h("p", { class: "update-date" }, `Publiée le ${date}`) : null)),
@@ -151,7 +153,7 @@ export function updateCard(u: UpdateNotice, opts: { onDismissed: () => void; com
   }
   return h("section", { class: "card update", id: "update", "aria-labelledby": "update-title" },
     h("div", { class: "update-head" },
-      h("span", { class: "update-icon", "aria-hidden": "true" }, icon("spark", 16)),
+      h("span", { class: "update-icon update-icon--tuile", "aria-hidden": "true" }, tuileProduit("extension", { taille: 32 })),
       h("div", null,
         h("h2", { id: "update-title", class: "update-title" }, `Nouvelle version ${u.version} disponible`),
         date ? h("p", { class: "update-date" }, `Publiée le ${date}`) : null)),

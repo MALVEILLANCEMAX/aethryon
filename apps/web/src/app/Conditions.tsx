@@ -16,6 +16,7 @@ import { Pastille } from "../ui/egide/Egide.tsx";
 import { Frontispice } from "../ui/passage/Passage.tsx";
 import { Sommaire } from "../ui/passage/Sommaire.tsx";
 import { PagesLegales } from "./LegalPage.tsx";
+import { SITE_HOTE } from "../lib/site.ts";
 
 /** Vente ouverte (OFFRES=vente) : les offres payantes existent, régies en plus par les CGV (/cgv). */
 const VENTE = OFFRES_MODE === "vente";
@@ -144,7 +145,7 @@ export default function Conditions() {
 
         <div className="max-w-3xl">
           <Article n={1} id="objet">
-            <p>AETHRYON est un service en ligne qui convertit une vidéo publiée sur YouTube, TikTok ou X en fichier <strong>MP4</strong> (vidéo) ou <strong>MP3</strong> (son seul), à partir de son lien. Ces conditions s'appliquent à tous ses accès : le site raccourci.malvu.fr et ton espace personnel, le raccourci iPhone, l'extension navigateur et le bot Discord.</p>
+            <p>AETHRYON est un service en ligne qui convertit une vidéo publiée sur YouTube, TikTok ou X en fichier <strong>MP4</strong> (vidéo) ou <strong>MP3</strong> (son seul), à partir de son lien. Ces conditions s'appliquent à tous ses accès : le site {SITE_HOTE} et ton espace personnel, le raccourci iPhone, l'extension navigateur et le bot Discord.</p>
             <p>En créant un compte ou en utilisant l'un de ces accès, tu acceptes ces conditions. Si tu ne les acceptes pas, n'utilise pas le service.</p>
             {VENTE
               ? <p>Le service est en <strong>bêta</strong>, réservé à un nombre limité de comptes. L'offre Gratuite est sans paiement. Les offres payantes (Premium et Premium à vie) sont régies en plus par les <Link to="/cgv" className={link}>conditions générales de vente</Link>, qui prévalent pour elles.</p>

@@ -42,6 +42,7 @@ export async function buildServer(cfg: Config, opts: { fetchImpl?: typeof fetch;
   const auth = createAuth(cfg, dbs.auth, mails, {
     beforeDeleteUser: async (id) => { await billingRef?.beforeAccountDeletion(id); },
     discordTicket: (ticket, nonce) => discordRef?.consumeTicket(ticket, nonce) ?? null,
+    discordSignupLink: async (userId, signup) => (discordRef ? discordRef.linkNewAccount(userId, signup) : false),
   });
   const { toBeCreated, toBeAdded, runMigrations } = await getMigrations(auth.options);
   if (toBeCreated.length || toBeAdded.length) await runMigrations();

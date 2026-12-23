@@ -287,6 +287,9 @@ function SuiviTache({ tache }: { tache: Tache }) {
         </div>
         {actif ? <Bouton petit variante="discret" onClick={actions.annulerImportEnCours}>Annuler</Bouton> : <BoutonIcone icone="close" libelle="Fermer" onClick={actions.fermerTache} />}
       </header>
+      {tache.phase === "termine" ? (
+        <p class="etapes-faites petit"><Icone nom="check" taille={14} />Conversion, téléchargement et import faits</p>
+      ) : (
       <ol class="etapes">
         {ETAPES.map((e, i) => {
           const fait = rang > i || tache.phase === "termine";
@@ -319,12 +322,14 @@ function SuiviTache({ tache }: { tache: Tache }) {
           );
         })}
       </ol>
+      )}
       {tache.phase === "termine" && tache.chemin && (
         <CarteGlissable chemin={tache.chemin} titre={tache.titre} />
       )}
       {tache.phase === "termine" && (
         <div class="tache__suite">
           <Bouton petit icone="library" onClick={() => actions.naviguer("bibliotheque")}>Voir dans la bibliothèque</Bouton>
+          {tache.chemin && <Bouton petit variante="discret" icone="monitor" onClick={() => actions.ouvrirMoniteurSourceChemin(tache.chemin!)}>Moniteur source</Bouton>}
           {tache.chemin && <Bouton petit variante="discret" icone="reveal" onClick={() => actions.afficherDansExplorateur(tache.chemin!)}>Explorateur</Bouton>}
         </div>
       )}

@@ -166,5 +166,12 @@ export function useStudio(id: string) {
     setExports((list) => list.filter((x) => x.job.id !== exportId));
   }, []);
 
-  return { phase, info, limits, board, wave, exports, expiresAt, localUrl, resume, retry: start, runExport, cancelExport };
+  /** Export supprimé (ou arrêté) et CONFIRMÉ par le serveur (médiathèque, ui/suppression) : il quitte la liste, son
+   *  suivi s'arrête. La requête elle-même est faite par l'adaptateur (outils/suppressions.ts), erreurs comprises. */
+  const retirerExport = useCallback((exportId: string) => {
+    watchers.current.get(exportId)?.abort();
+    setExports((list) => list.filter((x) => x.job.id !== exportId));
+  }, []);
+
+  return { phase, info, limits, board, wave, exports, expiresAt, localUrl, resume, retry: start, runExport, cancelExport, retirerExport };
 }

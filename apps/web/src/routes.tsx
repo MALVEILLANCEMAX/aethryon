@@ -63,6 +63,7 @@ const NouveauMotDePasse = lazyPage(() => import("./app/MotDePasse.tsx").then((m)
 const Help = lazyPage(() => import("./app/Help.tsx"));
 const Privacy = lazyPage(() => import("./app/Privacy.tsx"));
 const ExtensionPage = lazyPage(() => import("./app/ExtensionPage.tsx"));
+const SmartCut = lazyPage(() => import("./app/SmartCut.tsx"));
 const Conditions = lazyPage(() => import("./app/Conditions.tsx"));
 // Pages juridiques de la vente (src/legal/*.md) : publiques, pré-rendues.
 const Cgv = lazyPage(() => import("./app/Cgv.tsx"));
@@ -237,7 +238,7 @@ function caseSensitive(list: RouteObject[]): RouteObject[] {
 /** Charge le code des pages préchargeables de cette adresse (démarrage sur une page pré-rendue). */
 /** Pages dont le code est chargé d'avance, au repos, après l'affichage : une navigation vers elles s'affiche aussitôt,
  *  sans attente. Le code seulement (aucune donnée, aucune requête à l'API). */
-const IDLE_PUBLIC = ["/", "/outils", "/aide", "/installer", "/extension", "/connexion", "/commencer", "/confidentialite", "/conditions"];
+const IDLE_PUBLIC = ["/", "/outils", "/aide", "/installer", "/extension", "/smartcut", "/connexion", "/commencer", "/confidentialite", "/conditions"];
 const IDLE_ESPACE = ["/dashboard", "/dashboard/cles", "/dashboard/activite", "/dashboard/compte", "/dashboard/abonnement", "/dashboard/discord", "/dashboard/apparence"];
 
 /** Préchargement du code des pages : au repos (pages principales ; celles de l'espace quand on y est), et dès qu'un doigt
@@ -328,6 +329,7 @@ export const routes: RouteObject[] = caseSensitive([
       { path: "/aide", element: page(<Help />) },
       { path: "/confidentialite", element: page(<Privacy />) },
       { path: "/extension", element: page(<ExtensionPage />) },
+      { path: "/smartcut", element: page(<SmartCut />) },
       { path: "/conditions", element: page(<Conditions />) },
       { path: "/cgv", element: page(<Cgv />) },
       { path: "/mentions-legales", element: page(<MentionsLegales />) },

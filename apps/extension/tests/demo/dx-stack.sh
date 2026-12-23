@@ -5,7 +5,7 @@
 # - conteneurs ytc2-dx-{web,account,ytapi} créés par `docker create` : AUCUN label ;
 # - réseaux propres ytc2-dx-edge et ytc2-dx-internal (interne, 10.251.60.0/24), volumes neufs ytc2-dx-* ;
 # - secrets jetables générés ici (jamais affichés) ; ports publiés sur 127.0.0.1 seulement : 18190 (site), 18191 (ytapi) ;
-# - account se croit à https://raccourci.malvu.fr (PUBLIC_URL) et n'autorise que l'extension distribuée
+# - account se croit à https://aethryon.fr (PUBLIC_URL) et n'autorise que l'extension distribuée
 #   (EXTENSION_IDS=necpohicddjeaeaaomaakehcbccapabg) ; ytapi a un FAUX worker (aucune requête vers une plateforme).
 # Images à construire d'abord depuis la branche (voir README.md) : ytc2-account:dx, ytc2-ytapi:dx, ytc2-web:dx.
 #   bash dx-stack.sh up | down
@@ -32,11 +32,11 @@ up)
   docker volume create $P-ytapi-tmp >/dev/null
   docker create --name $P-account --read-only --user 1000:1000 --tmpfs /tmp:size=16m,mode=1777 \
     -v $P-account-data:/data -v "$SEC/account:/run/secrets:ro" \
-    -e PUBLIC_URL=https://raccourci.malvu.fr \
+    -e PUBLIC_URL=https://aethryon.fr \
     -e BETTER_AUTH_SECRET_FILE=/run/secrets/better_auth_secret -e INTERNAL_TOKEN_FILE=/run/secrets/account_internal_token \
     -e GOOGLE_CLIENT_ID_FILE=/run/secrets/google_client_id -e GOOGLE_CLIENT_SECRET_FILE=/run/secrets/google_client_secret \
     -e DB_PATH=/data/account.sqlite -e BACKUP_DIR=/data/backups \
-    -e YTAPI_INTERNAL_URL=http://ytapi-internal:8000 -e API_PUBLIC_URL=https://api.malvu.fr/media \
+    -e YTAPI_INTERNAL_URL=http://ytapi-internal:8000 -e API_PUBLIC_URL=https://api.aethryon.fr/media \
     -e ICLOUD_SHORTCUT_URL=https://www.icloud.com/shortcuts/e1e2eaadf6c841bd884c9dbe680675d1 -e SHORTCUT_VERSION=3.0 \
     -e FALLBACK_DOWNLOAD=/downloads/AETHRYON.shortcut -e DAILY_CONVERSIONS=10 -e MAX_ACTIVE_JOBS=1 -e MAX_KEYS_PER_USER=2 \
     -e MAX_USERS=50 -e ADMIN_EMAILS=admin@demo.test -e TRUST_PROXY_IP_HEADER=x-real-ip \

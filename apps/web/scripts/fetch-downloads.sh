@@ -54,15 +54,48 @@ PR_SRC="${PREMIERE_DIST:-/nonexistent}"
 PR_DST="$DST/premiere"
 # Setup publié (PREMIERE_SETUP) : le défaut reste celui en ligne ; une nouvelle version se publie avec
 # PREMIERE_DIST=<paquet> PREMIERE_SETUP=AETHRYON-Setup-<version>.exe (docs/DEPLOIEMENT.md).
-PR_FICHIER="${PREMIERE_SETUP:-AETHRYON-Setup-2.0.0-beta.9.exe}"
+PR_FICHIER="${PREMIERE_SETUP:-AETHRYON-Setup-3.0.0-beta.1.exe}"
 [[ $PR_FICHIER =~ ^AETHRYON-Setup-[0-9]+\.[0-9]+\.[0-9]+(-beta\.[0-9]+)?\.exe$ ]] || { echo "PREMIERE_SETUP invalide : $PR_FICHIER" >&2; exit 1; }
 rm -rf "$PR_DST" && mkdir -p "$PR_DST"
 if [[ -f "$PR_SRC/$PR_FICHIER" ]]; then
   ( cd "$PR_SRC" && grep " $PR_FICHIER\$" SHA256SUMS | sha256sum --quiet -c - )
   install -m 0644 "$PR_SRC/$PR_FICHIER" "$PR_DST/$PR_FICHIER"
   ( cd "$PR_SRC" && grep " $PR_FICHIER\$" SHA256SUMS ) > "$PR_DST/SHA256SUMS"
+  # À partir de la version 3, l'installateur embarque FFmpeg (LGPL) : ses sources sont publiées avec lui, ou rien ne part.
+  if [[ ! $PR_FICHIER =~ ^AETHRYON-Setup-[0-2]\. ]]; then
+    PR_SOURCES="$(sed -n 's/^[0-9a-f]\{64\}  \(AETHRYON-FFmpeg-[0-9.]*-sources\.tar\)$/\1/p' "$PR_SRC/SHA256SUMS")"
+    [[ -n $PR_SOURCES && -f "$PR_SRC/$PR_SOURCES" ]] || { echo "sources de FFmpeg absentes de $PR_SRC (desktop/outils/sources-ffmpeg.sh)" >&2; exit 1; }
+    install -m 0644 "$PR_SRC/$PR_SOURCES" "$PR_DST/$PR_SOURCES"
+    grep " $PR_SOURCES\$" "$PR_SRC/SHA256SUMS" >> "$PR_DST/SHA256SUMS"
+  fi
   ( cd "$PR_DST" && sha256sum --quiet -c SHA256SUMS )
-  echo "AETHRYON pour Premiere Pro copié, empreinte vérifiée"
+  echo "AETHRYON pour Windows copié, empreintes vérifiées ($(ls "$PR_DST" | grep -c .) fichiers)"
+fi
+# AETHRYON SmartCut (montage automatique pour Premiere Pro, Windows) : publié en bêta le 2026-11-04 à la demande du
+# propriétaire. Paquet ZIP copié depuis la publication contrôlée (smartcut/paquet/construire.py) après vérification de
+# son empreinte (SHA256SUMS de la publication). Une nouvelle version se publie avec
+# SMARTCUT_DIST=<publication> SMARTCUT_PAQUET=AETHRYON-SmartCut-<version>-beta.zip (docs/DEPLOIEMENT.md). Absent : 404.
+SC_SRC="${SMARTCUT_DIST:-/nonexistent}"
+SC_DST="$DST/smartcut"
+SC_FICHIER="${SMARTCUT_PAQUET:-AETHRYON-SmartCut-0.5.0-beta.zip}"
+[[ $SC_FICHIER =~ ^AETHRYON-SmartCut-[0-9]+\.[0-9]+\.[0-9]+(-beta(\.[0-9]+)?)?\.zip$ ]] || { echo "SMARTCUT_PAQUET invalide : $SC_FICHIER" >&2; exit 1; }
+rm -rf "$SC_DST" && mkdir -p "$SC_DST"
+if [[ -f "$SC_SRC/$SC_FICHIER" ]]; then
+  ( cd "$SC_SRC" && grep " $SC_FICHIER\$" SHA256SUMS | sha256sum --quiet -c - )
+  install -m 0644 "$SC_SRC/$SC_FICHIER" "$SC_DST/$SC_FICHIER"
+  ( cd "$SC_SRC" && grep " $SC_FICHIER\$" SHA256SUMS ) > "$SC_DST/SHA256SUMS"
+  ( cd "$SC_DST" && sha256sum --quiet -c SHA256SUMS )
+  # Le poids écrit sur /smartcut (src/lib/smartcut.ts) est celui du paquet servi.
+  SC_MO=$(( ($(stat -c %s "$SC_DST/$SC_FICHIER") + 500000) / 1000000 ))
+  grep -q "SMARTCUT_POIDS_MO = $SC_MO;" "$(dirname "$0")/../src/lib/smartcut.ts" || { echo "SMARTCUT_POIDS_MO (src/lib/smartcut.ts) ≠ $SC_MO Mo, le poids du paquet" >&2; exit 1; }
+  echo "AETHRYON SmartCut copié, empreinte vérifiée ($SC_MO Mo)"
+  # Annonce lue par AETHRYON Desktop (Intégrations › SmartCut) : copiée seulement si elle décrit EXACTEMENT le paquet
+  # copié (schéma, nom, taille, SHA-256 et ligne de SHA256SUMS : latest-smartcut.py). Absente de la publication : 404.
+  if [[ -f "$SC_SRC/latest.json" ]]; then
+    python3 -I "$(dirname "$0")/latest-smartcut.py" --verifier "$SC_SRC/latest.json" --paquet "$SC_DST/$SC_FICHIER" --sha256sums "$SC_DST/SHA256SUMS"
+    install -m 0644 "$SC_SRC/latest.json" "$SC_DST/latest.json"
+    echo "annonce de SmartCut copiée (downloads/smartcut/latest.json → $SC_FICHIER)"
+  fi
 fi
 # AETHRYON Desktop : annonce de mise à jour (downloads/desktop/latest.json, lue par Paramètres › Mises à jour,
 # desktop/noyau/src/maj_desktop.rs). Copiée SEULEMENT avec DESKTOP_MAJ=1, depuis latest-desktop.json du paquet du setup

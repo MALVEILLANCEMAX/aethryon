@@ -1,8 +1,21 @@
 # Journal des versions — extension AETHRYON
 
-Distribution directe depuis https://raccourci.malvu.fr/extension (ZIP à installer en mode développeur), jamais
+Distribution directe depuis https://aethryon.fr/extension (ZIP à installer en mode développeur), jamais
 sur un store. Chaque section `## <version> — AAAA-MM-JJ` alimente `release/latest.json` (scripts/zip.mjs) :
 garder des lignes courtes, en français, qui disent ce qui change pour l'utilisateur.
+
+## 3.10.1 — 2026-11-17
+
+- AETHRYON change d'adresse : l'extension se connecte désormais à https://aethryon.fr (compte, jetons, avis de nouvelle version) et convertit par https://api.aethryon.fr. Rien d'autre ne change.
+
+## 3.10.0 — 2026-10-29
+
+- Le thème « les ailes » du site arrive dans l'extension : pilules sombres au liseré d'or, champ au focus doré, coutures en points, dans les six thèmes.
+- La chouette pixel du site vit dans le popup : posée sur l'action, elle réagit à ce qui se passe vraiment (lien, conversion, fichier prêt, erreur, quota).
+- Elle suit la souris des yeux, cligne, réagit quand on la touche et s'endort après 45 s sans geste ; en mouvement réduit, elle ne bouge plus mais reste expressive.
+- La conversion se lit dans une capsule, comme sur le site : le format, une grille de pixels par étape, et un pourcentage seulement quand il est mesuré.
+- Page d'accueil et réglages : deux ailes de chouette en points dans les coins ; sur l'accueil, la chouette se pose sur l'étape qui t'attend.
+- Icônes pleines (celles du site) et tuiles des produits pour l'extension, AETHRYON Desktop, Tools et ton espace.
 
 ## 3.9.0 — 2026-10-26
 

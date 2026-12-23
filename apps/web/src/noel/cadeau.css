@@ -1,0 +1,30 @@
+/* Fenêtre du cadeau de Noël (noel/Cadeau.tsx). Mouvement en crans (pixel), une seule fois, à l'ouverture du paquet. */
+.cadeau-scene { display: flex; align-items: flex-end; justify-content: center; gap: 14px; padding-top: 34px; }
+.cadeau-scene:not([data-ouvert]) { cursor: pointer; }
+.cadeau-scene .ac-chouette { position: relative; inset: auto; margin: 0; translate: none; }
+/* Le titre tient sur une ligne dès 320 px. */
+@media (max-width: 480px) { .cadeau h2 { font-size: clamp(20px, 6.2vw, 26px); } }
+.cadeau-paquet { position: relative; display: block; line-height: 0; }
+.cadeau-paquet svg { display: block; }
+.cadeau-couvercle { transition: transform 420ms steps(6, end), opacity 420ms steps(6, end); }
+.cadeau-scene:not([data-ouvert]):hover .cadeau-couvercle { transform: translateY(-1px); transition-duration: 80ms; }
+[data-ouvert] .cadeau-couvercle { transform: translateY(-9px); opacity: 0; }
+/* Departure Mono : nette aux multiples de 11 px. */
+.cadeau-nombre {
+  position: absolute; left: 0; right: 0; bottom: 70px; text-align: center; font: 400 44px/1 var(--px-pile, "Departure Mono", monospace);
+  color: var(--eg-c-accent); animation: cadeau-monte 480ms steps(8, end) 160ms both;
+}
+@keyframes cadeau-monte { from { transform: translateY(44px); opacity: 0; } to { transform: none; opacity: 1; } }
+.cadeau-eclat { opacity: 0; animation: cadeau-jaillit 700ms steps(9, end) 80ms both; }
+.cadeau-eclat--O { fill: #e0b765; }
+.cadeau-eclat--R { fill: #d2493c; }
+.cadeau-eclat--V { fill: #6fae84; }
+@keyframes cadeau-jaillit { 0% { transform: none; opacity: 1; } 70% { transform: translate(var(--x), var(--y)); opacity: 1; } 100% { transform: translate(var(--x), calc(var(--y) + 3px)); opacity: 0; } }
+/* Place gardée pour le texte : la fenêtre ne change pas de taille quand le paquet s'ouvre. */
+.cadeau-texte { min-height: 3.3em; max-width: 34ch; margin-inline: auto; text-wrap: balance; }
+@media (prefers-reduced-motion: reduce) {
+  .cadeau-couvercle { transition: none; }
+  .cadeau-nombre { animation: none; }
+  .cadeau-eclat { display: none; }
+}
+@media (max-width: 359.98px) { .cadeau-texte { min-height: 4.95em; } }

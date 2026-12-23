@@ -3,6 +3,10 @@
 // les étapes faites se replient sur une ligne qui dit ce que le serveur a constaté ; quand tout est prêt,
 // le guide devient une courte bande « Tout est prêt » que l'on peut rouvrir. Préférence locale (confort) :
 // guide masqué par l'utilisateur. Clavier : chaque étape est un bouton de divulgation (aria-expanded).
+// « Les ailes » (2026-10-30, espace.css) : la carte cousue de points d'or, le fil des étapes en frise de points (or sous
+// une étape faite), l'étape en cours sur un pas de ton (aucune carte dans la carte), les tuiles des produits, des pilules ;
+// une phrase par étape. La première conversion est saluée par la médaille frappée du sceau (le « fichier prêt » de
+// l'accueil) : la chouette pixel, elle, est dans « Aujourd'hui ».
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { AnimatePresence, motion } from "motion/react";
@@ -16,18 +20,17 @@ import { readPref, writePref } from "../../lib/prefs.ts";
 import { STEP_ORDER, type Guide as GuideData, type StepId, type StepState } from "../../lib/onboarding.ts";
 import type { ActivityItem, PublicConfig } from "../../lib/types.ts";
 import { Button, ButtonA, ButtonLink } from "../../ui/Button.tsx";
-import { Skeleton } from "../../ui/bits.tsx";
-import { OwlMark } from "../../ui/brand/OwlMark.tsx";
+import { Skeleton, StatusDot } from "../../ui/bits.tsx";
+import { Medaille } from "../../ui/egide/Egide.tsx";
 import { IconAlert, IconArrowRight, IconArrowUpRight, IconCheck, IconChevron, IconDownload, IconKey, IconUser, ShortcutTile } from "../../ui/Icon.tsx";
-import { TuileProduit } from "../../ui/brand/TuileProduit.tsx";
+import { IconeProduit } from "../../ui/brand/IconeProduit.tsx";
 import { InstallQr } from "../../ui/InstallQr.tsx";
 import { PLATFORM_NAME, StepMarker } from "./parts.tsx";
 import { EXTENSION_AVAILABLE, EXTENSION_PAGE, EXTENSION_STATUS } from "../../lib/extension.ts";
 import { DISCORD_PUBLIC, DISCORD_STATUS } from "../../lib/discord.ts";
 
-const link = "text-gold-text underline decoration-gold/50 underline-offset-4 transition-colors hover:decoration-gold-text";
-/** Lien autonome (hors phrase) : cible tactile de 44 px. */
-const standalone = cn(link, "inline-flex min-h-11 items-center gap-1.5 text-ui");
+/** Lien autonome (hors phrase) : cible tactile de 44 px (espace.css, .es-lien). */
+const standalone = "es-lien";
 /** Bouton qui peut passer à la ligne sous 640 px plutôt que de déborder. */
 const wrapBtn = "h-auto min-h-12 whitespace-normal py-2 text-left leading-tight sm:whitespace-nowrap";
 
@@ -78,13 +81,15 @@ export function Guide(props: Props) {
   if (!guide) {
     if (failed) {
       return (
-        <section aria-labelledby="guide-title" className="rounded-panel border border-line bg-pearl/60 p-5 sm:p-7" data-guide="erreur">
-          <h2 id="guide-title" className="font-display text-titre-m leading-tight">Bien démarrer</h2>
-          <p className="mt-3 flex gap-2.5 text-ui leading-relaxed text-ink-soft" role="alert">
-            <IconAlert size={18} className="mt-1 shrink-0 text-bad" />
-            Ton avancement n'a pas pu être vérifié : le serveur n'a pas répondu. Tes jetons et ton activité ne sont pas touchés.
-          </p>
-          <Button variant="secondary" size="sm" className="mt-4 h-11" onClick={onRetry}>Réessayer</Button>
+        <section aria-labelledby="guide-title" className="es-carte" data-guide="erreur">
+          <h2 id="guide-title" className="es-carte-titre">Bien démarrer</h2>
+          <div className="es-erreur">
+            <p role="alert">
+              <IconAlert size={18} />
+              <span>Ton avancement n'a pas pu être vérifié : le serveur n'a pas répondu. Tes jetons et ton activité ne sont pas touchés.</span>
+            </p>
+            <Button variant="secondary" size="sm" onClick={onRetry}>Réessayer</Button>
+          </div>
         </section>
       );
     }
@@ -93,35 +98,31 @@ export function Guide(props: Props) {
 
   if (guide.ready) {
     return (
-      <section aria-labelledby="guide-title" className="rounded-panel border border-line bg-pearl/50 p-4 sm:p-5" data-guide="pret">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-          <div className="flex min-w-0 flex-1 items-start gap-3.5">
-            {props.moment ? (
-              <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ivory ring-1 ring-line" data-moment="">
-                <OwlMark size={30} wink={1} />
-              </span>
-            ) : (
-              <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-gold text-on-accent"><IconCheck size={20} strokeWidth={2.2} /></span>
-            )}
-            <div className="min-w-0">
-              <h2 id="guide-title" className="font-display text-titre-s leading-tight">
-                {props.moment ? "Première conversion terminée !" : "Tout est prêt"}
-              </h2>
-              <p className="mt-1 text-ui leading-relaxed text-ink-soft" role={props.moment ? "status" : undefined}>
-                {props.moment
-                  ? `Tout est prêt. Vérifie sur ton iPhone que ${props.moment.fmt === "mp3" ? "le fichier est bien dans Fichiers" : "la vidéo est bien dans Photos"}.`
-                  : "Ton raccourci est relié à ton compte et ta première conversion est terminée."}
-              </p>
-            </div>
+      <section aria-labelledby="guide-title" className={props.moment ? "es-carte" : "es-tuile"} data-guide="pret">
+        <div className="es-pret">
+          {props.moment ? (
+            <span className="flex-none" data-moment=""><Medaille taille={44} sceau frappe /></span>
+          ) : (
+            <span aria-hidden className="es-coche"><IconCheck size={20} /></span>
+          )}
+          <div className="es-pret-texte">
+            <h2 id="guide-title" className={props.moment ? "es-carte-nom" : "es-carte-titre"}>
+              {props.moment ? "Première conversion terminée !" : "Tout est prêt"}
+            </h2>
+            <p className="es-texte mt-1" role={props.moment ? "status" : undefined}>
+              {props.moment
+                ? `Tout est prêt. Vérifie sur ton iPhone que ${props.moment.fmt === "mp3" ? "le fichier est bien dans Fichiers" : "la vidéo est bien dans Photos"}.`
+                : "Raccourci relié, première conversion faite."}
+            </p>
           </div>
-          <Button variant="ghost" size="sm" className="h-11 self-start sm:self-center" aria-expanded={reopened} aria-controls="guide-etapes"
-            trailing={<IconChevron size={16} className={cn("transition-transform duration-300", reopened && "rotate-180")} />}
+          <Button variant="quiet" size="sm" aria-expanded={reopened} aria-controls="guide-etapes"
+            trailing={<IconChevron size={16} className={cn("transition-transform duration-300 motion-reduce:transition-none", reopened && "rotate-180")} />}
             onClick={() => setReopened((v) => !v)}>
             {reopened ? "Masquer les étapes" : "Revoir les étapes"}
           </Button>
         </div>
         <div id="guide-etapes">
-          {reopened && <div className="mt-5 border-t border-line pt-6"><Steps {...props} guide={guide} /></div>}
+          {reopened && <div className="mt-6"><Steps {...props} guide={guide} /></div>}
         </div>
       </section>
     );
@@ -133,47 +134,48 @@ export function Guide(props: Props) {
     setHidden(next);
   };
   return (
-    <section aria-labelledby="guide-title" className="rounded-panel border border-line bg-surface p-4 shadow-card min-[400px]:p-5 sm:p-7" data-guide="en-cours">
-      <div className="flex items-start justify-between gap-2">
-        <h2 id="guide-title" className="font-display pt-1 text-titre-s leading-tight min-[400px]:text-titre-m">Bien démarrer</h2>
+    <section aria-labelledby="guide-title" className="es-carte" data-guide="en-cours">
+      <div className="es-guide-tete">
+        <div className="grid gap-2.5">
+          <h2 id="guide-title" className="es-carte-nom">Bien démarrer</h2>
+          <Progress done={guide.doneCount} />
+        </div>
         {/* Sous 400 px, le texte visible se réduit au verbe ; le nom accessible reste complet (et le contient). */}
-        <Button variant="quiet" size="sm" className="-mr-2 h-11 shrink-0 px-3" aria-label={hidden ? "Afficher le guide" : "Masquer le guide"} aria-expanded={!hidden} aria-controls="guide-etapes" onClick={toggleHidden}>
+        <Button variant="quiet" size="sm" className="-mr-2 shrink-0" aria-label={hidden ? "Afficher le guide" : "Masquer le guide"} aria-expanded={!hidden} aria-controls="guide-etapes" onClick={toggleHidden}>
           {hidden ? "Afficher" : "Masquer"}<span className="hidden min-[400px]:inline">{"\u00a0"}le guide</span>
         </Button>
       </div>
-      <p className="mt-1 max-w-xl text-ui leading-relaxed text-ink-soft">Chaque étape se coche toute seule, d'après ce que ton compte enregistre.</p>
-      <Progress done={guide.doneCount} className="mt-4" />
       <div id="guide-etapes">
         {hidden ? (
-          <p className="mt-4 text-ui text-ink-soft" data-guide-masque="">
+          <p className="es-texte" data-guide-masque="">
             Guide masqué. Prochaine étape : <span className="font-medium text-ink">{STEP_TITLE[guide.current!]}</span>.
           </p>
         ) : (
-          <div className="mt-7"><Steps {...props} guide={guide} /></div>
+          <Steps {...props} guide={guide} />
         )}
       </div>
     </section>
   );
 }
 
-/** Avancement : quatre segments (les étapes vérifiables), le texte dit la même chose. */
-function Progress({ done, className }: { done: number; className?: string }) {
+/** Avancement : quatre traits (les étapes vérifiables), d'or une fois faites ; le texte dit la même chose. */
+function Progress({ done }: { done: number }) {
   return (
-    <p className={cn("flex flex-wrap items-center gap-x-3 gap-y-1 text-ui text-ink-soft", className)} data-progress={done}>
-      <span aria-hidden className="flex gap-1">
-        {STEP_ORDER.map((id, i) => <span key={id} className={cn("h-1.5 w-7 rounded-full", i < done ? "bg-gold" : "bg-sand ring-1 ring-inset ring-line-strong/60")} />)}
+    <p className="es-progres" data-progress={done}>
+      <span aria-hidden className="es-progres-points">
+        {STEP_ORDER.map((id, i) => <span key={id} data-on={i < done ? "" : undefined} />)}
       </span>
-      <span className="tabular whitespace-nowrap">{done} {done > 1 ? "étapes faites" : "étape faite"} sur 4</span>
+      <span className="tabular whitespace-nowrap">{done} {done > 1 ? "étapes faites" : "étape faite"} sur 4</span>
+      <span className="es-note">Elles se cochent seules.</span>
     </p>
   );
 }
 
 export function GuideSkeleton() {
   return (
-    <section aria-busy="true" aria-label="Bien démarrer, chargement" className="rounded-panel border border-line bg-pearl/50 p-5 sm:p-7" data-guide="chargement">
-      <Skeleton className="h-8 w-48" />
-      <Skeleton className="mt-3 h-4 w-full max-w-md" />
-      <div className="mt-8 space-y-6">
+    <section aria-busy="true" aria-label="Bien démarrer, chargement" className="es-carte" data-guide="chargement">
+      <Skeleton className="h-7 w-48" />
+      <div className="grid gap-6">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className="flex items-center gap-4">
             <Skeleton className="size-9 shrink-0 rounded-full" />
@@ -207,16 +209,16 @@ function Steps(props: Props & { guide: GuideData }) {
 
   const content = stepContent(props, goTo);
   return (
-    <ol className="relative" aria-label="Étapes pour bien démarrer">
+    <ol className="es-etapes" aria-label="Étapes pour bien démarrer">
       {STEP_ORDER.map((id, i) => {
         const state = guide.steps[id];
         const isOpen = !!open[id];
         const c = content[id];
         return (
-          <li key={id} className="relative pb-7 pl-[52px] sm:pl-14" data-step={id} data-state={state}>
-            {/* fil de progression : or sous une étape faite */}
-            <span aria-hidden className={cn("absolute bottom-1 left-[17.5px] top-11 w-px transition-colors duration-500", state === "done" ? "bg-gold" : "bg-line-strong/70")} />
-            <StepMarker state={state} n={i + 1} className="absolute left-0 top-1" label={`Étape ${i + 1} : ${STATE_LABEL[state].toLowerCase()}`} />
+          <li key={id} className="es-etape" data-step={id} data-state={state}>
+            {/* le fil : une frise de points, d'or sous une étape faite */}
+            <span aria-hidden className="es-etape-fil" />
+            <StepMarker state={state} n={i + 1} className="absolute left-0 top-1" label={`Étape ${i + 1} : ${STATE_LABEL[state].toLowerCase()}`} />
             <h3>
               <button
                 ref={(el) => { heads.current[id] = el; }}
@@ -224,19 +226,17 @@ function Steps(props: Props & { guide: GuideData }) {
                 aria-expanded={isOpen}
                 aria-controls={`etape-${id}`}
                 onClick={() => toggle(id)}
-                className="group flex min-h-11 w-full items-center justify-between gap-3 rounded-card text-left"
+                className="es-etape-bouton"
               >
-                <span className={cn("text-corps font-semibold leading-snug tracking-[-0.01em] transition-colors group-hover:text-ink", state === "todo" ? "text-ink-soft" : "text-ink")}>
-                  {STEP_TITLE[id]}
-                </span>
+                <span className="es-etape-nom">{STEP_TITLE[id]}</span>
                 <span className="flex shrink-0 items-center gap-2">
                   {/* Doublon visuel du repère (image nommée « Étape n : … ») : hors du nom du bouton. */}
-                  <span aria-hidden className={cn("hidden text-note sm:inline", state === "done" ? "text-gold-text" : state === "current" ? "font-medium text-ink" : "text-muted")}>{STATE_LABEL[state]}</span>
-                  <IconChevron size={16} aria-hidden className={cn("text-muted transition-transform duration-300", isOpen && "rotate-180")} />
+                  <span aria-hidden className="es-etape-etat">{STATE_LABEL[state]}</span>
+                  <IconChevron size={16} aria-hidden className={cn("text-fg-2 transition-transform duration-300 motion-reduce:transition-none", isOpen && "rotate-180")} />
                 </span>
               </button>
             </h3>
-            {!isOpen && c.summary && <p className={cn("mt-0.5 text-ui leading-relaxed", state === "todo" ? "text-muted" : "text-ink-soft")} data-summary="">{c.summary}</p>}
+            {!isOpen && c.summary && <p className="es-etape-resume" data-summary="">{c.summary}</p>}
             <div id={`etape-${id}`}>
               <AnimatePresence initial={false}>
                 {isOpen && (
@@ -246,11 +246,9 @@ function Steps(props: Props & { guide: GuideData }) {
                     animate={{ height: "auto", opacity: 1 }}
                     exit={calm ? { opacity: 0, transition: { duration: 0 } } : { height: 0, opacity: 0 }}
                     transition={{ duration: DUR.component, ease: EASE.soft }}
-                    className={cn("overflow-hidden", state === "current" && "-ml-[52px] pl-[52px] sm:ml-0 sm:pl-0")}
+                    className="es-etape-ouvert overflow-hidden"
                   >
-                    <div className={cn("relative mt-2 text-ui leading-relaxed text-ink-soft", state === "current" && "-ml-[52px] rounded-panel border border-line bg-ivory p-4 shadow-card sm:ml-0 sm:p-5")}>
-                      {c.body}
-                    </div>
+                    <div className="es-etape-corps">{c.body}</div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -266,16 +264,13 @@ function Steps(props: Props & { guide: GuideData }) {
 /** Étape 5 : repère toujours accessible (aucune donnée du serveur ne peut la « cocher »). */
 function AccountLandmark() {
   return (
-    <li className="relative pl-[52px] sm:pl-14" data-step="compte" data-state="repere">
-      <span aria-hidden className="absolute left-0 top-1 grid size-9 place-items-center rounded-full border border-dashed border-line-strong bg-ivory text-ink-soft"><IconUser size={17} /></span>
+    <li className="es-etape pb-0" data-step="compte" data-state="repere">
+      <span aria-hidden className="es-repere es-repere--compte absolute left-0 top-1"><IconUser size={17} /></span>
       <h3 className="flex min-h-11 items-center justify-between gap-3">
-        <span className="text-corps font-semibold leading-snug tracking-[-0.01em]">Gérer ton compte</span>
-        <span className="hidden shrink-0 text-note text-muted sm:inline">À tout moment</span>
+        <span className="es-etape-nom">Gérer ton compte</span>
+        <span className="es-etape-etat">À tout moment</span>
       </h3>
-      <p className="text-ui leading-relaxed text-ink-soft">
-        Ta connexion et ton mot de passe, tes jetons, l'export de tes données et la suppression du compte, quand tu veux.
-      </p>
-      <ul className="mt-1 flex flex-wrap gap-x-5" aria-label="Gérer ton compte">
+      <ul className="es-liens" aria-label="Gérer ton compte">
         <li><Link to="/dashboard/compte" className={standalone}>Connexion et mot de passe</Link></li>
         <li><Link to="/dashboard/cles" className={standalone}>Mes jetons</Link></li>
         <li><a href="/api/account/export" download="youtube-converter-mes-donnees.json" className={standalone}>Exporter mes données</a></li>
@@ -309,19 +304,19 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
             : "Le raccourci iPhone est disponible ; l'extension et le bot Discord sont en développement.",
       body: (
         <>
-          <p>Un seul compte pour tous les accès : le même quota et le même historique, où que tu convertisses.</p>
-          <ul className="mt-4 divide-y divide-line overflow-hidden rounded-card border border-line bg-pearl/40" aria-label="Façons d'utiliser AETHRYON" data-access-choice="">
-            <AccessRow icon={<TuileProduit produit="iphone" size={40} />} name="Raccourci iPhone" status="Disponible" dot="ready" featured
-              desc="Depuis la feuille de partage, avec l'app Raccourcis d'Apple." id="ios"
-              action={s.raccourci === "done" ? null : <Button variant="primary" size="sm" className="h-11" trailing={<IconArrowRight size={16} />} onClick={() => goTo("raccourci")}>Utiliser l'iPhone</Button>} />
-            <AccessRow icon={<TuileProduit produit="web" size={40} />} name="Espace web" status="Tu es ici" dot="ready" id="web"
-              desc="Tes jetons, ton quota et ton activité, sur ce site." />
-            <AccessRow icon={<TuileProduit produit="extension" size={40} />} name="Extension navigateur" status={EXTENSION_STATUS.label} dot={EXTENSION_STATUS.state} id="extension"
-              desc={EXTENSION_AVAILABLE ? "Sur ordinateur, un bouton sous la vidéo, dans Chrome, Edge ou Brave." : "Sur ordinateur, un bouton sous la vidéo. Pas encore installable."}
-              action={EXTENSION_AVAILABLE ? <ButtonLink to={EXTENSION_PAGE} variant="secondary" size="sm" className="h-11">Installer</ButtonLink> : null} />
-            <AccessRow icon={<TuileProduit produit="discord" size={40} />} name="Bot Discord" status={DISCORD_STATUS.label} dot={DISCORD_STATUS.state} id="discord"
-              desc={DISCORD_PUBLIC ? "/convert dans Discord, avec ton compte : sur tes serveurs ou en message privé." : "Une commande dans Discord. Pas encore ouvert."}
-              action={DISCORD_PUBLIC ? <ButtonLink to="/dashboard/discord" variant="secondary" size="sm" className="h-11">Ajouter le bot</ButtonLink> : null} />
+          <p>Un compte : le même quota et le même historique partout.</p>
+          <ul className="es-acces" aria-label="Façons d'utiliser AETHRYON" data-access-choice="">
+            <AccessRow icon={<IconeProduit produit="iphone" size={40} />} name="Raccourci iPhone" status="Disponible" dot="ready" featured
+              desc="Depuis la feuille de partage." id="ios"
+              action={s.raccourci === "done" ? null : <Button variant="primary" size="sm" trailing={<IconArrowRight size={16} />} onClick={() => goTo("raccourci")}>Utiliser l'iPhone</Button>} />
+            <AccessRow icon={<IconeProduit produit="web" size={40} />} name="Espace web" status="Tu es ici" dot="ready" id="web"
+              desc="Jetons, quota et activité." />
+            <AccessRow icon={<IconeProduit produit="extension" size={40} />} name="Extension navigateur" status={EXTENSION_STATUS.label} dot={EXTENSION_STATUS.state} id="extension"
+              desc={EXTENSION_AVAILABLE ? "Un bouton sous chaque vidéo, dans Chrome, Edge ou Brave." : "Pas encore installable."}
+              action={EXTENSION_AVAILABLE ? <ButtonLink to={EXTENSION_PAGE} variant="secondary" size="sm">Installer</ButtonLink> : null} />
+            <AccessRow icon={<IconeProduit produit="discord" size={40} />} name="Bot Discord" status={DISCORD_STATUS.label} dot={DISCORD_STATUS.state} id="discord"
+              desc={DISCORD_PUBLIC ? "/convert, sur tes serveurs ou en message privé." : "Pas encore ouvert."}
+              action={DISCORD_PUBLIC ? <ButtonLink to="/dashboard/discord" variant="secondary" size="sm">Ajouter le bot</ButtonLink> : null} />
           </ul>
         </>
       ),
@@ -335,16 +330,15 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
         : "Un jeton personnel relie le raccourci à ton compte.",
       body: (
         <>
-          <p>Le raccourci {SHORTCUT_NAME} s'ajoute à l'app Raccourcis de ton iPhone. Un jeton personnel le relie à ton compte.</p>
-          {!p.keysActive && <p className="mt-3 text-ui text-warn">Le service de conversion n'accepte pas encore les jetons personnels : cette étape se cochera après son ouverture.</p>}
-          <ol className="mt-5 space-y-5" aria-label="Installer le raccourci">
+          {!p.keysActive && <p className="es-texte--alerte">Le service de conversion n'accepte pas encore les jetons personnels : cette étape se cochera après son ouverture.</p>}
+          <ol className="es-sous-etapes" aria-label="Installer le raccourci">
             <SubStep n={1} state={g.sub.create} title="Crée ton jeton">
               {g.sub.create === "done" ? (
-                <p>{names.length === 1 ? `Jeton actif : ${names[0]}.` : `${names.length} jetons actifs : ${names.join(" et ")}.`}</p>
+                <p>{names.length === 1 ? `Jeton actif : ${names[0]}.` : `${names.length} jetons actifs : ${names.join(" et ")}.`}</p>
               ) : (
                 <>
-                  <p>{g.noActiveKey ? "Tes jetons précédents sont révoqués ou expirés : crée-en un nouveau." : "Il relie le raccourci à ton compte et s'affiche une seule fois."}</p>
-                  <ButtonLink to="/dashboard/cles" variant="primary" size="sm" className="mt-3 h-11" icon={<IconKey size={17} />}>Créer mon jeton</ButtonLink>
+                  <p>{g.noActiveKey ? "Tes jetons précédents sont révoqués ou expirés : crée-en un nouveau." : "Il ne s'affiche qu'une fois."}</p>
+                  <ButtonLink to="/dashboard/cles" variant="primary" size="sm" className="mt-3" icon={<IconKey size={17} />}>Créer mon jeton</ButtonLink>
                 </>
               )}
             </SubStep>
@@ -352,7 +346,7 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
               {g.sub.copy === "done" ? (
                 <p>Copié et collé : le service de conversion l'a bien reçu.</p>
               ) : (
-                <p>Il s'affiche une seule fois, à sa création. Tu ne l'as plus ? Régénère-le dans <Link to="/dashboard/cles" className={link}>Mes jetons</Link> : l'ancien cessera de fonctionner.</p>
+                <p>Perdu ? Régénère-le dans <Link to="/dashboard/cles">Mes jetons</Link> (l'ancien cesse de fonctionner).</p>
               )}
             </SubStep>
             <SubStep n={3} state={g.sub.install} title="Installe le raccourci et colle ton jeton">
@@ -363,9 +357,9 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
                   {g.replaced ? (
                     <p>Ton jeton actuel n'a pas encore servi. Remplace l'ancien dans le raccourci : app Raccourcis, appui long sur {quoted(SHORTCUT_NAME)}, puis Modifier. Ou réinstalle-le.</p>
                   ) : (
-                    <p>Ouvre le lien sur ton iPhone : à l'import, l'app Raccourcis te demande ton jeton. Colle-le.</p>
+                    <p>Sur ton iPhone : à l'import, Raccourcis te demande le jeton. Colle-le.</p>
                   )}
-                  <div className="-ml-10 mt-3 flex flex-col gap-2 sm:ml-0 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-5">
+                  <div className="es-actions mt-3">
                     {p.icloudUrl ? (
                       <ButtonA href={p.icloudUrl} rel={ICLOUD_REL} variant={g.sub.install === "current" ? "primary" : "secondary"} className={wrapBtn}
                         icon={<ShortcutTile size={20} className="shrink-0" />} trailing={<IconArrowUpRight size={16} className="hidden sm:block" />} data-install="icloud">
@@ -379,15 +373,14 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
                     {p.icloudUrl && <Link to="/installer" className={standalone}>Parcours guidé pas à pas</Link>}
                   </div>
                   {/* Ordinateur : on n'installe pas le raccourci ici ; le QR code ouvre le guide sur l'iPhone. */}
-                  <div className="mt-4 hidden items-center gap-4 rounded-card border border-line bg-pearl/60 p-3.5 lg:flex" data-guide-qr="">
-                    <InstallQr url={`${window.location.origin}/installer`} className="size-[112px] shrink-0" />
-                    <p className="text-ui leading-relaxed text-ink-soft">Sur ordinateur ? Scanne ce code avec l'appareil photo de ton iPhone : il ouvre le guide d'installation sur le téléphone.</p>
+                  <div className="es-qr mt-4" data-guide-qr="">
+                    <InstallQr url={`${window.location.origin}/installer`} className="size-[104px] shrink-0" />
+                    <p>Sur ordinateur ? Scanne ce code avec ton iPhone : le guide d'installation s'y ouvre.</p>
                   </div>
                 </>
               )}
             </SubStep>
           </ol>
-          {s.raccourci !== "done" && <p className="mt-5 border-t border-line pt-4 text-ui text-muted">Cette étape se coche dès que ton raccourci utilise ton jeton.</p>}
         </>
       ),
     },
@@ -402,18 +395,20 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
             Dans YouTube, TikTok ou X, touche Partager, puis {quoted(SHORTCUT_NAME)}, et choisis {quoted(MENU.mp4)} ou {quoted(MENU.mp3)}.
           </p>
           {suspended.length > 0 && (
-            <p className="mt-3 text-ui text-warn">En ce moment, {suspended.join(" et ")} {suspended.length > 1 ? "sont suspendus" : "est suspendu"} sur le service.</p>
+            <p className="es-texte--alerte">En ce moment, {suspended.join(" et ")} {suspended.length > 1 ? "sont suspendus" : "est suspendu"} sur le service.</p>
           )}
           {s.conversion !== "done" && p.busy && (
-            <p className="mt-3 text-ui font-medium text-gold-text">Une conversion est en cours sur le serveur.</p>
+            <p className="es-direct"><StatusDot tone="busy" />Une conversion est en cours sur le serveur.</p>
           )}
           {s.conversion !== "done" && !p.busy && latest?.state === "error" && (
-            <div className="mt-3 rounded-card border border-bad/20 bg-bad-bg px-4 py-3 text-ui text-bad">
-              <p>Ta dernière tentative a échoué{latest.errorMessage ? ` : ${latest.errorMessage}` : "."}</p>
-              {latest.errorCode && <p className="mt-1 text-note wrap-anywhere">Code : <code className="select-all font-mono">{latest.errorCode}</code>. <Link to="/aide" className="underline underline-offset-4">Aide</Link></p>}
+            <div className="es-encart es-encart--erreur">
+              <IconAlert size={18} />
+              <div>
+                <p>Ta dernière tentative a échoué{latest.errorMessage ? ` : ${latest.errorMessage}` : "."}</p>
+                {latest.errorCode && <p className="es-note mt-1 wrap-anywhere">Code : <code className="select-all font-mono">{latest.errorCode}</code>. <Link to="/aide">Aide</Link></p>}
+              </div>
             </div>
           )}
-          {s.conversion !== "done" && <p className="mt-4 border-t border-line pt-4 text-ui text-muted">Cette étape se coche quand une conversion se termine sur le serveur.</p>}
         </>
       ),
     },
@@ -424,8 +419,8 @@ function stepContent(p: Props & { guide: GuideData }, goTo: (id: StepId) => void
         : "Ta première conversion y apparaîtra.",
       body: (
         <>
-          <p>Chaque conversion s'inscrit dans ton activité : date, format, plateforme et état. Le lien et le titre de la vidéo ne sont jamais enregistrés.</p>
-          <Link to="/dashboard/activite" className={cn(standalone, "mt-1")}>Ouvrir l'activité<IconArrowRight size={15} /></Link>
+          <p>Date, format, plateforme et état : jamais le lien ni le titre de la vidéo.</p>
+          <Link to="/dashboard/activite" className={standalone}>Ouvrir l'activité<IconArrowRight size={15} /></Link>
         </>
       ),
     },
@@ -436,30 +431,28 @@ function AccessRow({ id, icon, name, status, dot, desc, action, featured = false
   id: string; icon: ReactNode; name: string; status: string; dot: "ready" | "dev" | "soon"; desc: string; action?: ReactNode; featured?: boolean;
 }) {
   return (
-    <li className={cn("flex flex-col gap-3 p-4 sm:flex-row sm:items-center", featured ? "bg-ivory" : "")} data-access={id}>
-      <div className="flex min-w-0 flex-1 items-start gap-3.5">
-        {/* Tuile du produit (ui/brand/TuileProduit.tsx), la même que sur le site public (« Le Passage », pages). */}
-        <span aria-hidden className={cn("access-tile hidden min-[400px]:grid", featured && "is-featured")}>{icon}</span>
-        <div className="min-w-0">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
-            <span className={cn("text-ui font-medium", featured ? "text-ink" : "text-ink-soft")}>{name}</span>
-            <span className={cn("access-status", dot === "ready" ? "is-ok" : dot === "dev" ? "is-dev" : "is-soon")}><span aria-hidden className="access-status-dot" />{status}</span>
-          </p>
-          <p className="mt-0.5 text-ui leading-relaxed text-muted">{desc}</p>
-        </div>
+    <li data-access={id} data-vedette={featured ? "" : undefined}>
+      {/* Tuile du produit (ui/brand/TuileProduit.tsx), la même que sur l'accueil et son panneau. */}
+      <span aria-hidden className="es-acces-tuile">{icon}</span>
+      <div className="es-acces-texte">
+        <p className="es-acces-nom">
+          {name}
+          <span className="es-puce" data-ton={dot === "ready" ? "ok" : dot === "dev" ? "or" : undefined}>{status}</span>
+        </p>
+        <p className="es-acces-desc">{desc}</p>
       </div>
-      {action && <div className="shrink-0 [&>*]:w-full sm:[&>*]:w-auto">{action}</div>}
+      {action}
     </li>
   );
 }
 
 function SubStep({ n, state, title, children }: { n: number; state: StepState; title: string; children: ReactNode }) {
   return (
-    <li className="grid grid-cols-[28px_minmax(0,1fr)] gap-x-3" data-substep={n} data-state={state}>
-      <StepMarker state={state} n={n} small className="mt-0.5" label={`Sous-étape ${n} : ${state === "done" ? "faite" : state === "current" ? "à faire" : "plus tard"}`} />
+    <li className="es-sous-etape" data-substep={n} data-state={state}>
+      <StepMarker state={state} n={n} small label={`Sous-étape ${n} : ${state === "done" ? "faite" : state === "current" ? "à faire" : "plus tard"}`} />
       <div className="min-w-0">
-        <p className={cn("text-ui font-semibold", state === "todo" ? "text-ink-soft" : "text-ink")}>{title}</p>
-        <div className="mt-1 text-ui leading-relaxed text-ink-soft">{children}</div>
+        <p className="es-sous-etape-nom">{title}</p>
+        <div className="mt-1">{children}</div>
       </div>
     </li>
   );

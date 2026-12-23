@@ -15,13 +15,16 @@
 // - case des conditions de Stripe si BILLING_REQUIRE_TERMS=1 ;
 // - mode, adresses de retour et lignes : ceux du code (prix relu côté serveur, jamais venu du navigateur).
 import type Stripe from "stripe";
+import { isSubscriptionPlan } from "./plans.ts";
 
 /** Identifiant d'intégration de la page de paiement (réglage du propriétaire). */
 export const CHECKOUT_INTEGRATION_ID = "hosted_web_0001";
 
 export interface CheckoutInput {
-  plan: "annuel" | "vie";
-  /** Prix Stripe de l'offre (STRIPE_PRICE_ANNUEL / STRIPE_PRICE_VIE), relu et vérifié par le serveur avant la vente. */
+  /** annuel (Premium) et plus (Premium+) : abonnements annuels ; vie : paiement unique. */
+  plan: "annuel" | "plus" | "vie";
+  /** Prix Stripe de l'offre (STRIPE_PRICE_ANNUEL / STRIPE_PRICE_PLUS / STRIPE_PRICE_VIE), relu et vérifié par le serveur
+   *  avant la vente. */
   priceId: string;
   customer: string;
   userId: string;
@@ -43,7 +46,7 @@ export interface CheckoutInput {
 /** Texte affiché par Stripe au-dessus du bouton de paiement. Une remise (code promo, coupon « once ») ne vaut que pour
  *  le premier paiement : le renouvellement est annoncé au prix du catalogue. */
 export function submitMessage(i: Pick<CheckoutInput, "plan" | "amountText" | "promoCodes" | "annualOpen">): string {
-  if (i.plan === "annuel") {
+  if (isSubscriptionPlan(i.plan)) {
     return `Abonnement annuel de ${i.amountText}, renouvelé automatiquement chaque année à la même date. Résiliable à tout moment depuis ton espace AETHRYON : il reste actif jusqu'à la fin de l'année payée.` +
       (i.promoCodes ? ` Un code promo ne vaut que pour ce premier paiement : chaque renouvellement est au prix de ${i.amountText} par an.` : "");
   }
@@ -76,7 +79,7 @@ export function checkoutSessionParams(i: CheckoutInput): Stripe.Checkout.Session
     ...(i.requireTerms ? { consent_collection: { terms_of_service: "required" } } : {}),
     custom_text: { submit: { message: submitMessage(i) } },
   } satisfies Stripe.Checkout.SessionCreateParams;
-  if (i.plan === "annuel") {
+  if (isSubscriptionPlan(i.plan)) {
     return { ...common, mode: "subscription", payment_method_collection: "always", subscription_data: { metadata: i.metadata } };
   }
   return {

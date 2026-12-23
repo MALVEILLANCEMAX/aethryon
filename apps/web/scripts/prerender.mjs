@@ -88,6 +88,9 @@ function leaves(list, base = "") {
     }
   }
   for (const [p, served] of exact) {
+    // Page publiée seulement selon les réglages (/premium : OFFRES=apercu ou vente) : sa règle nginx porte
+    // « error_page 404 /404.html » et try_files finit par =404 ; sans le fichier, le visiteur reçoit une VRAIE 404.
+    if (served === `${p}/index.html` && new RegExp(`location\\s+=\\s+${p}\\s*\\{[^}]*error_page\\s+404\\s+/404\\.html;[^}]*=404;`).test(conf)) continue;
     if ((served === "/app.html" || /\/index\.html$/.test(served ?? "")) && !known.has(p)) problems.push(`location = ${p} sert ${served} mais aucune route ne correspond (soft 404)`);
   }
   if (!/location\s+\/\s*\{[^}]*error_page\s+404\s+\/404\.html/.test(conf)) problems.push("location / : « error_page 404 /404.html » absent (adresses inconnues)");
@@ -104,13 +107,15 @@ if (!ogUrl) fail(`dist/${templateFile} : meta og:url absente (origine publique d
 const origin = new URL(ogUrl).origin;
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-// Polices Égide du texte affiché d'emblée (Hanken Grotesk, Marcellus, Geist Mono, fichiers latins OFL du socle) : préchargées,
-// elles sont prêtes au premier affichage du HTML statique ; sinon le texte, déjà visible avec la police de
-// secours, changerait de métrique à leur arrivée (décalage de mise en page).
+// Polices du texte affiché d'emblée (« Pixel Atelier », src/pixel/fonts : Geist pour le texte, Bricolage Grotesque pour les
+// titres, Departure Mono pour le nom en pixel ; fichiers latins OFL) : préchargées, elles sont prêtes au premier affichage
+// du HTML statique ; sinon le texte, déjà visible avec la police de secours, changerait à leur arrivée. Geist Mono (socle)
+// n'est plus préchargée : aucun texte du premier écran ne l'emploie. Marcellus et Hanken Grotesk restent déclarées par le
+// socle (Desktop et extension les utilisent encore) mais le site ne les demande plus : le navigateur ne les télécharge pas.
 const assets = readdirSync(join(dist, "assets"));
-const fonts = [/^hanken-grotesk-latin-wght-normal-[\w-]+\.woff2$/, /^marcellus-latin-400-normal-[\w-]+\.woff2$/, /^geist-mono-latin-wght-normal-[\w-]+\.woff2$/].map((re) => {
+const fonts = [/^geist-latin-wght-normal-[\w-]+\.woff2$/, /^bricolage-grotesque-latin-opsz-normal-[\w-]+\.woff2$/, /^departure-mono-regular-[\w-]+\.woff2$/].map((re) => {
   const f = assets.find((a) => re.test(a));
-  if (!f) fail(`police introuvable dans dist/assets (${re}) : nom changé dans design/fonts ? adapter scripts/prerender.mjs`);
+  if (!f) fail(`police introuvable dans dist/assets (${re}) : nom changé dans src/pixel/fonts ? adapter scripts/prerender.mjs`);
   return `<link rel="preload" href="/assets/${f}" as="font" type="font/woff2" crossorigin>`;
 });
 

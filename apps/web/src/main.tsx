@@ -7,12 +7,16 @@ import { VerificationHost } from "./ui/VerificationHost.tsx";
 import { installPrefetch, preloadRoute, routes } from "./routes.tsx";
 import { captureFold, setStaticBoot } from "./lib/prerender.ts";
 import { watchVersion } from "./lib/version.ts";
+import { majCouleurNavigateur } from "./lib/apparence.ts";
 import "./styles.css";
 // Égide : jetons --eg-* des six thèmes, polices OFL, composants .eg-* (tout le site les lit depuis le lot 1 : styles.css
 // pose les familles et les couleurs Tailwind sur ces jetons). APRÈS styles.css : l'ordre
 // des couches de Tailwind 4 (properties, theme, base, components, utilities) reste celui qu'il déclare ; les règles
 // Égide s'y rangent (toutes dans des couches : les utilitaires du site gardent le dernier mot).
 import "./egide/genere/egide.css";
+// « Pixel Atelier » (2026-11-17) : la couche de marque du site — polices (Bricolage Grotesque, Geist, Departure Mono), nom
+// et petits éléments en pixel. Hors couche, juste après le socle : ses jetons priment, et tout ce qui suit les lit.
+import "./pixel/pixel.css";
 // Lot 1 : la mise en page Égide du site (accueil, en-tête, pied, espace, Control Center), APRÈS le socle : à spécificité
 // égale, l'agencement du site l'emporte sur les composants du socle (même couche « components »).
 import "./egide-site.css";
@@ -22,6 +26,17 @@ import "./passage.css";
 import "./atelier.css";
 // Accueil (2026-10-29) : la scène centrale, les ailes en trame de points, le panneau ; après l'atelier, elle prime.
 import "./accueil.css";
+import "./ui/pilule/pilule.css";
+// « Pixel Atelier » : la vitrine des produits (« Partout où tu es ») et la géométrie de la démonstration de SmartCut.
+import "./pixel/vitrine.css";
+import "./pixel/bento.css";
+import "./pixel/smartcut.css";
+import "./outils/lot.css";
+// Bandeau d'annonce tout en haut de la barre fixe (ui/Bandeau.tsx) : en dernier, il prime.
+import "./ui/bandeau.css";
+import "./pixel/demo-smartcut.gen.css";
+// Décor de Noël : ne fait rien hors de la période (noel/amorce.js) ; en dernier, il prime.
+import "./noel/noel.css";
 
 const container = document.getElementById("root")!;
 // Page publique pré-rendue (scripts/prerender.mjs) : son vrai contenu est déjà affiché. L'application le
@@ -37,6 +52,8 @@ const router = createBrowserRouter(routes);
 // Anciennes versions (lib/version.ts) : version servie surveillée ; un code de page introuvable est récupéré par
 // un seul rechargement contrôlé (RouteError), jamais par une boucle.
 watchVersion(router);
+// Décor de Noël : la barre du navigateur (téléphone) prend la couleur de la nuit de sapin.
+if (document.documentElement.dataset.saison === "noel") majCouleurNavigateur();
 
 /** Le premier rendu est fait : les entrées animées reprennent pour la suite (navigations). */
 function StaticBootDone() {
