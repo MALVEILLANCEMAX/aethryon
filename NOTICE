@@ -14,4 +14,6 @@ This product includes third-party components distributed under their own license
   apps/web/src/ui/ph/LICENSE-phosphor.txt;
 - the GitHub mark (Octicons "mark-github") and the Discord symbol, used unmodified only to point to GitHub and Discord;
   they remain trademarks of GitHub, Inc. and Discord Inc. and are not licensed under the Apache License;
+- the Windows installer, published on the website, also ships a reduced FFmpeg build (LGPL, sources published next to it)
+  and QuickJS-ng (MIT); the app downloads yt-dlp (Unlicense) from its official releases. None of them is in this repository;
 - fonts under the SIL Open Font License 1.1, with their license files next to them.

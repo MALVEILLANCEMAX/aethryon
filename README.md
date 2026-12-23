@@ -1,7 +1,7 @@
 <!-- AETHRYON — README. GitHub-flavoured Markdown + the HTML subset GitHub allows (no custom CSS or JavaScript). -->
 
 <p align="center">
-  <a href="https://raccourci.malvu.fr">
+  <a href="https://aethryon.fr">
     <img src="assets/banner.svg" alt="AETHRYON — One link in. One file out." width="100%">
   </a>
 </p>
@@ -18,11 +18,11 @@
 </p>
 
 <p align="center">
-  <a href="https://raccourci.malvu.fr"><img alt="Website" src="https://img.shields.io/badge/website-raccourci.malvu.fr-D4AF7C?style=flat-square&labelColor=0F0F10"></a>
-  <a href="#-downloads"><img alt="Browser extension version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraccourci.malvu.fr%2Fdownloads%2Fextension%2Flatest.json&query=%24.version&label=extension&style=flat-square&color=D4AF7C&labelColor=0F0F10"></a>
-  <a href="#-downloads"><img alt="iOS Shortcut version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraccourci.malvu.fr%2Fapi%2Fconfig&query=%24.shortcutVersion&label=iOS%20shortcut&style=flat-square&color=D4AF7C&labelColor=0F0F10"></a>
+  <a href="https://aethryon.fr"><img alt="Website" src="https://img.shields.io/badge/website-aethryon.fr-D4AF7C?style=flat-square&labelColor=0F0F10"></a>
+  <a href="#-downloads"><img alt="Browser extension version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Faethryon.fr%2Fdownloads%2Fextension%2Flatest.json&query=%24.version&label=extension&style=flat-square&color=D4AF7C&labelColor=0F0F10"></a>
+  <a href="#-downloads"><img alt="iOS Shortcut version" src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Faethryon.fr%2Fapi%2Fconfig&query=%24.shortcutVersion&label=iOS%20shortcut&style=flat-square&color=D4AF7C&labelColor=0F0F10"></a>
   <a href="apps/discord-bot/README.md"><img alt="Discord bot: available" src="https://img.shields.io/badge/discord%20bot-available-D4AF7C?style=flat-square&labelColor=0F0F10"></a>
-  <a href="apps/desktop/README.md"><img alt="Desktop: 1.3.0-beta.1 for Windows" src="https://img.shields.io/badge/desktop-1.3.0--beta.1%20%C2%B7%20Windows-B3A999?style=flat-square&labelColor=0F0F10"></a>
+  <a href="apps/desktop/README.md"><img alt="AETHRYON for Windows: 3.0.0-beta.1" src="https://img.shields.io/badge/windows-3.0.0--beta.1-B3A999?style=flat-square&labelColor=0F0F10"></a>
 </p>
 
 <p align="center">
@@ -41,7 +41,7 @@
 </p>
 
 <p align="center">
-  <a href="https://raccourci.malvu.fr"><b>Website</b></a> ·
+  <a href="https://aethryon.fr"><b>Website</b></a> ·
   <a href="#-downloads"><b>Downloads</b></a> ·
   <a href="https://github.com/MALVEILLANCEMAX/aethryon/releases"><b>Releases</b></a> ·
   <a href="CHANGELOG.md"><b>Changelog</b></a> ·
@@ -53,7 +53,7 @@
 
 <p align="center">
   <img src="assets/demo-web.gif" alt="AETHRYON website: a link goes in, a file comes out" width="720"><br>
-  <sub>Excerpt from the official launch film · <a href="https://raccourci.malvu.fr/media/film/aethryon-v35-1080.mp4">watch the full 38-second film</a></sub>
+  <sub>Excerpt from the official launch film · <a href="https://aethryon.fr/media/film/aethryon-v35-1080.mp4">watch the full 38-second film</a></sub>
 </p>
 
 ---
@@ -86,7 +86,7 @@ still **image**. It started as a single iPhone Shortcut and grew into a small ec
 - an **iOS Shortcut** that appears in the share sheet;
 - a **browser extension** that adds an AETHRYON button next to the video you are watching;
 - a **Discord bot** that answers privately in any conversation;
-- **AETHRYON Desktop** and a **Premiere Pro panel** for Windows (beta).
+- **AETHRYON for Windows**, which downloads and converts **on your own PC**, and a **Premiere Pro panel** (beta).
 
 Why it exists: getting a clean file out of a link should not require shady websites full of ads and trackers.
 AETHRYON is ad-free, collects only what the service needs, and shows the real state of things — limits, errors and
@@ -105,7 +105,7 @@ quotas are spelled out instead of hidden.
     </td>
     <td width="50%" valign="top">
       <b>One account everywhere</b><br>
-      Sign in with Google, e-mail or Discord. The Shortcut, the extension, the bot and Desktop share the same quota and history.
+      Sign in with Google, e-mail or Discord. The Shortcut, the extension and the bot share the same quota and history. The Windows app needs no account.
     </td>
   </tr>
   <tr>
@@ -128,6 +128,16 @@ quotas are spelled out instead of hidden.
       Strict Content Security Policy, no ads and no audience tracking, readable error codes and the availability of each platform shown in the app.
     </td>
   </tr>
+  <tr>
+    <td valign="top">
+      <b>Your PC does the work (Windows)</b><br>
+      Paste a link: yt-dlp, FFmpeg and QuickJS run on your computer. No account, no quota on our side, nothing goes through the server.
+    </td>
+    <td valign="top">
+      <b>Updates that install themselves (Windows)</b><br>
+      A small window finds, checks and installs the new version at start-up, then reopens the app. If it fails, the previous version comes back.
+    </td>
+  </tr>
 </table>
 
 Supported sources today: public **YouTube**, **TikTok** and **X** links (playlists and live streams are not supported).
@@ -136,11 +146,11 @@ Supported sources today: public **YouTube**, **TikTok** and **X** links (playlis
 
 | | Component | Version | Get it | Notes |
 |:-:|---|---|---|---|
-| 📱 | **iOS Shortcut** | 3.0 | [**Add from iCloud**](https://www.icloud.com/shortcuts/e1e2eaadf6c841bd884c9dbe680675d1) · [signed `.shortcut` file](https://raccourci.malvu.fr/downloads/AETHRYON.shortcut) · [in this repo](shortcuts/ios/dist/AETHRYON.shortcut) | Needs a personal key from your account. [Guide](shortcuts/ios/README.md) |
-| 🧩 | **Browser extension** (Chrome, Edge, Brave) | 3.9.0 | [**Download the ZIP**](https://raccourci.malvu.fr/downloads/extension/aethryon-extension-3.9.0.zip) · [SHA256SUMS](https://raccourci.malvu.fr/downloads/extension/SHA256SUMS) · [install page](https://raccourci.malvu.fr/extension) | Manual install (developer mode), no store. [Guide](apps/extension/README.md) |
+| 📱 | **iOS Shortcut** | 3.0 | [**Add from iCloud**](https://www.icloud.com/shortcuts/e1e2eaadf6c841bd884c9dbe680675d1) · [signed `.shortcut` file](https://aethryon.fr/downloads/AETHRYON.shortcut) · [in this repo](shortcuts/ios/dist/AETHRYON.shortcut) | Needs a personal key from your account. [Guide](shortcuts/ios/README.md) |
+| 🧩 | **Browser extension** (Chrome, Edge, Brave) | 3.10.1 | [**Download the ZIP**](https://aethryon.fr/downloads/extension/aethryon-extension-3.10.1.zip) · [SHA256SUMS](https://aethryon.fr/downloads/extension/SHA256SUMS) · [install page](https://aethryon.fr/extension) | Manual install (developer mode), no store. [Guide](apps/extension/README.md) |
 | 💬 | **Discord bot** | v2 | [**Add to my apps**](https://discord.com/oauth2/authorize?client_id=1558821698734923796&integration_type=1&scope=applications.commands) · [Add to a server](https://discord.com/oauth2/authorize?client_id=1558821698734923796&integration_type=0&scope=applications.commands+bot&permissions=274878286912) | Private replies by default. [Commands](apps/discord-bot/README.md) |
-| 🖥️ | **AETHRYON Setup** (Desktop + Premiere Pro panel, Windows) | 2.0.0-beta.9 | [**Download the installer**](https://raccourci.malvu.fr/downloads/premiere/AETHRYON-Setup-2.0.0-beta.9.exe) · [SHA256SUMS](https://raccourci.malvu.fr/downloads/premiere/SHA256SUMS) | Beta. [Desktop](apps/desktop/README.md) · [Panel](apps/premiere-panel/README.md) |
-| 🌐 | **Website** | — | [raccourci.malvu.fr](https://raccourci.malvu.fr) | Account, keys, activity, Tools |
+| 🖥️ | **AETHRYON for Windows** (with the Premiere Pro panel) | 3.0.0-beta.1 | [**Download the installer**](https://aethryon.fr/downloads/premiere/AETHRYON-Setup-3.0.0-beta.1.exe) · [SHA256SUMS](https://aethryon.fr/downloads/premiere/SHA256SUMS) | Beta, not code-signed: SmartScreen shows a warning. [App](apps/desktop/README.md) · [Panel](apps/premiere-panel/README.md) |
+| 🌐 | **Website** | — | [aethryon.fr](https://aethryon.fr) | Account, keys, activity, Tools |
 
 > [!TIP]
 > Always check a download against its `SHA256SUMS` file, and only download AETHRYON from the official website or from this repository's releases.
@@ -176,12 +186,17 @@ Supported sources today: public **YouTube**, **TikTok** and **X** links (playlis
   </tr>
 </table>
 
+<p align="center">
+  <img src="assets/screenshots/desktop-home.png" alt="AETHRYON for Windows: a pixel-art owl on the link field, and the history of conversions" width="720"><br>
+  <sub>AETHRYON for Windows 3 · browser test harness, sample data</sub>
+</p>
+
 <details>
 <summary><b>Discord and iPhone demos</b></summary>
 
 Screen recordings of the Discord bot in a real Discord client and of the Shortcut on a real iPhone are not available
 yet. Rather than showing a staged imitation, their slots are documented in [`assets/README.md`](assets/README.md).
-The [launch film](https://raccourci.malvu.fr/media/film/aethryon-v35-1080.mp4) shows both flows in motion design.
+The [launch film](https://aethryon.fr/media/film/aethryon-v35-1080.mp4) shows both flows in motion design.
 
 </details>
 
@@ -194,9 +209,9 @@ The [launch film](https://raccourci.malvu.fr/media/film/aethryon-v35-1080.mp4) s
 | [`apps/media-api`](apps/media-api/README.md) | Conversion API used by every client | Python 3.12, FastAPI, yt-dlp, ffmpeg |
 | [`apps/extension`](apps/extension/README.md) | Browser extension (Manifest V3) | TypeScript, esbuild |
 | [`apps/discord-bot`](apps/discord-bot/README.md) | Discord bot (slash commands, message menu) | Node 22, discord.js 14 |
-| [`apps/desktop`](apps/desktop/README.md) | AETHRYON Desktop for Windows (library, transfers, Premiere bridge) | Tauri 2, Rust, React |
+| [`apps/desktop`](apps/desktop/README.md) | AETHRYON for Windows: conversions on the PC, media, apps, automatic updates, Premiere bridge | Tauri 2, Rust, React |
 | [`apps/premiere-panel`](apps/premiere-panel/README.md) | Premiere Pro panel (CEP) | Preact, Vite |
-| [`apps/setup`](apps/setup/README.md) | Windows installer for Desktop and the panel | Tauri 2, Rust |
+| [`apps/setup`](apps/setup/README.md) | Windows installer and updater for the app and the panel | Tauri 2, Rust |
 | [`shortcuts/ios`](shortcuts/ios/README.md) | iOS Shortcut sources (Cherri), validator and signed file | Cherri, Python |
 | [`packages/brand`](packages/brand/README.md) | Master identity: owl, logotype, icons and generators | SVG, Python |
 | [`packages/design`](packages/design/README.md) | Égide design system: tokens, theme engine, CSS, icons, framework-free components | TypeScript, CSS |
@@ -210,7 +225,7 @@ flowchart LR
     S["iOS Shortcut"]
     E["Browser extension"]
     D["Discord bot"]
-    K["Desktop + Premiere panel"]
+    K["AETHRYON for Windows<br/>+ Premiere panel"]
     B["Browser"]
   end
   subgraph Server["Docker host (behind a reverse proxy)"]
@@ -223,7 +238,8 @@ flowchart LR
   W -- "/api/*" --> A
   S -- "Bearer ytc_ key" --> M
   E -- "Bearer key" --> M
-  K -- "Bearer key" --> M
+  K -- "yt-dlp · FFmpeg, on the PC" --> K
+  K -. "Bearer key, only on request" .-> M
   E -. "sign-in (PKCE)" .-> W
   D -- "bot API (private network)" --> A
   D -- "Bearer key" --> M
@@ -231,7 +247,7 @@ flowchart LR
   A --- DB
 ```
 
-Every client talks to the **media API** with a personal key; the media API asks **account** — over a private Docker
+AETHRYON for Windows converts on the PC. Every other client talks to the **media API** with a personal key; the media API asks **account** — over a private Docker
 network — whether the key may create a job and reserves one unit of quota atomically. More in
 [`docs/architecture`](docs/architecture/README.md).
 
@@ -268,9 +284,9 @@ make scan               # secret scan of the working tree (gitleaks)
 
 | Status | Item |
 |---|---|
-| ✅ Live | Website and accounts (Google, e-mail, Discord), personal keys, quotas, activity |
-| ✅ Live | iOS Shortcut 3.0, browser extension 3.8 (clips, GIF, images, TimeLens), Discord bot v2 |
-| 🧪 Beta | AETHRYON Tools, AETHRYON Desktop and the Premiere Pro panel for Windows |
+| ✅ Live | Website and accounts (Google, e-mail, Discord), personal keys, quotas, activity, AETHRYON Tools |
+| ✅ Live | iOS Shortcut 3.0, browser extension 3.10 (clips, GIF, images, TimeLens), Discord bot v2 |
+| 🧪 Beta | AETHRYON for Windows 3.0 and the Premiere Pro panel |
 | 🔧 In progress | AETHRYON Cloud (temporary private storage) and legal music connectors — behind feature flags, off by default |
 | 🔧 In progress | Premium plans — billing code is in place, sales are closed |
 | 📝 Open source | English translations of code comments and internal docs (mostly French today), more contributor guides |
@@ -318,5 +334,5 @@ them; adapted code: `apps/web/LICENCES-TIERS.md`).
 
 <p align="center"><br>
   <img src="assets/brand/aethryon-petit.svg" alt="" width="28"><br>
-  <sub>AETHRYON · made in France · <a href="https://raccourci.malvu.fr">raccourci.malvu.fr</a></sub>
+  <sub>AETHRYON · made in France · <a href="https://aethryon.fr">aethryon.fr</a></sub>
 </p>

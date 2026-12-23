@@ -1,11 +1,11 @@
 # API overview
 
-AETHRYON exposes two HTTP APIs. Every client (Shortcut, extension, bot, Desktop) uses the **media API** with a
+AETHRYON exposes two HTTP APIs. Every client (Shortcut, extension, bot, and AETHRYON for Windows on request) uses the **media API** with a
 personal key; the **account API** is used by the website with a session cookie.
 
 ## Media API (`apps/media-api`)
 
-Base URL of the official service: `https://api.malvu.fr/media`. Local development: `http://127.0.0.1:18111`.
+Base URL of the official service: `https://api.aethryon.fr/media`. Local development: `http://127.0.0.1:18111`.
 
 Authentication: `Authorization: Bearer <key>` — a personal `ytc_…` key created in the website (« Mes jetons »), or an
 admin token from `TOKENS_FILE` on a self-hosted instance.
@@ -33,7 +33,7 @@ Example:
 ```bash
 curl -s -H "Authorization: Bearer $AETHRYON_KEY" -H 'content-type: application/json' \
   -d '{"url":"https://www.youtube.com/watch?v=<id>","fmt":"mp3"}' \
-  'https://api.malvu.fr/media/jobs?wait=20'
+  'https://api.aethryon.fr/media/jobs?wait=20'
 ```
 
 Errors are JSON objects with a stable `error` code and a user-facing `detail` text; the full list is in

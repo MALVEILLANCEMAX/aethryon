@@ -4,7 +4,7 @@
 
 <p align="center">
   An AETHRYON button next to the video you are watching: video, audio, clip, GIF or image in one menu.<br>
-  Chrome · Microsoft Edge · Brave — Manifest V3 — version <b>3.9.0</b>
+  Chrome · Microsoft Edge · Brave — Manifest V3 — version <b>3.10.1</b>
 </p>
 
 <p align="center">
@@ -42,8 +42,8 @@
 The extension is distributed directly, not through a store. Only download it from the official website or from
 this repository's releases.
 
-1. Download [`aethryon-extension-3.9.0.zip`](https://raccourci.malvu.fr/downloads/extension/aethryon-extension-3.9.0.zip)
-   and [`SHA256SUMS`](https://raccourci.malvu.fr/downloads/extension/SHA256SUMS).
+1. Download [`aethryon-extension-3.10.1.zip`](https://aethryon.fr/downloads/extension/aethryon-extension-3.10.1.zip)
+   and [`SHA256SUMS`](https://aethryon.fr/downloads/extension/SHA256SUMS).
 2. Check the archive: `sha256sum -c SHA256SUMS --ignore-missing` (Linux), `shasum -a 256 <zip>` (macOS) or
    `Get-FileHash .\<zip> -Algorithm SHA256` (Windows PowerShell).
 3. Unzip it into a folder **you will keep** (the browser loads the extension from there at every start).
@@ -98,8 +98,9 @@ npm run test:browser               # browser tests (Chromium, Playwright) — ne
 ### Reproducible releases
 
 `node scripts/zip.mjs` writes `release/aethryon-extension-<version>.zip`, `SHA256SUMS` and `latest.json`. The ZIP is
-**reproducible** (sorted entries, fixed dates and permissions): building version 3.9.0 from this repository gives the
-same SHA-256 as the published archive (`8ee3023a…1c6a82`). Release notes come from [`CHANGELOG.md`](CHANGELOG.md).
+**reproducible** (sorted entries, fixed dates and permissions): the same sources always give the same file. The published
+3.10.1 archive was built before the latest sync of this repository, so a build of `main` has a different SHA-256.
+Release notes come from [`CHANGELOG.md`](CHANGELOG.md).
 
 Publishing a release is a maintainer decision: the archive is uploaded to the website by the maintainers, never by CI.
 

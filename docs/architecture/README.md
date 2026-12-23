@@ -9,7 +9,7 @@ flowchart TB
     SC["iOS Shortcut<br/>(shortcuts/ios)"]
     EX["Browser extension<br/>(apps/extension)"]
     BOT["Discord bot<br/>(apps/discord-bot)"]
-    DK["Desktop + Premiere panel<br/>(apps/desktop, apps/premiere-panel)"]
+    DK["AETHRYON for Windows + Premiere panel<br/>(apps/desktop, apps/premiere-panel)"]
     BR["Browser"]
   end
 

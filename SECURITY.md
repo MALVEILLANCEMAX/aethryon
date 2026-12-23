@@ -31,7 +31,7 @@ obtained someone else's data, stop, do not keep a copy, and tell us in the repor
 
 ## Scope
 
-In scope: the code in this repository and the official deployment at `raccourci.malvu.fr` / `api.malvu.fr`
+In scope: the code in this repository and the official deployment at `aethryon.fr` / `api.aethryon.fr`
 **within the limits below**.
 
 Out of scope, please do not:

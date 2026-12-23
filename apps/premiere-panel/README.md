@@ -3,7 +3,7 @@
 A panel inside Adobe Premiere Pro: paste a link, convert it with your AETHRYON account, and import the result into the
 open project. Also shows the AETHRYON Desktop library.
 
-Preact · Vite · CEP 12 (`CSXS` manifest, host `PPRO` 25.0+) · version **2.0.1** · installed by AETHRYON Setup.
+Preact · Vite · CEP 12 (`CSXS` manifest, host `PPRO` 25.0+) · version **2.1.0** · installed by AETHRYON Setup.
 
 > [!NOTE]
 > "Premiere Pro" is a trademark of Adobe. This panel is an independent project, not made or endorsed by Adobe, and it

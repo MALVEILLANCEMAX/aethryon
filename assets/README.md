@@ -6,12 +6,12 @@
 | `logo.svg` | Official app icon (`assets/brand/aethryon-app.svg`) with the rounded mask operating systems apply | |
 | `demo-web.gif` | Excerpt of the official launch film (5.0 s → 9.2 s), 720 px, 15 fps | 1.4 MB |
 | `demo-extension.gif` | Excerpt of the official launch film (9.1 s → 15.8 s), 720 px, 12 fps | 2.6 MB |
-| `screenshots/site-*.png` | Website built from this repository, local development stack (Playwright, Chromium) | No account, no personal data |
+| `screenshots/site-*.png` | Public website, signed out, 2026-12-23 (Playwright, Chromium) | No account, no personal data |
 | `screenshots/extension-*.png` | Extension UI in the automated browser tests (test fixtures) | Sample titles only |
-| `screenshots/desktop-library.png` | Desktop UI in the browser test harness with sample data | |
+| `screenshots/desktop-home.png` | AETHRYON for Windows 3 in the browser test harness | Sample data only |
 | `brand/` | Official brand files used by the README | See `packages/brand` |
 
-Full launch film (38 s, with sound): <https://raccourci.malvu.fr/media/film/aethryon-v35-1080.mp4>.
+Full launch film (38 s, with sound): <https://aethryon.fr/media/film/aethryon-v35-1080.mp4>.
 
 ## Still missing — no staged demos
 

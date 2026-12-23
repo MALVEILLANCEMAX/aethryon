@@ -55,8 +55,8 @@ each deployment fills in its own (the production build refuses placeholders).
 
 The launch film (`public/media/film/aethryon-v35-*.mp4`, about 17 MB) is not in the repository. The poster image is.
 To see the film locally, download it from the official site into `public/media/film/`
-([1080p](https://raccourci.malvu.fr/media/film/aethryon-v35-1080.mp4),
-[720p](https://raccourci.malvu.fr/media/film/aethryon-v35-720.mp4)).
+([1080p](https://aethryon.fr/media/film/aethryon-v35-1080.mp4),
+[720p](https://aethryon.fr/media/film/aethryon-v35-720.mp4)).
 
 ## Layout
 

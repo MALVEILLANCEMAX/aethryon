@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="https://www.icloud.com/shortcuts/e1e2eaadf6c841bd884c9dbe680675d1"><img alt="Add the Shortcut from iCloud" src="https://img.shields.io/badge/Add%20from%20iCloud-AETHRYON%203.0-D4AF7C?style=for-the-badge&labelColor=0F0F10"></a>
-  <a href="https://raccourci.malvu.fr/downloads/AETHRYON.shortcut"><img alt="Download the signed .shortcut file" src="https://img.shields.io/badge/Signed%20file-.shortcut-2A2A2E?style=for-the-badge&labelColor=0F0F10"></a>
+  <a href="https://aethryon.fr/downloads/AETHRYON.shortcut"><img alt="Download the signed .shortcut file" src="https://img.shields.io/badge/Signed%20file-.shortcut-2A2A2E?style=for-the-badge&labelColor=0F0F10"></a>
 </p>
 
 > [!NOTE]
@@ -17,15 +17,15 @@
 
 ## Install on iPhone
 
-1. Create an account on [raccourci.malvu.fr](https://raccourci.malvu.fr), then a **personal key** in *Mes jetons*.
+1. Create an account on [aethryon.fr](https://aethryon.fr), then a **personal key** in *Mes jetons*.
    The key is shown once: copy it.
 2. Open the [iCloud link](https://www.icloud.com/shortcuts/e1e2eaadf6c841bd884c9dbe680675d1) **in Safari** and tap
-   *Add Shortcut*. (Fallback: download the [signed file](https://raccourci.malvu.fr/downloads/AETHRYON.shortcut) and
+   *Add Shortcut*. (Fallback: download the [signed file](https://aethryon.fr/downloads/AETHRYON.shortcut) and
    open it with the Shortcuts app.)
 3. When Shortcuts asks *« Colle ton jeton AETHRYON »*, paste your key. It stays in the Shortcut on your device.
 
 The guided version of these steps (with a QR code to continue on the iPhone) is at
-[raccourci.malvu.fr/installer](https://raccourci.malvu.fr/installer).
+[aethryon.fr/installer](https://aethryon.fr/installer).
 
 ## Use
 

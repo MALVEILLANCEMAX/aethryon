@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/MALVEILLANCEMAX/aethryon/security/advisories/new
     about: Please report vulnerabilities privately, never in a public issue.
   - name: AETHRYON website and help
-    url: https://raccourci.malvu.fr/aide
+    url: https://aethryon.fr/aide
     about: Questions about using the service (account, quota, installation).

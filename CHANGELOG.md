@@ -8,6 +8,22 @@ All notable changes to this repository are documented here. The format follows
 
 ### Added
 
+- **AETHRYON for Windows 3.0.0-beta.1** (`apps/desktop`, `apps/setup`): conversions run on the PC with yt-dlp, FFmpeg and
+  QuickJS, without an account; new pixel-art interface shared with the installer; the home page shows conversions and
+  their history, media have their own page; SmartCut, the Premiere Pro panel and the extension install from the app;
+  updates install themselves and reopen the app. Not validated on a real Windows PC yet.
+- Every app synced from production (`8a6b213` to `0499df0`): website 3.6 ("Pixel Atelier" design, comparison, SmartCut
+  page, winter scene until 6 January, links to `aethryon.fr`), account service (migrations up to `017`), browser extension
+  **3.10.1**, Premiere Pro panel **2.1.0**, Discord bot and media API. The sources of SmartCut are not included.
+
+### Changed
+
+- The official site is now <https://aethryon.fr> and the API <https://api.aethryon.fr>: every link of the documentation
+  follows. Screenshots of the website and of the Windows app renewed.
+- Music, Cloud, the theme editor and the assistant leave the Windows app. No user data is deleted.
+
+### Earlier in this cycle
+
 - Website synced from production (`5e941c4` to `8a6b213`, `apps/web` only): a new home page around one link field
   (two dotted owl wings in the corners, the real conversion flow of AETHRYON Tools, a side panel instead of the long
   page), a pixel-art owl with eleven expressions that follow what really happens in the field (and never animate
