@@ -175,7 +175,7 @@ test("progression limitée : un changement d'état part tout de suite, la progre
   link.update(job({ state: "converting", progress: 1 }));
   for (let p = 2; p <= 40; p++) link.update(job({ state: "converting", progress: p }));
   assert.deepEqual(log.posted.map((m) => [m.etat, m.progression]), [["attente", 0], ["conversion", 0.01]], "rafale retenue");
-  await tick(90);
+  await until(() => log.posted.length > 2, 1000, "progression envoyée après la fenêtre");
   assert.deepEqual(log.posted.at(-1), { type: "transfert", id: KEY, etat: "conversion", plateforme: "youtube", format: "mp4", progression: 0.4 }, "dernière progression envoyée à la fin de la fenêtre");
   link.update(job({ state: "converting", progress: 40 }));
   assert.equal(log.posted.length, 3, "rien de nouveau : rien d'envoyé");

@@ -143,11 +143,32 @@ fn install_dir(b: &Banc) -> PathBuf {
 }
 
 /// Photographie de tout ce qui compte (fichiers + clés HKCU), pour vérifier un retour arrière à l'identique.
+/// Les dates ISO d'un JSON (« installé le », « mis à jour le »), à la seconde près, ne comptent pas : d'une photo à l'autre,
+/// une seconde peut passer. Tout le reste compte.
+fn sans_dates(v: &mut serde_json::Value) {
+    match v {
+        serde_json::Value::String(s) if s.len() == 20 && s.ends_with('Z') && s.as_bytes()[10] == b'T' => *s = "date".into(),
+        serde_json::Value::Object(m) => m.values_mut().for_each(sans_dates),
+        serde_json::Value::Array(l) => l.iter_mut().for_each(sans_dates),
+        _ => {}
+    }
+}
+
+fn empreinte_sans_dates(d: &[u8]) -> String {
+    match serde_json::from_slice::<serde_json::Value>(d) {
+        Ok(mut v) => {
+            sans_dates(&mut v);
+            sha256_hex(v.to_string().as_bytes())
+        }
+        Err(_) => sha256_hex(d),
+    }
+}
+
 fn photo(b: &Banc) -> (Vec<String>, Vec<String>, Vec<Option<String>>) {
     let mut f = b.fs.fichiers_sous("C:\\Users\\Élodie");
     f.retain(|x| !x.contains("journaux"));
     f.sort();
-    let mut contenus: Vec<Option<String>> = f.iter().map(|x| b.fs.lire(Path::new(x)).ok().map(|d| sha256_hex(&d))).collect();
+    let mut contenus: Vec<Option<String>> = f.iter().map(|x| b.fs.lire(Path::new(x)).ok().map(|d| empreinte_sans_dates(&d))).collect();
     contenus.push(hkcu(b, CLE_DESINSTALLATION, "DisplayVersion"));
     contenus.push(hkcu(b, CLE_RUN, VALEUR_RUN));
     // Les clés parentes (Software\\Microsoft\\…\\Uninstall) existent toujours sous Windows : on ne compare que les nôtres.
