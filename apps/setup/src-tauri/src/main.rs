@@ -4,14 +4,17 @@
 //   --charge <charge.zip>      charge embarquée (défaut : à côté de l'exe)
 //   --amorce <setup.exe>       AETHRYON-Setup.exe d'origine (sa copie est gardée pour Modifier et Désinstaller)
 //   --maintenance              ouvert par « Modifier » de Paramètres Windows
-//   --mettre-a-jour            lancé par AETHRYON Desktop (« Mettre à jour ») : part directement sur la mise à jour du
-//                              mode maintenance (si cette version est plus récente que celle installée)
+//   --mettre-a-jour            lancé par AETHRYON Desktop : la mise à jour part tout de suite, menée par Rust (même si
+//                              la page ne s'affiche pas), puis AETHRYON Desktop s'ouvre et le setup se ferme
 //   --desinstaller             ouvert par « Désinstaller »
+//   --attendre <pid>           AETHRYON Desktop qui se ferme : attendu (30 s au plus) avant de toucher à ses fichiers
+//   --position <x>,<y>         coin de la petite fenêtre du Desktop (pixels) : celle du setup s'ouvre au même endroit
+//   --relancer                 rouvre AETHRYON Desktop en partant, même après un échec (ancienne version)
 //   --animations-reduites      force le mode « mouvement réduit »
 // Sans fenêtre (essais, mises à jour, QuietUninstallString) :
 //   --silencieux (--installer | --reparer | --mettre-a-jour | --desinstaller) [--sans-desktop] [--sans-demarrage]
 //                [--dossier-medias <dossier>] [--supprimer-medias] [--supprimer-extension-navigateur]
-//                [--rapport <fichier.json>]
+//                [--attendre <pid>] [--relancer] [--rapport <fichier.json>]
 //   --etat <fichier.json>      écrit l'état d'ouverture (détection réelle, demande comprise) et s'arrête
 // Codes de sortie : 0 succès, 1 échec (retour arrière fait), 2 usage, 3 charge illisible.
 // NON TESTÉ SOUS WINDOWS : compilé pour x86_64-pc-windows-gnu depuis Linux, modes silencieux essayés sous Wine.
@@ -19,7 +22,9 @@
 
 mod appli;
 mod dwm;
+mod pilote;
 
+use aethryon_setup_moteur::automatique::{ouvrir_desktop, suite, Suite};
 use aethryon_setup_moteur::charge::Charge;
 use aethryon_setup_moteur::journal::Journal;
 use aethryon_setup_moteur::operations::{executer, Demande, Operation};
@@ -51,6 +56,9 @@ impl Arguments {
     }
     pub fn valeur(&self, n: &str) -> Option<String> {
         self.brut.iter().position(|x| x == n).and_then(|i| self.brut.get(i + 1)).cloned()
+    }
+    pub fn attendre(&self) -> Option<u32> {
+        self.valeur("--attendre").and_then(|v| v.parse().ok())
     }
 }
 
@@ -104,6 +112,16 @@ fn mode_silencieux(args: &Arguments) -> i32 {
     let env = environnement();
     let journal = Journal::fichier(env.fs.clone(), env.emplacements.journaux());
     journal.info(&format!("Mode silencieux : {}", args.brut.iter().skip(1).cloned().collect::<Vec<_>>().join(" ")));
+    let (code, nouvelle) = operation_silencieuse(args, &env, &journal);
+    if args.a("--relancer") && !args.a("--desinstaller") {
+        // Succès : la nouvelle version. Échec : celle d'avant, remise en place.
+        let _ = ouvrir_desktop(&env, nouvelle.as_deref(), &journal);
+    }
+    code
+}
+
+/// Code de sortie, et version d'AETHRYON Desktop posée par une mise à jour ou une réparation réussie.
+fn operation_silencieuse(args: &Arguments, env: &Environnement, journal: &Journal) -> (i32, Option<String>) {
     let rapport = args.valeur("--rapport");
     let ecrire = |v: &serde_json::Value| {
         if let Some(r) = &rapport {
@@ -111,11 +129,11 @@ fn mode_silencieux(args: &Arguments) -> i32 {
         }
     };
     if args.a("--desinstaller") {
-        let av = desinstallation::desinstaller(&env, !args.a("--supprimer-medias"), !args.a("--supprimer-extension-navigateur"), &journal, &mut |_| {});
+        let av = desinstallation::desinstaller(env, !args.a("--supprimer-medias"), !args.a("--supprimer-extension-navigateur"), journal, &mut |_| {});
         ecrire(&serde_json::to_value(&av).unwrap_or_default());
-        return if av.succes { 0 } else { 1 };
+        return (if av.succes { 0 } else { 1 }, None);
     }
-    let operation = if args.a("--reparer") {
+    let mut operation = if args.a("--reparer") {
         Operation::Reparer
     } else if args.a("--mettre-a-jour") {
         Operation::MettreAJour
@@ -123,17 +141,28 @@ fn mode_silencieux(args: &Arguments) -> i32 {
         Operation::Installer
     } else {
         journal.erreur("Mode silencieux sans opération (--installer, --reparer, --mettre-a-jour ou --desinstaller).");
-        return 2;
+        return (2, None);
     };
     let (c, _) = match charger(args) {
         Ok(x) => x,
         Err(e) => {
             journal.erreur(&e);
             ecrire(&serde_json::json!({ "erreur": e }));
-            return 3;
+            return (3, None);
         }
     };
-    let etat = session::etat_initial(&env, &c, "normal", None, None);
+    if operation == Operation::MettreAJour {
+        match suite(env, &c.manifeste.version) {
+            Suite::Accueil => {}
+            Suite::Faire(o) => operation = o,
+            Suite::Rouvrir => {
+                journal.info("Version en place plus récente que ce setup : rien n'est remplacé.");
+                ecrire(&serde_json::json!({ "succes": true, "rienAFaire": true }));
+                return (0, None);
+            }
+        }
+    }
+    let etat = session::etat_initial(env, &c, "normal", None, None);
     let mut options: Options = etat.options;
     if args.a("--sans-desktop") {
         options.desktop = false;
@@ -144,12 +173,9 @@ fn mode_silencieux(args: &Arguments) -> i32 {
     if let Some(d) = args.valeur("--dossier-medias") {
         options.dossier_medias = d;
     }
-    let demande = Demande { operation, options, amorce: args.valeur("--amorce").map(PathBuf::from), annuler: Arc::new(AtomicBool::new(false)) };
-    let av = executer(&env, &c, &demande, &journal, &mut |_| {});
+    let demande = Demande { operation, options, amorce: args.valeur("--amorce").map(PathBuf::from), attendre: args.attendre(), annuler: Arc::new(AtomicBool::new(false)) };
+    let av = executer(env, &c, &demande, journal, &mut |_| {});
     ecrire(&serde_json::to_value(&av).unwrap_or_default());
-    if av.succes {
-        0
-    } else {
-        1
-    }
+    let nouvelle = av.resultat.and_then(|r| r.version_desktop).filter(|_| operation != Operation::Installer);
+    (if av.succes { 0 } else { 1 }, nouvelle)
 }

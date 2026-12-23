@@ -1,0 +1,26 @@
+/* La petite fenêtre à la chouette (Petite.tsx) : le décor prend ce que le texte laisse. */
+.petite { position: relative; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); height: 100%; overflow: hidden; --branche: calc(27 * var(--u)); }
+.petite-ciel { position: relative; overflow: hidden; }
+/* Posé sur le bas : le sol et la branche tombent au même point, quelle que soit la hauteur. */
+.petite-ciel .scene-toile { top: auto; bottom: 0; }
+.petite-perchoir { position: absolute; left: 50%; bottom: calc(var(--branche) - var(--i)); translate: -50%; transition: translate .3s steps(5, end); }
+.petite-perchoir[data-vole] { translate: -50% calc(-6 * var(--u)); }
+.petite-barre { position: absolute; z-index: 2; inset: 0 0 auto; display: flex; align-items: center; justify-content: space-between; height: 40px; padding-left: 16px; }
+.petite-barre .fen button { width: 40px; }
+.petite-corps { display: grid; justify-items: center; align-content: start; gap: 14px; min-height: 164px; padding: 2px 20px 20px; text-align: center; }
+.petite-corps > h1 { font-weight: 400; }
+.petite-detail { min-height: 20px; max-width: 38ch; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.petite-lignes { display: grid; gap: 2px; width: 100%; font-weight: 500; text-align: left; }
+.petite-ligne { display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 0 2px; }
+.petite-ligne > .px { flex: none; color: var(--c-texte-3); }
+.petite-ligne > :nth-child(2) { flex: 1; min-width: 0; }
+button.petite-ligne:hover { color: var(--c-or-texte); }
+button.petite-ligne:hover > .px { color: inherit; }
+.petite-boutons { display: grid; grid-auto-flow: column; justify-content: center; gap: 6px; }
+.petite-boutons--pile { grid-auto-flow: row; justify-content: stretch; width: 100%; }
+.petite-liens { display: flex; justify-content: center; gap: 20px; }
+.lien { padding: 4px 0; font-weight: 500; font-size: 13px; color: var(--c-texte-2); text-decoration: underline dotted; text-underline-offset: 4px; }
+.lien:hover { color: var(--c-texte); }
+/* Un dialogue par-dessus : la fenêtre est étroite. */
+[data-petite] .voile { padding: 16px; }
+[data-petite] .dialogue { --dp: 16px; padding: 20px 16px var(--bas, var(--dp)); }

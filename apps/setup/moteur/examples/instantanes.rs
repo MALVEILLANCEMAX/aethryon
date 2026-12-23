@@ -1,6 +1,6 @@
 //! Produit, avec le VRAI moteur sur un système FACTICE, les données que la maquette de l'API Tauri rejoue pour les
 //! captures Playwright : états d'ouverture (installation, Premiere introuvable, maintenance, mise à jour) et suites
-//! d'avancements réels (installation, échec avec retour arrière, désinstallation).
+//! d'avancements réels (installation, mise à jour, échecs avec retour arrière, désinstallation).
 //!
 //!   cargo run -p aethryon-setup-moteur --example instantanes -- <dossier de sortie>
 
@@ -53,7 +53,8 @@ fn fc(source: &str, nom: &str, d: &[u8]) -> FichierCharge {
 
 fn charge(version: &str, ext: &str, desk: &str) -> Charge {
     let z = zxp(ext);
-    let exe = vec![0x4Du8; 12_400_000];
+    let mut exe = vec![0x4Du8; 12_400_000];
+    exe[2..2 + desk.len()].copy_from_slice(desk.as_bytes()); // un exe par version : un fichier identique n'est pas recopié
     let dll = vec![0x5Au8; 160_000];
     let mut signature = std::collections::BTreeMap::new();
     signature.insert("algorithme".into(), "rsa-sha1".into());
@@ -72,7 +73,7 @@ fn charge(version: &str, ext: &str, desk: &str) -> Charge {
     Charge::ouvrir(charge::construire(&m, &[("extension/fr.aethryon.premiere.zxp", &z), ("desktop/aethryon-desktop.exe", &exe), ("desktop/WebView2Loader.dll", &dll)])).unwrap()
 }
 
-const AMORCE: &str = "C:\\Users\\Élodie\\Downloads\\AETHRYON-Setup-2.0.0-beta.2.exe";
+const AMORCE: &str = "C:\\Users\\Élodie\\Downloads\\AETHRYON-Setup-3.0.0-beta.1.exe";
 
 fn pc(premiere: bool) -> Banc {
     let b = Banc::nouveau();
@@ -89,7 +90,7 @@ fn pc(premiere: bool) -> Banc {
 }
 
 fn demande(b: &Banc, op: Operation) -> Demande {
-    Demande { operation: op, options: Options::par_defaut(&b.env), amorce: Some(PathBuf::from(AMORCE)), annuler: Arc::new(AtomicBool::new(false)) }
+    Demande { operation: op, options: Options::par_defaut(&b.env), amorce: Some(PathBuf::from(AMORCE)), attendre: None, annuler: Arc::new(AtomicBool::new(false)) }
 }
 
 /// Les chemins du système factice mêlent `\` et `/` sous Linux : on les remet au format Windows.
@@ -101,7 +102,7 @@ fn ecrire(dossier: &Path, nom: &str, v: &impl serde::Serialize) {
 fn main() {
     let sortie = PathBuf::from(std::env::args().nth(1).expect("dossier de sortie"));
     std::fs::create_dir_all(&sortie).unwrap();
-    let c = charge("2.0.0-beta.2", "2.0.0", "1.0.0-beta.3");
+    let c = charge("3.0.0-beta.1", "2.1.0", "3.0.0-beta.1");
 
     let b = pc(true);
     ecrire(&sortie, "etat-installation.json", &etat_initial(&b.env, &c, "normal", None, None));
@@ -112,12 +113,32 @@ fn main() {
     assert!(av.succes);
     ecrire(&sortie, "installation.json", &vus);
     ecrire(&sortie, "etat-maintenance.json", &etat_initial(&b.env, &c, "maintenance", None, None));
-    let c2 = charge("2.0.0-beta.3", "2.1.0", "1.0.0-beta.4");
+
+    // « Installer le panneau » (AETHRYON Desktop) : `--mettre-a-jour` à version égale, le setup répare sans rien demander.
+    b.fs.supprimer_arbre(&b.env.emplacements.dossier_extension()).unwrap();
+    ecrire(&sortie, "etat-reparation.json", &etat_initial(&b.env, &c, "mettreAJour", None, None));
+    let mut vus = vec![];
+    assert!(executer(&b.env, &c, &demande(&b, Operation::Reparer), &Journal::memoire(), &mut |a| vus.push(a.clone())).succes);
+    ecrire(&sortie, "reparation.json", &vus);
+
+    let c2 = charge("3.0.0-beta.2", "2.2.0", "3.0.0-beta.2");
     ecrire(&sortie, "etat-mise-a-jour.json", &etat_initial(&b.env, &c2, "maintenance", None, None));
 
-    b.fs.poser("C:\\Users\\Élodie\\Videos\\AETHRYON\\coucher-de-soleil.mp4", &vec![0u8; 48_000_000]);
-    b.fs.poser("C:\\Users\\Élodie\\Videos\\AETHRYON\\interview.mov", &vec![0u8; 1_320_000_000]);
-    let (n, t) = aethryon_setup_moteur::desinstallation::inventaire_medias(b.fs.as_ref(), Path::new("C:\\Users\\Élodie\\Videos\\AETHRYON"));
+    // `--mettre-a-jour` : menée par le setup, d'abord en échec (tout est remis comme avant), puis réussie.
+    ecrire(&sortie, "etat-maj-directe.json", &etat_initial(&b.env, &c2, "mettreAJour", None, None));
+    let mettre_a_jour = |nom: &str, panne: Option<&str>| {
+        *b.fs.panne.lock().unwrap() = panne.map(str::to_string);
+        let mut vus = vec![];
+        let av = executer(&b.env, &c2, &demande(&b, Operation::MettreAJour), &Journal::memoire(), &mut |a| vus.push(a.clone()));
+        assert_eq!(av.succes, panne.is_none());
+        ecrire(&sortie, nom, &vus);
+    };
+    mettre_a_jour("echec-mise-a-jour.json", Some("aethryon-desktop.exe.nouveau"));
+    mettre_a_jour("mise-a-jour.json", None);
+
+    b.fs.poser("C:\\Users\\Élodie\\Downloads\\AETHRYON\\coucher-de-soleil.mp4", &vec![0u8; 48_000_000]);
+    b.fs.poser("C:\\Users\\Élodie\\Downloads\\AETHRYON\\interview.mov", &vec![0u8; 1_320_000_000]);
+    let (n, t) = aethryon_setup_moteur::desinstallation::inventaire_medias(b.fs.as_ref(), Path::new("C:\\Users\\Élodie\\Downloads\\AETHRYON"));
     ecrire(&sortie, "medias.json", &(n, t));
     let mut vus = vec![];
     desinstaller(&b.env, true, true, &Journal::memoire(), &mut |a| vus.push(a.clone()));

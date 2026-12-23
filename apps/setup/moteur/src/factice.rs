@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::Duration;
 
 fn cle_chemin(p: &Path) -> String {
     let s = p.to_string_lossy().replace('/', "\\");
@@ -31,6 +32,11 @@ pub struct FsFactice {
     noeuds: Mutex<BTreeMap<String, (String, Noeud)>>,
     /// Une écriture, un renommage ou une suppression dont le chemin contient ce texte échoue.
     pub panne: Mutex<Option<String>>,
+    /// Fichiers en cours d'utilisation (exe lancé, chemin contenant ce texte) : comme sous Windows, ils ne se suppriment
+    /// pas, mais se renomment.
+    pub utilise: Mutex<Option<String>>,
+    /// Fichier tenu sans partage par un autre programme (chemin qui FINIT par ce texte) : ni lu, ni renommé, ni supprimé.
+    pub verrouille: Mutex<Option<String>>,
     pub ecritures: Mutex<u64>,
 }
 
@@ -45,6 +51,19 @@ impl FsFactice {
             }
         }
         Ok(())
+    }
+    fn verifier_verrou(&self, cle: &str) -> io::Result<()> {
+        match self.verrouille.lock().unwrap().as_ref() {
+            Some(fin) if cle.ends_with(&fin.to_lowercase()) => Err(io::Error::new(io::ErrorKind::PermissionDenied, "fichier verrouillé")),
+            _ => Ok(()),
+        }
+    }
+    fn verifier_utilise(&self, cle: &str) -> io::Result<()> {
+        self.verifier_verrou(cle)?;
+        match self.utilise.lock().unwrap().as_ref() {
+            Some(motif) if cle.contains(&motif.to_lowercase()) => Err(io::Error::new(io::ErrorKind::PermissionDenied, "fichier utilisé")),
+            _ => Ok(()),
+        }
     }
     pub fn poser(&self, p: impl AsRef<Path>, contenu: &[u8]) {
         let p = p.as_ref();
@@ -75,6 +94,7 @@ impl FsFactice {
 
 impl Fs for FsFactice {
     fn lire(&self, p: &Path) -> io::Result<Vec<u8>> {
+        self.verifier_verrou(&cle_chemin(p))?;
         match self.noeuds.lock().unwrap().get(&cle_chemin(p)) {
             Some((_, Noeud::Fichier(d))) => Ok(d.clone()),
             Some(_) => Err(io::Error::other("pas un fichier")),
@@ -132,6 +152,7 @@ impl Fs for FsFactice {
     fn supprimer_fichier(&self, p: &Path) -> io::Result<()> {
         self.verifier_panne(p)?;
         let k = cle_chemin(p);
+        self.verifier_utilise(&k)?;
         let mut n = self.noeuds.lock().unwrap();
         match n.get(&k) {
             Some((_, Noeud::Fichier(_) | Noeud::Lien)) => {
@@ -148,6 +169,7 @@ impl Fs for FsFactice {
         let prefixe = k.clone() + "\\";
         let mut n = self.noeuds.lock().unwrap();
         let a_retirer: Vec<String> = n.keys().filter(|x| **x == k || x.starts_with(&prefixe)).cloned().collect();
+        a_retirer.iter().try_for_each(|x| self.verifier_utilise(x))?;
         for x in a_retirer {
             n.remove(&x);
         }
@@ -158,6 +180,8 @@ impl Fs for FsFactice {
         self.verifier_panne(vers)?;
         let kd = cle_chemin(de);
         let kv = cle_chemin(vers);
+        self.verifier_verrou(&kd)?;
+        self.verifier_verrou(&kv)?;
         let mut n = self.noeuds.lock().unwrap();
         if !n.contains_key(&kd) {
             return Err(io::Error::new(io::ErrorKind::NotFound, format!("introuvable : {}", de.display())));
@@ -287,6 +311,9 @@ pub struct SystemeFactice {
     pub versions: Mutex<BTreeMap<String, String>>,
     pub processus: Mutex<BTreeSet<String>>,
     pub fermes: Mutex<Vec<String>>,
+    /// `attendre_fin` : numéros attendus, et nombre d'appels avant que l'exe se ferme.
+    pub attendus: Mutex<Vec<u32>>,
+    pub se_ferme_apres: Mutex<usize>,
     pub lances: Mutex<Vec<(String, Vec<String>)>>,
     pub raccourcis: Mutex<Vec<(String, String, String)>>,
     pub espace: Mutex<Option<u64>>,
@@ -313,6 +340,26 @@ impl Systeme for SystemeFactice {
             self.fermes.lock().unwrap().push(nom_exe.to_string());
         }
         present as usize
+    }
+    fn fermer_dans(&self, dossier: &Path) -> usize {
+        self.fermes.lock().unwrap().push(format!("{}\\*", dossier.display()));
+        0
+    }
+    fn attendre_fin(&self, nom_exe: &str, pid: u32, _max: Duration) -> bool {
+        self.attendus.lock().unwrap().push(pid);
+        let mut reste = self.se_ferme_apres.lock().unwrap();
+        if *reste > 0 {
+            *reste -= 1;
+            return false;
+        }
+        self.processus.lock().unwrap().remove(&nom_exe.to_lowercase());
+        true
+    }
+    fn desktop_ouvert(&self) -> Option<u32> {
+        self.processus_present(crate::detection::DESKTOP_EXE).then_some(1)
+    }
+    fn fenetre_visible(&self, nom_exe: &str) -> bool {
+        self.processus_present(nom_exe)
     }
     fn creer_raccourci(&self, lnk: &Path, cible: &Path, arguments: &str, _description: &str) -> Result<(), String> {
         if let Some(fs) = &self.fs {
@@ -348,12 +395,12 @@ impl Banc {
         let emplacements = Emplacements {
             local: u.join("AppData\\Local"),
             itinerant: u.join("AppData\\Roaming"),
-            videos: u.join("Videos"),
+            telechargements: u.join("Downloads"),
             menu_demarrer: u.join("AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs"),
             programmes: vec![PathBuf::from("C:\\Program Files")],
             programmes_communs: vec![PathBuf::from("C:\\Program Files\\Common Files")],
         };
-        for d in [&emplacements.local, &emplacements.itinerant, &emplacements.videos, &emplacements.menu_demarrer] {
+        for d in [&emplacements.local, &emplacements.itinerant, &emplacements.telechargements, &emplacements.menu_demarrer] {
             fs.creer_dossiers(d).unwrap();
         }
         fs.creer_dossiers(Path::new("C:\\Program Files")).unwrap();

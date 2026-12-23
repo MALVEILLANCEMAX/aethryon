@@ -1,7 +1,6 @@
 # AETHRYON Index — moteur du scanner de médias locaux
 
-*Branche `feat/index` (2026-10-25). Moteur seulement : l'écran du scanner est à faire par l'agent d'interface, à partir
-de ce document, de `src/lib/index-medias.ts` et de la maquette `e2e/maquette-tauri.js`. Rien n'est publié.*
+*« Chercher sur le PC » dans Médias. L'écran : `src/medias/`.*
 
 AETHRYON Index trouve les vidéos, audios et images d'un dossier, d'un ou plusieurs disques, ou de tous les disques
 disponibles, les garde dans un index local persistant (SQLite) et les rend cherchables instantanément, dans l'esprit
@@ -214,7 +213,7 @@ Sous Windows, le débit dépend du disque (HDD, SSD, réseau) et du cache du sys
 ## 6. Limites connues
 
 - Le vrai Windows (NTFS réel, disques amovibles, Everything réel, priorité d'arrière-plan, WebView2 pour les vidéos) est
-  **NON DÉMONTRÉ** : procédure dans `TESTS-MANUELS.md` §H (essais 64 à 82).
+  **NON DÉMONTRÉ** : points « Médias » de `TESTS-MANUELS.md`.
 - Volumes montés dans un dossier (sans lettre) : non énumérés (choisir le dossier comme cible). Deux disques clonés
   avec le même numéro de série : vus comme un seul volume.
 - FAT32, exFAT, réseau : pas d'identifiant de fichier stable → un renommage y est vu comme suppression + ajout, et les

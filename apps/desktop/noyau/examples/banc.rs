@@ -20,7 +20,7 @@
 use aethryon_noyau::bibliotheque::{AnalyseWeb, Media, TypeMedia};
 use aethryon_noyau::chemins::Emplacements;
 use aethryon_noyau::config::{self, Config};
-use aethryon_noyau::plateforme::{CreativeCloud, Plateforme, SortieProcessus};
+use aethryon_noyau::plateforme::Plateforme;
 use aethryon_noyau::service::{Notifieur, ResultatEnvoi, Service};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -62,15 +62,8 @@ impl Plateforme for Banc {
     fn version_fichier(&self, _exe: &Path) -> Option<String> {
         None
     }
-    fn creative_cloud(&self) -> CreativeCloud {
-        CreativeCloud::default()
-    }
     fn processus_present(&self, _nom_exe: &str) -> Option<bool> {
         None
-    }
-    fn executer(&self, exe: &Path, args: &[String], _delai: Duration) -> Result<SortieProcessus, String> {
-        self.noter(format!("EXEC {} {}", exe.display(), args.join(" ")));
-        Err("Banc : aucun programme lancé.".into())
     }
     fn ouvrir(&self, chemin: &Path) -> Result<(), String> {
         self.noter(format!("OUVRIR {}", chemin.display()));
@@ -95,19 +88,20 @@ impl Plateforme for Banc {
         self.registre.lock().unwrap().remove(&(c.to_lowercase(), v.to_lowercase()));
         Ok(())
     }
-    fn reg_supprimer_cle(&self, c: &str) -> Result<(), String> {
-        let p = c.to_lowercase();
-        self.registre.lock().unwrap().retain(|(k, _), _| *k != p);
-        Ok(())
-    }
     fn espace_libre(&self, _chemin: &Path) -> Option<u64> {
         None
     }
     fn dossier_telechargements(&self) -> Option<PathBuf> {
         Some(self.maison.join("Downloads"))
     }
-    fn terminer_autres_instances(&self) -> usize {
-        0
+    fn dossier_videos(&self) -> Option<PathBuf> {
+        Some(self.maison.join("Videos"))
+    }
+    fn dossier_bureau(&self) -> Option<PathBuf> {
+        Some(self.maison.join("Desktop"))
+    }
+    fn presse_papiers(&self) -> Result<String, String> {
+        Ok(String::new())
     }
 }
 

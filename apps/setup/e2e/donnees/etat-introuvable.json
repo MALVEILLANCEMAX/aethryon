@@ -1,24 +1,28 @@
 {
   "mode": "installation",
   "demande": "normal",
+  "automatique": false,
+  "operation": null,
+  "avancement": null,
   "actions": [],
   "charge": {
-    "version": "2.0.0-beta.2",
-    "versionDesktop": "1.0.0-beta.3",
-    "versionExtension": "2.0.0",
+    "version": "3.0.0-beta.1",
+    "versionDesktop": "3.0.0-beta.1",
+    "versionExtension": "2.1.0",
     "extensionRemplacant": false,
     "tailleDesktop": 12560000,
-    "tailleExtension": 3868,
+    "tailleExtension": 3870,
     "intervallePremiere": "[25.0,99.9]",
     "signature": {
       "algorithme": "rsa-sha1",
       "horodatage": "RFC 3161, autorité locale"
-    }
+    },
+    "versionNavigateur": null
   },
   "options": {
     "extension": true,
     "desktop": true,
-    "dossierMedias": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+    "dossierMedias": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
     "surveillance": true,
     "demarrageAuto": true,
     "notifications": "importantes"

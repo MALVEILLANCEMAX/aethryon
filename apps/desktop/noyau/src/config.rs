@@ -252,24 +252,7 @@ pub fn enregistrer_prive(emp: &Emplacements, p: &Prive) -> std::io::Result<()> {
 
 /// Vrai si on peut écrire dans le dossier (fichier témoin créé puis retiré). Message clair sinon.
 pub fn tester_ecriture(dossier: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(dossier).map_err(|e| message_ecriture(dossier, &e))?;
-    let temoin = dossier.join(format!(".aethryon-temoin-{}.tmp", std::process::id()));
-    std::fs::write(&temoin, b"AETHRYON").map_err(|e| message_ecriture(dossier, &e))?;
-    let _ = std::fs::remove_file(&temoin);
-    Ok(())
-}
-
-fn message_ecriture(dossier: &Path, e: &std::io::Error) -> String {
-    if e.kind() == std::io::ErrorKind::PermissionDenied {
-        format!(
-            "Windows refuse l'écriture dans « {} ». Si l'« Accès contrôlé aux dossiers » de Microsoft Defender est actif, \
-             autorisez AETHRYON Desktop (Sécurité Windows › Protection contre les virus et menaces › Gérer la protection \
-             contre les ransomware › Autoriser une application), ou choisissez un autre dossier.",
-            dossier.display()
-        )
-    } else {
-        format!("Impossible d'écrire dans « {} » ({}).", dossier.display(), e.kind())
-    }
+    crate::dossier::eprouver(dossier).map_err(|e| crate::dossier::expliquer(dossier, &e))
 }
 
 /// Égide : couleur `#RRGGBB` → [r, g, b] (fond natif de la fenêtre, commande `fenetre_fond`) ; tout le reste est refusé.

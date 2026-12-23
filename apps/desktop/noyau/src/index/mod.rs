@@ -32,7 +32,7 @@ use self::base::{AAnalyserIndex, Base, Bilan, Ecriture, Page, Requete, Source, T
 use self::everything::EtatEverything;
 use self::parcours::{Compteurs, FichierVu, ListeDossier, Message, Options, RacineParcours};
 use self::reglages::{Cible, Exclusions, GenreCible, ModeEverything, Reglages};
-use self::volumes::{IdentVolume, SourceVolumes, Volume};
+use self::volumes::{SourceVolumes, Volume};
 use crate::bibliotheque::{AnalyseWeb, Media, TypeMedia};
 use crate::{horloge, journal, noms};
 use serde::{Deserialize, Serialize};
@@ -1548,9 +1548,4 @@ fn espace_libre(d: &Path) -> Option<u64> {
         let mut s: libc::statvfs = unsafe { std::mem::zeroed() };
         (unsafe { libc::statvfs(c.as_ptr(), &mut s) } == 0).then(|| s.f_bavail as u64 * s.f_frsize as u64)
     }
-}
-
-/// Utilisé par les essais : identité de volume d'un chemin, sans énumération.
-pub fn ident_pour(chemin: &Path) -> IdentVolume {
-    volumes::volume_de(chemin, &[])
 }

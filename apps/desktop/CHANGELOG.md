@@ -3,6 +3,60 @@
 Chaque section « ## <version> — AAAA-MM-JJ » donne les notes de l'annonce de mise à jour
 (`downloads/desktop/latest.json`, écrite par `web/scripts/latest-desktop.py`).
 
+## 3.0.0-beta.1 — 2026-12-23
+
+- Tes conversions se font sur ton PC : aucun compte, aucune limite, rien ne passe par le serveur.
+- L'erreur « Dossier des médias inaccessible » est réglée : tes fichiers arrivent dans Téléchargements › AETHRYON, et un dossier bloqué par Windows est signalé avant.
+- Tout nouveau design, dessiné en pixels, comme le site. L'accueil montre tes conversions et leur historique ; tes médias ont leur page.
+- Applis : SmartCut, le panneau Premiere Pro et l'extension s'installent d'un clic, sans quitter AETHRYON.
+- Ton profil : un nom, et une photo de ton PC ou l'un des 8 portraits de chouette.
+- Mises à jour toutes seules : au démarrage, une petite fenêtre cherche, télécharge et installe, puis AETHRYON se rouvre.
+- Une icône prévient quand une version sort pendant que tu travailles. Un clic, et AETHRYON se rouvre à jour.
+- La neige tombe jusqu'au 6 janvier, puis s'arrête toute seule. Elle se coupe dans Réglages.
+
+## 1.5.0-beta.5 — 2026-12-23
+
+- Corrigé : « Dossier des médias inaccessible (introuvable) ». Si ton dossier ne répond plus, le fichier est enregistré dans Téléchargements › AETHRYON au lieu d'être perdu.
+- La vraie cause est écrite en clair : disque débranché, ou écriture bloquée par Windows.
+- Nouveau bouton « Choisir un dossier » sur le transfert concerné.
+- Si aucun dossier ne marche, tu le sais tout de suite, avant la conversion.
+- Tes réglages, ton index et tes dossiers de médias sont gardés.
+
+## 1.5.0-beta.4 — 2026-11-23
+
+- Panneau AETHRYON pour Premiere Pro 2.1 : nouvelle apparence, aux couleurs du site, avec la même flèche de retour partout.
+- Fin d'import plus claire : la carte dit « Importé » et ouvre le Moniteur source en un clic.
+- Le Desktop lui-même ne change pas ; tes réglages, ton index et tes dossiers de médias sont gardés.
+
+## 1.5.0-beta.3 — 2026-11-20
+
+- SmartCut, dans Intégrations : la carte décrit la version actuelle, qui supprime les silences de ta séquence Premiere Pro. Plus de VALORANT ni de Riot Games.
+- Si tu viens de raccourci.malvu.fr : AETHRYON est maintenant sur https://aethryon.fr, et cette mise à jour règle tout toute seule (Desktop, panneau Premiere Pro, extension du navigateur).
+- Tes réglages, ton index et tes dossiers de médias sont gardés.
+
+## 1.5.0-beta.2 — 2026-11-17
+
+- raccourci.malvu.fr, c'est fini : AETHRYON a déménagé sur https://aethryon.fr.
+- Cette mise à jour installe tout toute seule : AETHRYON Desktop, le panneau Premiere Pro et l'extension du navigateur, déjà réglés sur la nouvelle adresse.
+- Tes réglages, ton index et tes dossiers de médias sont gardés. Rien d'autre ne change.
+
+## 1.5.0-beta.1 — 2026-11-04
+
+- AETHRYON SmartCut (bêta), le montage automatique pour Premiere Pro, s'installe depuis Intégrations : panneau et moteur, sans droits d'administrateur.
+- Installer, Mettre à jour, Réparer, Désinstaller : SmartCut montre son état réel sur ce PC et l'action utile.
+- Chaque étape est réelle : téléchargement (octets reçus), vérification de chaque fichier, installation, essai du moteur ; Annuler pendant le téléchargement.
+- Rien n'est installé si le paquet diffère de celui publié ; une installation coupée est défaite au démarrage suivant.
+- Ferme Premiere Pro pour installer ou désinstaller SmartCut ; son cache et ses réglages restent, sauf si tu demandes de les supprimer.
+- Toutes les fonctions restent ; six thèmes et « Réduire les animations » respectés.
+
+## 1.4.0-beta.1 — 2026-10-29
+
+- La chouette d'AETHRYON en pixel art, comme sur le site : elle vit sur l'Accueil et dans la barre latérale, et ses émotions disent ce qui se passe vraiment (lien reconnu, conversion, fichier prêt, erreur) ; elle s'endort quand tout est calme.
+- Nouvel Accueil « les ailes », comme le site : le champ au centre, l'action dans une pilule dorée, MP4 ou MP3, et deux ailes de chouette en points.
+- La capsule de conversion sort du champ et suit ta conversion étape par étape : attente, conversion sur le serveur, réception du fichier (octets et débit réels), prêt ; Pause, Reprendre et Annuler dans son détail.
+- Icônes plus pleines et plus lisibles ; les tuiles des produits du site dans Intégrations.
+- Toutes les fonctions restent : bibliothèque et AETHRYON Index, Musique, Cloud, Premiere Pro, mises à jour en un clic, six thèmes ; « Réduire les animations » est respecté partout.
+
 ## 1.3.0-beta.1 — 2026-10-26
 
 - Nouvelle apparence « Égide », commune au site et à l'extension : la navigation à gauche, la conversion au centre et « Le fil » de tes transferts à droite (masquable), titres en Marcellus, icônes redessinées.

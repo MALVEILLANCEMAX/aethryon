@@ -10,6 +10,7 @@ import type { AAnalyser } from "../lib/types";
 const L = 480;
 const H = 270;
 const DELAI = 15000;
+const FOND = "#101113";
 
 function dessiner(source: CanvasImageSource, sl: number, sh: number): string | null {
   const c = document.createElement("canvas");
@@ -17,7 +18,7 @@ function dessiner(source: CanvasImageSource, sl: number, sh: number): string | n
   c.height = H;
   const x = c.getContext("2d");
   if (!x || !sl || !sh) return null;
-  x.fillStyle = "#0f0f10";
+  x.fillStyle = FOND;
   x.fillRect(0, 0, L, H);
   const e = Math.min(L / sl, H / sh);
   const l = sl * e;
@@ -31,42 +32,36 @@ function dessiner(source: CanvasImageSource, sl: number, sh: number): string | n
   }
 }
 
-/** Forme d'onde calculée sur le fichier (pics par colonne), dessinée en or sur obsidienne, 480 × 270. */
+/** Forme d'onde du fichier, en pixels : une colonne par tranche de son, des carrés de 6 px de part et d'autre du milieu. */
 async function ondes(src: string): Promise<{ duree: number; jpeg: string | null } | null> {
   const r = await fetch(src);
   const octets = await r.arrayBuffer();
   if (octets.byteLength > 80 * 1024 * 1024) return null;
-  const ctxAudio = new OfflineAudioContext(1, 1, 44100);
-  const tampon = await ctxAudio.decodeAudioData(octets);
+  const tampon = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(octets);
   const donnees = tampon.getChannelData(0);
   const c = document.createElement("canvas");
   c.width = L;
   c.height = H;
   const x = c.getContext("2d");
   if (!x) return { duree: tampon.duration, jpeg: null };
-  x.fillStyle = "#0f0f10";
+  x.fillStyle = FOND;
   x.fillRect(0, 0, L, H);
-  const colonnes = 132;
-  const pas = Math.max(1, Math.floor(donnees.length / colonnes));
-  const pics: number[] = [];
-  for (let i = 0; i < colonnes; i++) {
+  const POINT = 6, PAS = 12, colonnes = 34, haut = 13;
+  const tranche = Math.max(1, Math.floor(donnees.length / colonnes));
+  const pics = Array.from({ length: colonnes }, (_, i) => {
     let p = 0;
-    for (let j = i * pas; j < Math.min(donnees.length, (i + 1) * pas); j += 16) p = Math.max(p, Math.abs(donnees[j]));
-    pics.push(p);
-  }
-  const max = Math.max(0.0001, ...pics);
-  const g = x.createLinearGradient(0, H * 0.3, 0, H * 0.7);
-  g.addColorStop(0, "#e3cda6");
-  g.addColorStop(0.5, "#d4af7c");
-  g.addColorStop(1, "#e3cda6");
-  x.fillStyle = g;
-  const l0 = L * 0.08;
-  const lc = (L * 0.84) / colonnes;
-  pics.forEach((p, i) => {
-    const h = Math.max(1.5, (p / max) * H * 0.2);
-    x.fillRect(l0 + i * lc, H / 2 - h, Math.max(1, lc * 0.62), h * 2);
+    for (let j = i * tranche; j < Math.min(donnees.length, (i + 1) * tranche); j += 16) p = Math.max(p, Math.abs(donnees[j]!));
+    return p;
   });
-  return { duree: tampon.duration, jpeg: c.toDataURL("image/jpeg", 0.85) };
+  const max = Math.max(0.0001, ...pics), x0 = (L - colonnes * PAS + (PAS - POINT)) / 2, y0 = H / 2 - POINT / 2;
+  pics.forEach((p, i) => {
+    const n = Math.round((p / max) * haut);
+    for (let k = -n; k <= n; k++) {
+      x.fillStyle = Math.abs(k) > haut * 0.6 ? "#f0d9ae" : "#c9a15a";
+      x.fillRect(x0 + i * PAS, y0 + k * (POINT + 2), POINT, POINT);
+    }
+  });
+  return { duree: tampon.duration, jpeg: c.toDataURL("image/jpeg", 0.9) };
 }
 
 /** Analyse un média par le WebView2 (élément vidéo ou audio + canvas) : durée, définition, miniature JPEG. Réutilisée

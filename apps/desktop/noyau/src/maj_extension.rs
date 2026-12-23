@@ -24,8 +24,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 /// Adresse de l'annonce, figée (production).
-pub const URL_ANNONCE: &str = "https://raccourci.malvu.fr/downloads/extension/latest.json";
-const BASE: &str = "https://raccourci.malvu.fr/downloads/extension/";
+pub const URL_ANNONCE: &str = "https://aethryon.fr/downloads/extension/latest.json";
+const BASE: &str = "https://aethryon.fr/downloads/extension/";
 
 /// D'où viennent l'annonce et l'archive, et quel identifiant est exigé.
 #[derive(Clone, Debug)]

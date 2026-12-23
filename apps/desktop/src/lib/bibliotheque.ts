@@ -1,9 +1,8 @@
-// Logique de la bibliothèque (pure, testée) : état affiché d'un média, recherche, filtres, tri, décomptes.
-import type { ImportFait, Instantane, Media, Transfert, TypeMedia } from "./types";
+// Logique de la bibliothèque (pure, testée) : recherche, filtres, tri, décomptes, sélection.
+import type { Media, Transfert, TypeMedia } from "./types";
 
 export type Filtre = "tout" | TypeMedia;
 export type Tri = "ajout" | "nom" | "taille" | "duree";
-export type EtatAffiche = "available" | "running" | "imported" | "missing" | "error";
 
 export const TRIS: { id: Tri; libelle: string }[] = [
   { id: "ajout", libelle: "Ajout récent" },
@@ -11,14 +10,6 @@ export const TRIS: { id: Tri; libelle: string }[] = [
   { id: "taille", libelle: "Taille" },
   { id: "duree", libelle: "Durée" },
 ];
-
-/** État affiché : « Importé » vient de `etat/imports.json` (panneau), jamais de l'index (contrat §3). */
-export function etatAffiche(m: Media, imports: Record<string, ImportFait[]>): EtatAffiche {
-  if (m.etat === "en-cours") return "running";
-  if (m.etat === "introuvable") return "missing";
-  if (m.etat === "erreur") return "error";
-  return (imports[m.id]?.length ?? 0) > 0 ? "imported" : "available";
-}
 
 /** Recherche sans accents ni casse, sur le nom, l'extension et le titre d'origine. */
 export function sansAccents(t: string): string {
@@ -35,13 +26,6 @@ export function cleRecherche(m: Media): string {
   if (CLES.size > 200_000) CLES.clear();
   CLES.set(m.id, { source, cle });
   return cle;
-}
-
-export function correspond(m: Media, requete: string): boolean {
-  const q = sansAccents(requete.trim());
-  if (!q) return true;
-  const cible = cleRecherche(m);
-  return q.split(/\s+/).every((mot) => cible.includes(mot));
 }
 
 export function filtrer(medias: Media[], filtre: Filtre, requete: string): Media[] {
@@ -88,11 +72,6 @@ export function decompter(medias: Media[]): Decompte {
   return d;
 }
 
-/** Média le plus récent disponible (carte « Dernier média » de l'Accueil). */
-export function dernierMedia(medias: Media[]): Media | null {
-  return trier(medias.filter((m) => m.etat === "disponible"), "ajout")[0] ?? null;
-}
-
 /** Progression connue d'un média en cours (transfert relié par le nom attendu), sinon `null`. */
 export function progressionMedia(m: Media, transferts: Transfert[]): number | null {
   const nom = `${m.nom}.${m.ext}`.toLowerCase();
@@ -110,12 +89,4 @@ export function selectionner(selection: string[], ordre: string[], id: string, m
     return ordre.slice(d, f + 1);
   }
   return [id];
-}
-
-/** Nombre de médias ajoutés aujourd'hui dans le dossier principal. */
-export function nouveauxAujourdhui(i: Instantane, maintenant = new Date()): number {
-  return i.index.medias.filter((m) => {
-    const d = new Date(m.ajouteLe);
-    return d.getFullYear() === maintenant.getFullYear() && d.getMonth() === maintenant.getMonth() && d.getDate() === maintenant.getDate();
-  }).length;
 }

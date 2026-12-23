@@ -6,6 +6,12 @@
 //! bout même si un élément résiste, et dit précisément ce qui reste.
 //!
 //! Le journal (`%LOCALAPPDATA%\AETHRYON\journaux`) est gardé : c'est la trace de la désinstallation.
+//!
+//! AETHRYON SmartCut (2.0.0-beta.11, installé par AETHRYON Desktop 1.5.0 ou par son paquet ZIP) part aussi : son panneau
+//! `%APPDATA%\Adobe\CEP\extensions\fr.aethryon.smartcut` s'il est bien le sien (manifeste lu ; un lien est retiré,
+//! jamais sa cible ; un dossier étranger est laissé intact), et les dossiers de travail du Desktop à côté ; son moteur
+//! et ses données (`%LOCALAPPDATA%\AETHRYON\SmartCut`, `%APPDATA%\AETHRYON\SmartCut`) partent avec les données
+//! d'AETHRYON (étape 5). Sans cela, le panneau resterait dans Premiere Pro sans son moteur.
 
 use crate::detection::DESKTOP_EXE;
 use crate::journal::Journal;
@@ -16,7 +22,7 @@ use std::path::{Path, PathBuf};
 
 const ETAPES: [(&str, &str, &str); 5] = [
     ("fermeture", "Fermeture", "AETHRYON Desktop est fermé s'il est ouvert."),
-    ("extension", "Extension Premiere Pro", "Dossier de l'extension CEP de l'utilisateur."),
+    ("extension", "Extension Premiere Pro", "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé."),
     ("desktop", "AETHRYON Desktop", "Application, raccourci, démarrage avec Windows, Native Messaging."),
     ("registre", "Applications installées", "Entrée de désinstallation de Windows."),
     ("donnees", "Données", "Préférences et bibliothèque ; médias selon votre choix."),
@@ -49,13 +55,16 @@ fn dossier_medias(env: &Environnement, inv: Option<&Inventaire>) -> Option<PathB
 
 /// Vrai si le dossier de l'extension est bien le nôtre (identifiant lu dans son manifeste).
 fn extension_est_aethryon(env: &Environnement, d: &Path) -> bool {
-    env.fs
-        .lire(&d.join("CSXS").join("manifest.xml"))
-        .ok()
-        .and_then(|x| crate::zxp::lire_manifeste_cep(&String::from_utf8_lossy(&x)).ok())
-        .map(|(id, _, _)| id == ID_EXTENSION)
-        .unwrap_or(false)
+    identifiant_extension(env, d).as_deref() == Some(ID_EXTENSION)
 }
+
+/// `ExtensionBundleId` du manifeste d'un dossier d'extension CEP, s'il est lisible.
+fn identifiant_extension(env: &Environnement, d: &Path) -> Option<String> {
+    env.fs.lire(&d.join("CSXS").join("manifest.xml")).ok().and_then(|x| crate::zxp::lire_manifeste_cep(&String::from_utf8_lossy(&x)).ok()).map(|(id, _, _)| id)
+}
+
+/// Panneau d'AETHRYON SmartCut (Desktop 1.5.0).
+pub const ID_SMARTCUT: &str = "fr.aethryon.smartcut";
 
 pub fn desinstaller(env: &Environnement, garder_medias: bool, garder_navigateur: bool, journal: &Journal, rapport: &mut dyn FnMut(&Avancement)) -> Avancement {
     let mut s = Suivi::nouveau("desinstaller", &ETAPES, journal.clone(), rapport);
@@ -84,12 +93,14 @@ pub fn desinstaller(env: &Environnement, garder_medias: bool, garder_navigateur:
     s.commencer(0, 1);
     s.sous("AETHRYON Desktop");
     let n = if env.systeme.processus_present(DESKTOP_EXE) { env.systeme.fermer_processus(DESKTOP_EXE) } else { 0 };
+    // Une conversion en cours survit au Desktop et tiendrait son exe : seuls ceux de notre dossier `outils\`.
+    env.systeme.fermer_dans(&dossier.join(crate::charge::DOSSIER_OUTILS));
     s.ok(Some(if n > 0 { format!("fermé ({n} processus)") } else { "n'était pas ouvert".into() }));
     s.avance(1);
     s.terminer_avec(if n > 0 { "AETHRYON Desktop a été fermé." } else { "AETHRYON Desktop n'était pas ouvert." });
 
-    // 2. Extension
-    s.commencer(1, 1);
+    // 2. Extension (et AETHRYON SmartCut)
+    s.commencer(1, 2);
     let ext = env.emplacements.dossier_extension();
     s.sous(&ext.display().to_string());
     match env.fs.type_de(&ext) {
@@ -101,22 +112,40 @@ pub fn desinstaller(env: &Environnement, garder_medias: bool, garder_navigateur:
         }
         Some(_) if extension_est_aethryon(env, &ext) || inv.as_ref().and_then(|i| i.dossier_extension.as_ref()).is_some() => {
             let ok = retirer(&mut s, &ext, true, &mut restes);
-            s.ok(Some(if ok { "retirée".into() } else { "fichiers verrouillés : fermez Premiere Pro".into() }));
+            s.ok(Some(if ok { "retirée".into() } else { "fichiers verrouillés : ferme Premiere Pro".into() }));
         }
         Some(_) => {
             s.sous_fin(Etat::Ignore, Some("ce dossier n'est pas l'extension AETHRYON : laissé intact".into()));
         }
     }
+    s.avance(1);
+    let sc = env.emplacements.dossier_extensions_cep().join(ID_SMARTCUT);
+    s.sous("AETHRYON SmartCut");
+    match env.fs.type_de(&sc) {
+        None => s.ok(Some("absent".into())),
+        Some(TypeEntree::Lien) => {
+            retirer(&mut s, &sc, true, &mut restes);
+            s.ok(Some("lien retiré (sa cible est intacte)".into()));
+        }
+        Some(_) if identifiant_extension(env, &sc).as_deref() == Some(ID_SMARTCUT) => {
+            let ok = retirer(&mut s, &sc, true, &mut restes);
+            s.ok(Some(if ok { "panneau retiré ; son moteur part avec les données".into() } else { "fichiers verrouillés : ferme Premiere Pro".into() }));
+        }
+        Some(_) => {
+            s.sous_fin(Etat::Ignore, Some("ce dossier n'est pas AETHRYON SmartCut : laissé intact".into()));
+        }
+    }
     if let Some(cep) = env.emplacements.dossier_extensions_cep().parent() {
         for nom in env.fs.lister(cep).unwrap_or_default() {
-            if nom.starts_with("AETHRYON-preparation-") || nom.starts_with("AETHRYON-retour-arriere-") {
+            // Préparations du setup, et dossiers de travail de SmartCut laissés par AETHRYON Desktop (bascule coupée).
+            if ["AETHRYON-preparation-", "AETHRYON-retour-arriere-", "SmartCut-preparation-", "SmartCut-precedent-", "SmartCut-abandon-", "SmartCut-retrait-"].iter().any(|p| nom.starts_with(p)) {
                 retirer(&mut s, &cep.join(nom), true, &mut restes);
             }
         }
     }
     s.avance(1);
-    let ext_reste = env.fs.existe(&ext);
-    s.terminer_avec(if ext_reste { "Extension laissée en place (voir ci-dessus).".to_string() } else { format!("Plus rien dans {}.", crate::operations::court(env, &env.emplacements.dossier_extensions_cep())) });
+    let ext_reste = env.fs.existe(&ext) || env.fs.existe(&sc);
+    s.terminer_avec(if ext_reste { "Extension laissée en place (voir ci-dessus).".to_string() } else { format!("Plus rien d'AETHRYON dans {}.", crate::operations::court(env, &env.emplacements.dossier_extensions_cep())) });
 
     // 3. Desktop
     s.commencer(2, 4);
@@ -183,7 +212,7 @@ pub fn desinstaller(env: &Environnement, garder_medias: bool, garder_navigateur:
     } else {
         let a = retirer(&mut s, &nav, true, &mut restes);
         retirer(&mut s, &crate::navigateur::precedente(env), true, &mut restes);
-        s.ok(Some(if a || !env.fs.existe(&nav) { "retirée : supprimez-la aussi de chrome://extensions".into() } else { "fichiers verrouillés".into() }));
+        s.ok(Some(if a || !env.fs.existe(&nav) { "retirée : supprime-la aussi de chrome://extensions".into() } else { "fichiers verrouillés".into() }));
     }
     s.avance(1);
     s.sous("Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)");

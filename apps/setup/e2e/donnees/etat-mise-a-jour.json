@@ -1,27 +1,31 @@
 {
   "mode": "maintenance",
   "demande": "maintenance",
+  "automatique": false,
+  "operation": null,
+  "avancement": null,
   "actions": [
     "mettreAJour",
     "desinstaller"
   ],
   "charge": {
-    "version": "2.0.0-beta.3",
-    "versionDesktop": "1.0.0-beta.4",
-    "versionExtension": "2.1.0",
+    "version": "3.0.0-beta.2",
+    "versionDesktop": "3.0.0-beta.2",
+    "versionExtension": "2.2.0",
     "extensionRemplacant": false,
     "tailleDesktop": 12560000,
-    "tailleExtension": 3870,
+    "tailleExtension": 3867,
     "intervallePremiere": "[25.0,99.9]",
     "signature": {
       "algorithme": "rsa-sha1",
       "horodatage": "RFC 3161, autorité locale"
-    }
+    },
+    "versionNavigateur": null
   },
   "options": {
     "extension": true,
     "desktop": true,
-    "dossierMedias": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+    "dossierMedias": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
     "surveillance": true,
     "demarrageAuto": true,
     "notifications": "importantes"
@@ -57,21 +61,21 @@
     "windows": "Windows 11 · 64 bits",
     "dossierExtensions": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions",
     "playerDebugMode": [],
-    "extensionPresente": "2.0.0",
+    "extensionPresente": "2.1.0",
     "extensionEstLien": false,
     "installation": {
-      "version": "2.0.0-beta.2",
+      "version": "3.0.0-beta.1",
       "dossier": "C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON",
       "inventaire": {
         "schema": 1,
         "produit": "AETHRYON",
-        "version": "2.0.0-beta.2",
-        "installeLe": "2026-10-18T14:45:41Z",
-        "misAJourLe": "2026-10-18T14:45:41Z",
+        "version": "3.0.0-beta.1",
+        "installeLe": "2026-12-23T18:41:33Z",
+        "misAJourLe": "2026-12-23T18:41:33Z",
         "options": {
           "extension": true,
           "desktop": true,
-          "dossierMedias": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+          "dossierMedias": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
           "surveillance": true,
           "demarrageAuto": true,
           "notifications": "importantes"
@@ -79,7 +83,7 @@
         "fichiers": [
           {
             "chemin": "C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe",
-            "sha256": "a89486595132afab06211b82624af93c60d98dcd7b909931514b9fb1903af6b8",
+            "sha256": "b9a4d1a45f0bb28557da10eab0c4ccc71244b02dadc5c2b2a009e36706577e2c",
             "taille": 12400000
           },
           {
@@ -93,10 +97,12 @@
             "taille": 4000000
           }
         ],
-        "versionDesktop": "1.0.0-beta.3",
-        "versionExtension": "2.0.0",
+        "versionDesktop": "3.0.0-beta.1",
+        "versionExtension": "2.1.0",
         "dossierExtension": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-        "raccourci": "C:\\Users\\Élodie\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\AETHRYON.lnk"
+        "raccourci": "C:\\Users\\Élodie\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\AETHRYON.lnk",
+        "versionNavigateur": null,
+        "dossierNavigateur": null
       }
     },
     "ancienneBeta": null,

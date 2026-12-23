@@ -1,3 +1,0 @@
-Copies exactes (octet pour octet) des fichiers officiels de la marque (symbole, variantes, dérivés), issus de
-packages/brand/master (dépôt privé d'origine, révision 4b22960) via le dossier de marque du film de lancement.
-Ne pas redessiner. Le logotype dérivé à liseré reste « à valider » par le propriétaire.

@@ -1,25 +1,33 @@
 // MAQUETTE de l'API Tauri pour les captures Playwright (Chromium) : remplace window.__TAURI_INTERNALS__ par des
 // réponses d'essai. Rien ici n'est livré dans l'application (dist/ ne contient pas ce fichier) et rien n'est « réel » :
 // les captures montrent l'interface, pas des fonctions démontrées sous Windows.
-// Scénario : window.__SCENARIO__ = { mode, assistantTermine, theme, introuvable, pauseInstallation, vide,
-//   premiereDeconnecte, envoiExpire, envoiEchec, delaiPanneau, importLent }.
+// Scénario : window.__SCENARIO__ = { theme, introuvable, vide, premiereDeconnecte, envoiExpire, envoiEchec, delaiPanneau, importLent }.
 // Flux (glisser-déposer, desktop/FLUX.md) : commandes glisser_medias, glisser_annuler, flux_classer, importer_fichiers,
 // importer_annuler, envoyer_vers_premiere ; événements simulés par window.__maquette.flux (entrer, survoler, deposer,
 // sortir, deposerAilleurs, relacher) en coordonnées CSS, converties en pixels PHYSIQUES comme le fait Tauri.
 // AUCUN glisser natif n'a lieu ici : la maquette rejoue seulement les événements que Tauri enverrait.
-// Compte et Cloud (CLOUD-UI.md) : commandes compte_* et cloud_*, événements « compte » et « cloud-transfert », avec la
-// forme EXACTE du cœur (noyau/src/compte.rs, cloud.rs). Scénario : compte ("non-relie" | "admin" | "utilisateur" |
-// "ferme"), cloudVide, quotaPlein, envoiCoupe, tropGros, lienExpire, appairage ("refuse" | "expire"), envoiLent.
-// window.__maquette.compte.autoriser() joue l'accord donné sur la page du site. Aucune requête réseau, aucune clé.
+// Compte : commandes compte_* et événement « compte », avec la forme EXACTE du cœur (noyau/src/compte.rs). Scénario :
+// compte ("non-relie" | "admin" | "utilisateur"), appairage ("refuse" | "expire"). window.__maquette.compte.autoriser()
+// joue l'accord donné sur la page du site. Aucune requête réseau, aucune clé.
 // AETHRYON Index (INDEX.md) : commandes index_* et bibliotheque_requete, événements index-progression / index-fin /
 // index-changement / index-migration, volumes C: D: E: (amovible) F: (vide) Z: (réseau injoignable). Scénario : indexVide,
 // scanLent, everything, indexErreurs, migrationEchec, debranche. Le scan est SIMULÉ (aucun disque n'est lu).
+// AETHRYON SmartCut (1.5.0, src/smartcut/) : commandes smartcut_* et événement « smartcut-progression », formes EXACTES du
+// cœur (noyau/src/smartcut/). Scénario : smartcut ("absent" | "installe" | "maj" | "incomplet" | "interrompue"),
+// smartcutPremiere (Premiere Pro ouvert), smartcutEchec (code d'échec immédiat : "premiere-ouvert", "reseau"…),
+// smartcutAnnonce ("illisible"). L'installation n'avance que si le banc la fait avancer : window.__maquette.smartcut
+// .avancer({etape, fait, total, fichiers, fichiersTotal}) puis .terminer() ou .echouer(code, message). Rien n'est
+// téléchargé ni installé : ce sont des états d'ESSAI (les vrais : noyau/src/smartcut/essais.rs et l'essai Wine 11).
+// AETHRYON 3 (LISEZMOI.md) : moteur_*, maj_*, transferts_etat, transfert_ouvrir, historique_*, profil_*,
+// dossiers_proposes, ouvrir_site, presse_papiers ; événements « moteur » et « maj ». Scénario : v3 (historique d'essai), moteur
+// ("pret" | "absent" | "installation" | "erreur"), maj ("a-jour" | "disponible"), nom, portrait, pressePapiers, dossierBloque.
+// window.__maquette.moteur(champs) et .maj(champs) font avancer ces états ; .avancer(champs) fait avancer la conversion lancée.
 (() => {
-  const S = Object.assign({ mode: "normal", assistantTermine: true, theme: "systeme", introuvable: false, pauseInstallation: false, vide: false,
+  const S = Object.assign({ theme: "systeme", introuvable: false, vide: false,
     premiereDeconnecte: false, envoiExpire: false, envoiEchec: false, delaiPanneau: 900, importLent: false,
-    compte: "non-relie", cloudVide: false, quotaPlein: false, envoiCoupe: false, tropGros: false, lienExpire: false, appairage: null, envoiLent: false }, window.__SCENARIO__ || {});
+    compte: "non-relie", appairage: null }, window.__SCENARIO__ || {});
   const R = "C:\\Users\\Élodie\\AppData\\Local\\AETHRYON";
-  const DM = "C:\\Users\\Élodie\\Videos\\AETHRYON";
+  const DM = "C:\\Users\\Élodie\\Downloads\\AETHRYON";
   const auj = (h, m) => { const d = new Date(); d.setHours(h, m, 0, 0); return d.toISOString(); };
   const hier = (h, m) => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(h, m, 0, 0); return d.toISOString(); };
   const ilya = (j, h, m) => { const d = new Date(); d.setDate(d.getDate() - j); d.setHours(h, m, 0, 0); return d.toISOString(); };
@@ -61,21 +69,32 @@
     { schema: 1, id: "coucher", titre: "Coucher de soleil sur la côte", plateforme: "youtube", format: "mp4", etat: "pret", progression: 1, fichierAttendu: "Coucher de soleil sur la côte.mp4", chemin: `${DM}\\Coucher de soleil sur la côte.mp4`, erreur: null, majLe: auj(1, 12) },
     { schema: 1, id: "longue", titre: "Coucher de soleil — version longue", plateforme: "youtube", format: "mp4", etat: "erreur", progression: 0.41, fichierAttendu: "Coucher de soleil — version longue.mp4", chemin: null, erreur: "Connexion interrompue à 41 %", majLe: auj(0, 41) },
   ];
+  if (S.v3 && !S.vide) {
+    const V = (p) => ({ schema: 1, plateforme: null, format: "mp4", etat: "pret", progression: 1, fichierAttendu: null, chemin: null, erreur: null, majLe: p.creeLe, moteur: "pc", ...p });
+    transferts.length = 0;
+    transferts.push(
+      V({ id: "v-cote", titre: "Coucher de soleil sur la côte", lien: "https://www.youtube.com/watch?v=essai1", plateforme: "youtube", duree: 12, taille: 845654, miniature: "v-cote.jpg", creeLe: auj(1, 12), chemin: `${DM}\\Coucher de soleil sur la côte.mp4` }),
+      V({ id: "v-vertical", titre: "Coucher de soleil, version verticale", lien: "https://www.tiktok.com/@essai/video/2", plateforme: "tiktok", duree: 12, taille: 1048576, miniature: "v-vertical.jpg", creeLe: auj(1, 5), chemin: `${DM}\\Coucher de soleil — vertical.mp4` }),
+      V({ id: "v-son", titre: "Nappe sonore de la côte, enregistrée au lever du jour avec deux micros", lien: "https://vimeo.com/3", plateforme: "vimeo", format: "mp3", duree: 754, taille: 18289918, miniature: "v-son.jpg", creeLe: hier(22, 40), chemin: `${DM}\\Nappe sonore.mp3` }),
+      V({ id: "v-prive", titre: "https://www.instagram.com/reel/essai4", lien: "https://www.instagram.com/reel/essai4", plateforme: "instagram", etat: "erreur", progression: null, code: "robot", erreur: "Le site demande de prouver que tu n'es pas un robot.", creeLe: hier(21, 10) }),
+      V({ id: "v-passage", titre: "AETHRYON, le passage", lien: "https://www.youtube.com/watch?v=essai5", plateforme: "youtube", duree: 38, taille: 14889779, miniature: "v-passage.jpg", creeLe: ilya(3, 18, 3), chemin: `${DM}\\AETHRYON — Le Passage (V3.5).mp4` }),
+    );
+  }
+  window.__MINIATURES_TRANSFERTS__ = { "v-cote": "coucher-6s.jpg", "v-vertical": "coucher-vertical-169.jpg", "v-son": "coucher-1s.jpg", "v-passage": "film-cartes.jpg", maree: "coucher-1s.jpg" };
   const premiere = S.introuvable ? null : { exe: "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2026\\Adobe Premiere Pro.exe", dossier: "C:\\Program Files\\Adobe\\Adobe Premiere Pro 2026", version: "26.5.2.13", compatible: true, glisser: false, beta: false, source: "dossier" };
   const etat = {
-    version: "1.0.0-beta.2", plateforme: "windows",
+    version: S.version || "3.0.0-beta.1", plateforme: "windows",
     config: { schema: 1, dossierMedias: DM, dossiersSurveilles: [DM, "D:\\Rushes\\Voyage"], surveillance: true, demarrageAuto: true, notifications: { mediaPret: true, importReussi: false, erreurs: true },
-      theme: S.theme, reduireAnimations: "systeme", importAuto: false, chutierParDefaut: "aethryon", premiere: { ccxInstalle: S.assistantTermine ? "1.0.0-beta.2" : null, installeLe: auj(0, 30) } },
-    assistantTermine: S.assistantTermine, racine: R, dossierConfig: "C:\\Users\\Élodie\\AppData\\Roaming\\AETHRYON",
+      theme: S.theme, reduireAnimations: "systeme", importAuto: false, chutierParDefaut: "aethryon", premiere: { ccxInstalle: null, installeLe: null } },
+    racine: R,
     index: { schema: 1, misAJour: auj(1, 18), dossiers: [{ chemin: DM, principal: true }, { chemin: "D:\\Rushes\\Voyage", principal: false }], medias },
     transferts,
     liaison: { connecte: !S.introuvable, age: 1.2, panneau: S.introuvable ? null : { schema: 1, version: "1.0.0-beta.2", battement: new Date().toISOString(), premiereVersion: "26.5.2", projetOuvert: true, projet: "Montage-voyage", visible: true } },
     imports: { schema: 1, imports: { [hex("3")]: [{ projet: "Montage-voyage", chutier: "AETHRYON", le: auj(1, 20) }], [hex("7")]: [{ projet: "Montage-voyage", chutier: "AETHRYON", le: hier(22, 50) }] } },
     premiere: { installations: premiere ? [premiere] : [], principale: premiere, cherche: ["C:\\Program Files\\Adobe\\Adobe Premiere Pro*", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\App Paths\\Adobe Premiere Pro.exe"], enCours: false },
-    creativeCloud: { upia: "C:\\Program Files\\Common Files\\Adobe\\Adobe Desktop Common\\RemoteComponents\\UPI\\UnifiedPluginInstallerAgent\\UnifiedPluginInstallerAgent.exe", application: null },
     panneauCep: { dossier: "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere", version: "2.0.1", libelle: "Panneau AETHRYON 2.0.1 installé" },
     nativeMessaging: [{ navigateur: "Chrome", enregistre: true, message: null }, { navigateur: "Edge", enregistre: true, message: null }, { navigateur: "Brave", enregistre: true, message: null }],
-    demarrageActif: true, desinstallationPresente: true, erreursDossiers: [], journaux: [3, 421888], resultats: [], enAttente: [],
+    erreursDossiers: [], resultats: [], enAttente: [],
     transfertsPilotables: [],
   };
   // Nocturne-2 (scénario `pilotables`) : une conversion « Coller un lien » que le Desktop reçoit lui-même (octets, débit
@@ -86,6 +105,10 @@
     etat.transfertsPilotables.push("desk-maree");
   }
 
+  const moteur = { etat: S.moteur || "pret", etape: null, fait: 0, total: 0, versions: !S.moteur || S.moteur === "pret" ? { ytdlp: "2026.12.12", ffmpeg: "8.1.4", quickjs: "0.12.1" } : null,
+    message: S.moteur === "erreur" ? "Pas de connexion : AETHRYON n'a pas pu préparer ton PC." : null, verifieLe: S.moteur && S.moteur !== "pret" ? null : auj(0, 30) };
+  const maj = { phase: S.maj || "a-jour", actuelle: etat.version, version: S.maj === "disponible" ? "3.1.0" : null, notes: [], fait: 0, total: 0, message: null };
+  const profil = { nom: S.nom ?? null, image: S.portrait ?? null };
   const analyses = new Set();
   const rappels = new Map();
   const ecouteurs = new Map();
@@ -97,10 +120,24 @@
     }
   };
   window.__maquette = { etat, emettre,
+    moteur: (champs) => { Object.assign(moteur, champs); emettre("moteur", structuredClone(moteur)); },
+    maj: (champs) => { Object.assign(maj, champs); emettre("maj", structuredClone(maj)); },
     /** Modifie l'état simulé puis prévient l'interface (événement « changement », comme le cœur). */
     modifier: (f) => { f(etat); emettre("changement", "etat"); },
     /** Appels de commandes reçus (essais : « aucun envoi n'est parti »). */
-    appels: [] };
+    appels: [],
+    /** 1.4.0 (capsule de l'Accueil) : fait avancer la dernière conversion « Coller un lien » comme le cœur le ferait
+     *  (étape, progression, octets, débit, titre, fichier, média arrivé…). Valeurs d'ESSAI : rien n'est converti. */
+    avancer: (champs, media) => {
+      const t = etat.transferts.find((x) => x.origine === "desktop" && String(x.id).startsWith("conv-"));
+      if (!t) return false;
+      Object.assign(t, champs, { majLe: new Date().toISOString() });
+      if (media) etat.index.medias.unshift(Object.assign({ chemin: `C:\\Users\\Élodie\\Downloads\\AETHRYON\\${media.nom}.${media.ext}`, type: "video", ajouteLe: new Date().toISOString(), modifieLe: new Date().toISOString(),
+        duree: null, largeur: null, hauteur: null, ips: null, codecVideo: null, codecAudio: null, miniature: null, etat: "disponible", premiereCompatible: true, origine: { plateforme: "youtube", titre: null } }, media));
+      if (t.etat === "pret" || t.etat === "erreur") etat.transfertsPilotables = etat.transfertsPilotables.filter((x) => x !== t.id);
+      emettre("changement", "transferts");
+      return true;
+    } };
   const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
   // Résultat du panneau : gardé dans l'état (comme le cœur, `resultats`) puis annoncé.
   const resultatCommande = (r) => { etat.resultats = [...etat.resultats, r].slice(-20); emettre("resultat-commande", r); };
@@ -206,206 +243,37 @@
     ecouteurs: (evenement) => (evenement ? (ecouteurs.get(evenement) || []).length : [...ecouteurs.values()].reduce((a, l) => a + l.length, 0)),
   };
 
-  const ETAPES = [
-    ["Vérification", [["Adobe Premiere Pro", "Version 26.5.2.13 · panneau AETHRYON pris en charge.", 380], ["Creative Cloud Desktop", "Présent (installe et met à jour Premiere Pro).", 20], ["Panneau AETHRYON", "Panneau AETHRYON 2.0.1 installé.", 30], ["Dossier des médias", "Écriture vérifiée · 182 Go libres.", 15]]],
-    ["Installation", [["AETHRYON Desktop", "Présent dans C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON · 6,0 Mo.", 5], ["Panneau Premiere Pro (AETHRYON Setup)", "Panneau AETHRYON 2.0.1 installé par AETHRYON Setup.", 12]]],
-    ["Enregistrement des composants", [["Liaison navigateur (Native Messaging) : Chrome, Edge, Brave", "Hôte local enregistré (HKCU).", 60], ["Démarrage avec Windows", "Activé.", 900], ["Désinstallation dans Paramètres Windows", "Entrée présente (version 1.0.0-beta.2).", 10]]],
-    ["Configuration", [["Préférences", "Enregistrées.", 20], ["Bibliothèque et échanges avec le panneau", "Prêts.", 30]]],
-    ["Validation", [["Panneau AETHRYON relu", "Panneau AETHRYON 2.0.1 installé : CSXS/manifest.xml relu.", 4], ["Fichiers", "Présents.", 5], ["Clés du registre", "Relues.", 5]]],
-  ];
-  const DESC = ["Premiere Pro, Creative Cloud, panneau AETHRYON, dossier des médias.", "AETHRYON Desktop et le panneau Premiere Pro.", "Liaison navigateur, démarrage avec Windows, désinstallation.", "Dossier des médias et préférences.", "Panneau, fichiers et clés relus."];
-
-  async function installer() {
-    const et = ETAPES.map(([t], i) => ({ numero: i + 1, titre: t, description: DESC[i], etat: "attente", dureeMs: 0, operations: [] }));
-    const pub = () => emettre("assistant-progression", JSON.parse(JSON.stringify(et)));
-    for (let i = 0; i < ETAPES.length; i++) {
-      et[i].etat = "en-cours"; pub();
-      for (const [lib, msg, ms] of ETAPES[i][1]) {
-        et[i].operations.push({ libelle: lib, etat: "en-cours", message: null, dureeMs: 0 }); pub();
-        if (S.pauseInstallation && i === 2 && lib.startsWith("Démarrage")) { await new Promise(() => {}); }
-        await attendre(Math.min(ms, 120));
-        Object.assign(et[i].operations[et[i].operations.length - 1], { etat: "ok", message: msg, dureeMs: ms }); pub();
-      }
-      et[i].etat = "ok"; et[i].dureeMs = ETAPES[i][1].reduce((a, x) => a + x[2], 0) + 40; pub();
-    }
-    etat.assistantTermine = true;
-    return { etapes: et, reussi: true, annule: false, version: "1.0.0-beta.2", panneau: { statut: "installe", version: "2.0.1", message: "Panneau AETHRYON 2.0.1 installé par AETHRYON Setup." }, dossierMedias: DM, premiere, dureeMs: 14200 };
-  }
-
-  // ---- Compte relié et AETHRYON Cloud (mêmes formes que le cœur ; aucune clé n'existe ici) -------------------------------
+  // ---- Compte relié (mêmes formes que le cœur ; aucune clé n'existe ici) --------------------------------------------------
   const iso = (ms) => new Date(Date.now() + ms).toISOString();
   const JOUR = 86_400_000;
-  const relie = (admin, ferme) => ({ relie: true, compte: { email: admin ? "elodie@aethryon.example" : "lina@example.test", nom: admin ? "Élodie" : "Lina" },
-    administrateur: admin, cloud: { disponible: admin && !ferme, raison: !admin ? "non_admin" : ferme ? "ferme" : null }, cleExpireLe: iso(29 * JOUR), relieLe: iso(-JOUR),
+  const relie = (admin) => ({ relie: true, compte: { email: admin ? "elodie@aethryon.example" : "lina@example.test", nom: admin ? "Élodie" : "Lina" },
+    cleExpireLe: iso(29 * JOUR), relieLe: iso(-JOUR),
     appairage: null, erreur: null, horsLigne: false, verifieLe: iso(0) });
-  const NON_RELIE = { relie: false, compte: null, administrateur: null, cloud: null, cleExpireLe: null, relieLe: null, appairage: null, erreur: null, horsLigne: false, verifieLe: null };
-  let compte = S.compte === "admin" ? relie(true, false) : S.compte === "utilisateur" ? relie(false, false) : S.compte === "ferme" ? relie(true, true) : { ...NON_RELIE };
+  const NON_RELIE = { relie: false, compte: null, cleExpireLe: null, relieLe: null, appairage: null, erreur: null, horsLigne: false, verifieLe: null };
+  let compte = S.compte === "admin" ? relie(true) : S.compte === "utilisateur" ? relie(false) : { ...NON_RELIE };
   const avisCompte = () => emettre("compte", structuredClone(compte));
-  const MAX = 9e9;
-  const SHA = (c) => c.repeat(64);
-  let nObjets = 0;
-  const objet = (p) => Object.assign({ id: `obj${String(++nObjets).padStart(19, "0")}`, type: "video/mp4", statut: "sauvegarde", libelle: "Sauvegardé", origine: "desktop", plateforme: null,
-    creeLe: iso(-JOUR), envoyeLe: iso(-JOUR), expireLe: iso(29 * JOUR), expireDansJours: 29, sha256: SHA("a"), erreur: null, apercu: true }, p);
-  const objets = S.cloudVide ? [] : [
-    objet({ nom: "AETHRYON — Le Passage (V3.5).mp4", taille: 14_889_779, origine: "ytapi", plateforme: "youtube", envoyeLe: iso(-3 * 3_600_000), creeLe: iso(-3 * 3_600_000), expireLe: iso(30 * JOUR - 3 * 3_600_000), expireDansJours: 30 }),
-    objet({ nom: "Coucher de soleil sur la côte.mp3", type: "audio/mpeg", taille: 289_918, envoyeLe: iso(-2 * JOUR), creeLe: iso(-2 * JOUR), expireLe: iso(28 * JOUR), expireDansJours: 28 }),
-    objet({ nom: "Plan large — rushes 02.mp4", taille: 1_415_414_067, envoyeLe: iso(-27 * JOUR), creeLe: iso(-27 * JOUR), expireLe: iso(2 * JOUR + 3_600_000), expireDansJours: 3 }),
-    objet({ nom: "Nappe sonore — côte.wav", type: "audio/wav", taille: 2_306_166, statut: "en_attente", libelle: "En attente de sauvegarde cloud", envoyeLe: null, expireLe: null, expireDansJours: null }),
-    objet({ nom: "Interview — partie 3.mov", type: "video/quicktime", taille: 812_000_000, statut: "echec", libelle: "Échec de sauvegarde", envoyeLe: null, expireLe: null, expireDansJours: null, erreur: "envoi_abandonne", apercu: false }),
-    objet({ nom: "Teaser d'été.mp4", taille: 52_000_000, statut: "expire", libelle: "Expiré", envoyeLe: iso(-31 * JOUR), creeLe: iso(-31 * JOUR), expireLe: iso(-JOUR), expireDansJours: null }),
-  ];
-  const quota = () => {
-    const occ = objets.filter((o) => ["en_attente", "envoi_en_cours", "sauvegarde", "suppression_en_attente"].includes(o.statut));
-    const somme = (l) => l.reduce((a, o) => a + o.taille, 0);
-    const sauvegarde = somme(occ.filter((o) => o.statut === "sauvegarde"));
-    const utilise = S.quotaPlein ? MAX - 40_000_000 : somme(occ);
-    return { max: MAX, utilise, reserve: S.quotaPlein ? 0 : somme(occ.filter((o) => o.statut !== "sauvegarde")), sauvegarde: S.quotaPlein ? utilise : sauvegarde, disponible: Math.max(0, MAX - utilise) };
-  };
-  const refus = (statut, code, message) => { const e = { statut, code, message }; return e; };
-  const exigerCloud = () => {
-    if (!compte.relie) throw refus(0, "non_relie", "AETHRYON Desktop n'est pas relié au compte (Paramètres › Compte).");
-    if (!compte.administrateur) throw refus(403, "forbidden", "AETHRYON Cloud est réservé à l'administrateur.");
-    if (!compte.cloud.disponible) throw refus(404, "cloud_closed", "AETHRYON Cloud n'est pas activé sur ce serveur.");
-  };
-  const transfertsCloud = [];
-  const annulations = new Set();
-  let nTransferts = 0;
-  const avisTransfert = (t) => emettre("cloud-transfert", structuredClone(t));
-  const nouveauTransfert = (sens, nom, taille, mediaId, objetId) => {
-    const t = { id: `${sens === "envoi" ? "env" : "tel"}-${++nTransferts}`, sens, mediaId, objetId, nom, taille, etape: "attente", fait: 0, total: taille, statut: null, code: null, message: null, chemin: null, creeLe: iso(0), finiLe: null };
-    transfertsCloud.push(t);
-    avisTransfert(t);
-    return t;
-  };
-  const finir = (t, etape, code, message) => { Object.assign(t, { etape, code, message, finiLe: iso(0) }); avisTransfert(t); };
-  /** Avance réelle simulée : par blocs, comme le cœur (avis toutes les ~120 ms) ; s'arrête sur annulation. */
-  async function avancer(t, etape, total, pas, ms, coupure = null) {
-    Object.assign(t, { etape, fait: 0, total }); avisTransfert(t);
-    for (let fait = 0; fait < total;) {
-      await attendre(ms);
-      if (annulations.has(t.id)) return "annule";
-      fait = Math.min(total, fait + pas);
-      if (coupure != null && fait >= coupure) return "coupe";
-      t.fait = fait; avisTransfert(t);
-    }
-    return "ok";
-  }
-  let fileEnvois = Promise.resolve();
-  function envoyer(t, m) {
-    fileEnvois = fileEnvois.then(async () => {
-      if (annulations.has(t.id)) return finir(t, "annule", "annule", "Annulé.");
-      const pas = Math.max(1, Math.round(m.taille / (S.envoiLent ? 40 : 8)));
-      if (await avancer(t, "verification", m.taille, m.taille / 2, 60) === "annule") return finir(t, "annule", "annule", "Envoi annulé.");
-      if (S.tropGros) return finir(t, "echec", "fichier_trop_volumineux", "Fichier trop volumineux pour le cloud : 2,0 Go au plus par fichier.");
-      if (S.quotaPlein) return finir(t, "echec", "quota_atteint", "Espace cloud insuffisant : 0,04 Go libres sur 9,0 Go, il en faut 0,01 Go.");
-      const o = objet({ nom: t.nom, type: m.type === "audio" ? "audio/mpeg" : "video/mp4", taille: m.taille, statut: "envoi_en_cours", libelle: "Upload cloud en cours", envoyeLe: null, expireLe: null, expireDansJours: null, creeLe: iso(0) });
-      objets.unshift(o);
-      t.objetId = o.id;
-      const r = await avancer(t, "envoi", m.taille, pas, S.envoiLent ? 140 : 110, S.envoiCoupe ? Math.round(m.taille * 0.42) : null);
-      if (r !== "ok") {
-        objets.splice(objets.indexOf(o), 1);
-        return r === "annule" ? finir(t, "annule", "annule", "Envoi annulé.") : finir(t, "echec", "envoi_interrompu", "Envoi interrompu : Connexion interrompue pendant le téléchargement.");
-      }
-      Object.assign(t, { etape: "confirmation", fait: 0, total: 0 }); avisTransfert(t);
-      await attendre(450);
-      Object.assign(o, { statut: "sauvegarde", libelle: "Sauvegardé", envoyeLe: iso(0), expireLe: iso(30 * JOUR), expireDansJours: 30 });
-      t.statut = "sauvegarde";
-      finir(t, "termine", null, "Sauvegardé · expire dans 30 jours");
-    });
-  }
-  async function telecharger(t, o) {
-    if (S.lienExpire) { await attendre(200); return finir(t, "echec", "lien_refuse", "Lien temporaire expiré ou refusé par le stockage : relancez le téléchargement."); }
-    const r = await avancer(t, "telechargement", o.taille, Math.max(1, Math.round(o.taille / 10)), 120);
-    if (r === "annule") return finir(t, "annule", "annule", "Téléchargement annulé.");
-    const pris = medias.some((m) => `${m.nom}.${m.ext}`.toLowerCase() === o.nom.toLowerCase());
-    const [souche, ext] = [o.nom.replace(/\.[^.]+$/, ""), (o.nom.match(/\.([^.]+)$/) || [, ""])[1].toLowerCase()];
-    const final = pris ? `${souche} (2).${ext}` : o.nom;
-    t.chemin = `${DM}\\${final}`;
-    nouveaux += 1;
-    medias.unshift(M({ id: ("c10d" + String(nouveaux).padStart(36, "0")).slice(0, 40), nom: final.replace(/\.[^.]+$/, ""), ext, type: o.type.startsWith("audio/") ? "audio" : "video", taille: o.taille, chemin: t.chemin, ajouteLe: iso(0) }));
-    emettre("changement", "bibliotheque");
-    finir(t, "termine", null, `Téléchargé dans le dossier des médias : ${final}`);
-  }
   window.__maquette.compte = {
     /** L'utilisateur autorise la demande sur la page d'accord du site : le cœur reçoit la clé, puis relit /moi. */
     autoriser: (admin = true) => {
       if (!compte.appairage) return false;
       compte.appairage.etat = "autorise"; avisCompte();
-      setTimeout(() => { compte = relie(admin, false); avisCompte(); }, 350);
+      setTimeout(() => { compte = relie(admin); avisCompte(); }, 350);
       return true;
     },
     /** La clé est révoquée dans « Mes jetons » : la liaison disparaît au prochain appel. */
     revoquer: () => { compte = { ...NON_RELIE, erreur: "L'accès d'AETHRYON Desktop à ton compte a été révoqué : relie-le de nouveau pour continuer." }; avisCompte(); },
     etat: () => structuredClone(compte),
-    objets: () => structuredClone(objets),
   };
-  const commandesCloud = {
+  const commandesCompte = {
     compte_etat: () => structuredClone(compte),
     compte_relier: async () => {
       await attendre(120);
-      compte = { ...compte, erreur: null, appairage: { codeUtilisateur: "BCDF-GHJK", url: "https://raccourci.malvu.fr/desktop/connecter?code=BCDF-GHJK", expireLe: iso(10 * 60_000), etat: "en-attente", message: null } };
+      compte = { ...compte, erreur: null, appairage: { codeUtilisateur: "BCDF-GHJK", url: "https://aethryon.fr/desktop/connecter?code=BCDF-GHJK", expireLe: iso(10 * 60_000), etat: "en-attente", message: null } };
       if (S.appairage) setTimeout(() => { compte.appairage = { ...compte.appairage, etat: S.appairage, message: S.appairage === "refuse" ? "Liaison refusée sur le site AETHRYON." : "Ce code a expiré : relance la liaison depuis AETHRYON Desktop." }; avisCompte(); }, 700);
       return structuredClone(compte);
     },
     compte_annuler: () => { compte = { ...compte, appairage: null }; return structuredClone(compte); },
-    compte_rafraichir: async () => { await attendre(150); compte = { ...compte, verifieLe: iso(0) }; return structuredClone(compte); },
-    compte_deconnecter: async () => { await attendre(150); for (const t of transfertsCloud) if (!t.finiLe) annulations.add(t.id); compte = { ...NON_RELIE }; return structuredClone(compte); },
-    cloud_etat: async () => { exigerCloud(); await attendre(60); return { actif: true, quota: quota(), retentionJours: 30, tailleMaxFichier: 2e9, sauvegardeAuto: true }; },
-    cloud_objets: async ({ filtres }) => {
-      exigerCloud();
-      await attendre(80);
-      const q = (filtres.q || "").toLowerCase();
-      let l = objets.filter((o) => o.statut !== "supprime");
-      if (!filtres.statut || filtres.statut === "actifs") l = l.filter((o) => o.statut !== "expire");
-      else if (filtres.statut === "envois") l = l.filter((o) => ["en_attente", "envoi_en_cours", "echec"].includes(o.statut));
-      else l = l.filter((o) => o.statut === filtres.statut);
-      if (filtres.type) l = l.filter((o) => o.type.startsWith(`${filtres.type}/`));
-      if (q) l = l.filter((o) => o.nom.toLowerCase().includes(q));
-      const tri = { recent: (a, b) => b.creeLe.localeCompare(a.creeLe), expiration: (a, b) => (a.expireLe ?? "9").localeCompare(b.expireLe ?? "9"), taille: (a, b) => b.taille - a.taille, nom: (a, b) => a.nom.localeCompare(b.nom, "fr") }[filtres.tri || "recent"];
-      l = l.slice().sort(tri);
-      return { items: structuredClone(l), total: l.length, page: 1, taillePage: 100, quota: quota() };
-    },
-    cloud_lien: async ({ id, usage }) => {
-      exigerCloud();
-      const o = objets.find((x) => x.id === id);
-      if (!o) throw refus(404, "not_found", "Fichier introuvable dans ton cloud.");
-      if (o.statut === "expire") throw refus(410, "expire", "Ce fichier a expiré : il a été supprimé du cloud.");
-      if (o.statut !== "sauvegarde") throw refus(409, "pas_disponible", "Ce fichier n'est pas disponible.");
-      await attendre(80);
-      return { url: `https://aethryon-cloud.s3.eu-central-003.backblazeb2.com/aethryon-cloud/v1/maquette/${id}?X-Amz-Expires=300&X-Amz-Signature=maquette`, expireLe: iso(5 * 60_000), usage };
-    },
-    cloud_supprimer: async ({ id }) => {
-      exigerCloud();
-      const o = objets.find((x) => x.id === id);
-      if (!o) throw refus(404, "not_found", "Fichier introuvable dans ton cloud.");
-      await attendre(200);
-      o.statut = o.statut === "echec" || o.statut === "expire" ? "supprime" : "supprime";
-      objets.splice(objets.indexOf(o), 1);
-      return { objet: { ...o, libelle: "Supprimé" }, quota: quota() };
-    },
-    cloud_telecharger: async ({ id }) => {
-      exigerCloud();
-      const o = objets.find((x) => x.id === id);
-      if (!o || o.statut !== "sauvegarde") throw refus(0, "pas_disponible", "Ce fichier n'est pas disponible au téléchargement.");
-      const t = nouveauTransfert("telechargement", o.nom, o.taille, null, o.id);
-      void telecharger(t, o);
-      return structuredClone(t);
-    },
-    cloud_envoyer: ({ ids }) => {
-      exigerCloud();
-      const ms = ids.map((i) => medias.find((m) => m.id === i));
-      if (ms.some((m) => !m)) throw refus(0, "media", "Média inconnu de la bibliothèque.");
-      const indispo = ms.find((m) => m.etat !== "disponible");
-      if (indispo) throw refus(0, "media", `« ${indispo.nom} » n'est pas disponible.`);
-      return ms.map((m) => {
-        const t = nouveauTransfert("envoi", `${m.nom}.${m.ext}`, m.taille, m.id, null);
-        if (!/^(mp4|m4v|webm|mov|mkv|mp3|m4a|aac|ogg|opus|wav|flac|gif)$/i.test(m.ext)) { finir(t, "echec", "type_refuse", "Type non accepté par le cloud : vidéo, audio ou GIF seulement."); return structuredClone(t); }
-        envoyer(t, m);
-        return structuredClone(t);
-      });
-    },
-    cloud_annuler: ({ id }) => { const t = transfertsCloud.find((x) => x.id === id); if (!t || t.finiLe) return false; annulations.add(id); return true; },
-    cloud_transferts: () => structuredClone(transfertsCloud),
+    compte_deconnecter: async () => { await attendre(150); compte = { ...NON_RELIE }; return structuredClone(compte); },
   };
 
   // ---- AETHRYON Index (desktop/INDEX.md) : mêmes formes que le cœur (noyau/src/index/), RIEN de réel ici. --------------
@@ -581,30 +449,99 @@
     index_retirer: ({ chemin }) => { const n = elementsIndex.filter((e) => sansAcc(e.chemin).startsWith(sansAcc(chemin))).length; emettre("index-changement", "index"); return n; },
   };
 
+  // ---- AETHRYON SmartCut (1.5.0) : mêmes formes que noyau/src/smartcut ; l'avancement est piloté par le banc. ----------
+  const scPartie = (present, dossier, version) => ({ present, dossier, version: present ? version : null, problemes: [] });
+  const SC_P = "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.smartcut";
+  const SC_M = "C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\SmartCut\\moteur";
+  const scEssai = { ok: true, paroles: 2, secondes: 3.1, code: 0, python: "3.13.17", ffmpeg: "n8.1", message: "Moteur OK : 2 passages de parole trouvés en 3.1 s.", le: auj(0, 20) };
+  const scEtat = (statut, version) => {
+    const present = statut !== "absent";
+    const e = { statut: statut === "maj" ? "installe" : statut === "interrompue" ? "incomplet" : statut, version: present ? version : null, panneau: scPartie(present, SC_P, version),
+      moteur: scPartie(present && statut !== "incomplet", SC_M, version), releve: present, installeLe: present ? ilya(2, 21, 4) : null, verification: "rapide", fichiers: present ? 1380 : 0,
+      basculeInterrompue: statut === "interrompue", dernierEssai: present ? scEssai : null, premiereOuvert: !!S.smartcutPremiere, dossierTravail: "C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\SmartCut", problemes: [], occupe: false };
+    if (statut === "incomplet") e.problemes = ["le moteur manque"];
+    if (statut === "interrompue") e.problemes = ["une installation a été interrompue : ferme Premiere Pro, puis « Réparer »"];
+    return e;
+  };
+  const sc = { etat: scEtat(S.smartcut || "absent", S.smartcut === "maj" ? "0.2.0" : "0.2.0"), appels: [], enCours: null, annule: false };
+  const scAnnonce = () => ({ version: S.smartcut === "maj" ? "0.2.1" : "0.2.0", fichier: `AETHRYON-SmartCut-${S.smartcut === "maj" ? "0.2.1" : "0.2.0"}-beta.zip`,
+    sha256: "3779747136445a9bd155f8e9a801c0a5834d5b3fc96d2460de70f51a94b211d9", taille: 112573232, publiee: "2026-11-04", notes: ["Première bêta publique."] });
+  const scEchec = (etape, code, message) => ({ etape, code, message });
+  window.__maquette.smartcut = Object.assign(sc, {
+    /** Avancement réel tel que le cœur l'envoie (événement « smartcut-progression »). */
+    avancer: (a) => emettre("smartcut-progression", Object.assign({ fait: 0, total: 0, fichiers: null, fichiersTotal: null }, a)),
+    /** Fin réussie : la version annoncée est en place ; essai du moteur (ok par défaut). */
+    terminer: (essai = scEssai) => {
+      const x = sc.enCours; if (!x) return false; sc.enCours = null;
+      const a = scAnnonce(); const avant = sc.etat.version;
+      sc.etat = scEtat("installe", a.version); sc.etat.dernierEssai = essai; S.smartcut = "installe";
+      x.ok({ version: a.version, precedente: avant, deja: false, essai, etat: structuredClone(sc.etat) });
+      return true;
+    },
+    echouer: (code, message, etape = "verification") => { const x = sc.enCours; if (!x) return false; sc.enCours = null; x.ko(scEchec(etape, code, message)); return true; },
+  });
+  const commandesSmartCut = {
+    smartcut_etat: async () => { await attendre(30); return structuredClone(Object.assign(sc.etat, { occupe: !!sc.enCours })); },
+    smartcut_rechercher: async () => {
+      await attendre(60);
+      if (S.smartcutAnnonce === "illisible") throw scEchec("annonce", "reseau", "Site injoignable : vérifie la connexion à Internet.");
+      const a = scAnnonce();
+      const v = sc.etat.version;
+      return { annonce: a, etat: structuredClone(sc.etat), miseAJour: sc.etat.statut !== "absent" && !!v && v !== a.version };
+    },
+    smartcut_installer: ({ action }) => {
+      sc.appels.push(`installer:${action}`);
+      if (sc.enCours) return Promise.reject(scEchec("annonce", "occupe", "Une opération sur SmartCut est déjà en cours : attends sa fin."));
+      if (S.smartcutEchec === "premiere-ouvert" || S.smartcutPremiere) return attendre(120).then(() => { throw scEchec("annonce", "premiere-ouvert", "Premiere Pro est ouvert : ferme-le, puis réessaie. Le panneau SmartCut se charge au démarrage de Premiere ; rien n'a été modifié."); });
+      if (S.smartcutEchec === "reseau") return attendre(120).then(() => { throw scEchec("annonce", "reseau", "Site injoignable : vérifie la connexion à Internet."); });
+      sc.annule = false;
+      return new Promise((ok, ko) => { sc.enCours = { ok, ko, action }; });
+    },
+    smartcut_annuler: () => {
+      sc.appels.push("annuler");
+      sc.annule = true;
+      const x = sc.enCours;
+      if (x) setTimeout(() => { if (sc.enCours === x) { sc.enCours = null; x.ko(scEchec("telechargement", "annule", "Téléchargement annulé : rien n'a été modifié.")); } }, 80);
+      return !!x;
+    },
+    smartcut_verifier: async () => { sc.appels.push("verifier"); await attendre(400); return structuredClone(Object.assign(sc.etat, { verification: "complet", occupe: false })); },
+    smartcut_essayer: async () => { sc.appels.push("essayer"); await attendre(600); return scEssai; },
+    smartcut_desinstaller: async ({ supprimerDonnees }) => {
+      sc.appels.push(`desinstaller:${supprimerDonnees}`);
+      await attendre(300);
+      if (S.smartcutPremiere) throw scEchec("desinstallation", "premiere-ouvert", "Premiere Pro est ouvert : ferme-le, puis réessaie. Le panneau SmartCut se charge au démarrage de Premiere ; rien n'a été modifié.");
+      sc.etat = scEtat("absent", null); S.smartcut = "absent";
+      return { retires: [SC_P, SC_M], gardes: supprimerDonnees ? [] : ["C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\SmartCut"], restes: [] };
+    },
+    smartcut_ouvrir: ({ quoi }) => { sc.appels.push(`ouvrir:${quoi}`); return null; },
+  };
+
   const commandes = {
-    ...commandesCloud,
+    ...commandesCompte,
     ...commandesIndex,
+    ...commandesSmartCut,
     // 3.8.1 « Coller un lien » : le cœur appelle ytapi avec la clé du compte relié ; ici, un transfert est créé.
-    convertir_lien: async ({ url, format }) => {
-      await attendre(160);
-      if (!compte.relie) throw "Reliez d'abord AETHRYON Desktop à votre compte.";
+    convertir_lien: async ({ url, format, par = "auto" }) => {
+      await attendre(60);
+      if (par === "serveur" && !compte.relie) throw "Relie d'abord ton compte AETHRYON.";
       if (S.conversionRefusee) throw S.conversionRefusee;
-      const t = { schema: 1, id: `conv-${Date.now()}`, titre: url, plateforme: /tiktok/.test(url) ? "tiktok" : /x\.com|twitter/.test(url) ? "x" : "youtube", format, etat: "attente", progression: null,
+      const t = { schema: 1, id: `conv-${Date.now()}`, titre: url, lien: url, moteur: par === "serveur" ? "serveur" : "pc", creeLe: new Date().toISOString(), plateforme: /tiktok/.test(url) ? "tiktok" : /x\.com|twitter/.test(url) ? "x" : "youtube", format, etat: "attente", progression: null,
         fichierAttendu: null, chemin: null, erreur: null, majLe: new Date().toISOString(), origine: "desktop" };
       etat.transferts.unshift(t);
+      // Comme le cœur : une conversion lancée par CE Desktop se pilote (pause, reprise, annulation).
+      etat.transfertsPilotables.push(t.id);
       emettre("changement", "transferts");
       return structuredClone(t);
     },
     // Une COPIE à chaque lecture, comme le cœur (sérialisation) : l'interface voit chaque changement.
     // Scénario etatLent (ms) : la PREMIÈRE lecture de l'état tarde, pour voir l'écran de démarrage (e2e/demarrage-zone.mjs).
     etat: async () => { if (S.etatLent) { const t = S.etatLent; S.etatLent = 0; await attendre(t); } return structuredClone(etat); },
-    mode_lancement: () => S.mode,
-    fenetre_prete: () => null, fenetre: () => null, mode_fenetre: () => null,
+    fenetre_prete: () => null, fenetre: () => null,
     // Menu de la zone de notification (zone-menu.html) : la maquette garde la taille mesurée par la page.
     zone_menu_pret: ({ largeur, hauteur }) => { window.__maquette.zone = { largeur, hauteur }; return null; },
     zone_menu_fermer: () => null, zone_menu_choisir: () => null,
     config_modifier: ({ modif }) => { for (const [k, v] of Object.entries(modif)) etat.config[k] = typeof v === "object" && !Array.isArray(v) ? Object.assign({}, etat.config[k], v) : v; return etat.config; },
-    choisir_dossier: () => null, choisir_fichiers: () => [], choisir_premiere: () => null,
+    choisir_dossier: () => null, choisir_fichiers: () => [],
     media_action: () => null,
     importer: ({ ids }) => { envois += 1; const nom = `20261018T030000000Z-maquette-i${envois}.json`; setTimeout(() => resultatCommande({ nom, action: "importer", ids, ok: true, message: `${ids.length} média importé dans le chutier AETHRYON (Montage-voyage).`, le: new Date().toISOString() }), 900); return nom; },
     // Analyse RÉELLE par le code de l'application (Analyseur.tsx) sur les fichiers audio d'essai : formes d'onde.
@@ -619,7 +556,25 @@
     }, ajouter_fichiers: () => [],
     dossier_ajouter: ({ chemin }) => { if (!etat.config.dossiersSurveilles.includes(chemin)) etat.config.dossiersSurveilles.push(chemin); emettre("changement", "config"); return null; },
     dossier_retirer: () => null,
-    transferts_effacer: () => 2, rescanner: () => null, redetecter: () => null,
+    transferts_etat: () => ({ transferts: structuredClone(etat.transferts), transfertsPilotables: [...etat.transfertsPilotables] }),
+    transfert_ouvrir: ({ id }) => { if (S.fichierDeplace === id) throw "Le fichier a été déplacé ou supprimé."; return null; },
+    historique_retirer: ({ id }) => { etat.transferts = etat.transferts.filter((t) => t.id !== id); emettre("changement", "transferts"); return null; },
+    historique_effacer: () => { etat.transferts = etat.transferts.filter((t) => etat.transfertsPilotables.includes(t.id)); emettre("changement", "transferts"); return null; },
+    moteur_etat: () => structuredClone(moteur),
+    moteur_installer: () => { if (moteur.etat !== "installation") window.__maquette.moteur({ etat: "installation", etape: "recherche", fait: 0, total: 0, message: null }); return null; },
+    maj_etat: () => structuredClone(maj),
+    maj_rechercher: async () => { window.__maquette.maj({ phase: "recherche" }); await attendre(300); window.__maquette.maj({ phase: S.maj === "disponible" ? "disponible" : "a-jour" }); return structuredClone(maj); },
+    maj_fermer: () => null,
+    maj_installer: () => { window.__maquette.maj({ phase: "telechargement", fait: 0, total: 32_000_000 }); return null; },
+    profil_etat: () => ({ ...profil }),
+    profil_enregistrer: ({ nom, image }) => { if (nom != null) profil.nom = nom || null; if (image != null) profil.image = image; return { ...profil }; },
+    profil_image_retirer: () => { profil.image = null; return { ...profil }; },
+    dossiers_proposes: () => [["telechargements", "Téléchargements", "Downloads"], ["videos", "Vidéos", "Videos"], ["bureau", "Bureau", "Desktop"]].map(([id, nom, d]) => {
+      const chemin = `C:\\Users\\Élodie\\${d}\\AETHRYON`;
+      return { id, nom, chemin, inscriptible: S.dossierBloque !== id, actuel: norm(chemin) === norm(etat.config.dossierMedias) };
+    }),
+    ouvrir_site: () => null, presse_papiers: () => S.pressePapiers ?? "", fenetre_fond: () => null, reparer_avec_setup: () => null,
+    redetecter: () => null,
     transfert_piloter: async ({ id, action }) => {
       await attendre(60);
       const t = etat.transferts.find((x) => x.id === id);
@@ -639,12 +594,8 @@
       setTimeout(() => emettre("changement", "transferts"), 10);
       return null;
     },
-    diagnostic: async () => { await attendre(150); return { premiere: etat.premiere, creativeCloud: etat.creativeCloud, panneau: etat.panneauCep, panneauPresent: !!etat.panneauCep, dossierDefaut: DM, espaceLibre: 182 * 1024 ** 3, dureeMs: 1180, plateforme: "windows" }; },
-    assistant_executer: installer, assistant_annuler: () => null, assistant_fin: () => null,
-    ouvrir_premiere: () => null, panneau_desinstaller: () => ({ ok: true, code: 0, message: "Panneau retiré par Creative Cloud.", sortie: "" }),
-    ouvrir_dossier: () => null, rapport_exporter: () => null, lancer_desinstalleur: () => null, quitter: () => null,
-    webview2: () => "141.0.3537.71",
-    maj_rechercher: () => ({ actuelle: "1.0.0-beta.4", disponible: false, annonce: { version: "1.0.0-beta.4", fichier: "AETHRYON-Setup-2.0.0-beta.3.exe", sha256: "0".repeat(64), taille: 1, publiee: "2026-10-21", notes: [] } }),
+    ouvrir_premiere: () => null,
+    ouvrir_dossier: () => null, rapport_exporter: () => null, lancer_desinstalleur: () => null,
     // Flux (glisser-déposer) : mêmes réponses que le cœur, sans aucun fichier réel.
     glisser_medias: ({ ids }) => {
       if (glisserEnCours) throw "Un glisser est déjà en cours.";
@@ -662,12 +613,12 @@
     importer_fichiers: importerFichiers,
     importer_annuler: ({ lot }) => { const l = lots.get(lot); if (l) l.annule = true; return !!l; },
     envoyer_vers_premiere: ({ ids }) => {
-      if (S.premiereDeconnecte) return { etat: "non-connecte", message: "Premiere Pro n'est pas connecté : ouvrez le panneau AETHRYON dans Premiere Pro. Rien n'a été envoyé.", age: null };
+      if (S.premiereDeconnecte) return { etat: "non-connecte", message: "Premiere Pro n'est pas connecté : ouvre le panneau AETHRYON dans Premiere Pro. Rien n'a été envoyé.", age: null };
       envois += 1;
       const nom = `20261023T200000000Z-maquette-${envois}.json`;
       const le = new Date().toISOString();
       const r = S.envoiExpire ? { ok: false, expire: true, message: "Expirée : le panneau AETHRYON n'a pas répondu en 2 minutes (Premiere fermé, aucun projet ouvert ou panneau caché)." }
-        : S.envoiEchec ? { ok: false, expire: false, message: "Aucun projet ouvert : ouvrez ou créez un projet dans Premiere Pro pour importer" }
+        : S.envoiEchec ? { ok: false, expire: false, message: "Aucun projet ouvert : ouvre ou crée un projet dans Premiere Pro pour importer" }
         : { ok: true, expire: false, message: `${ids.length} importé${ids.length > 1 ? "s" : ""} dans « AETHRYON » (Montage-voyage)` };
       setTimeout(() => resultatCommande(Object.assign({ nom, action: "importer", ids, le }, r)), S.delaiPanneau);
       return { etat: "envoye", nom };
@@ -685,7 +636,7 @@
     unregisterCallback: (id) => rappels.delete(id),
     convertFileSrc: (chemin, protocole = "asset") => `http://${protocole}.localhost/${encodeURIComponent(chemin)}`,
     invoke: async (cmd, args = {}) => {
-      if (!cmd.startsWith("plugin:")) window.__maquette.appels.push(cmd);
+      if (!cmd.startsWith("plugin:")) { window.__maquette.appels.push(cmd); (window.__maquette.journal ??= []).push({ cmd, args: structuredClone(args) }); }
       const f = commandes[cmd];
       if (!f) throw `Commande inconnue de la maquette : ${cmd}`;
       return f(args);

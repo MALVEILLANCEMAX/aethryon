@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defilementPour, disposer, disposerListe, hauteurTotale, plage, position } from "./grilleVirtuelle";
+import { defilementPour, disposer, hauteurTotale, plage, position } from "./grilleVirtuelle";
 
 const R = { min: 240, ecartX: 20, ecartY: 28, ratio: 0.5625, texte: 52 };
 
@@ -29,7 +29,7 @@ describe("grille virtualisée", () => {
     expect(plage(d, 0, 0, 800)).toEqual({ debut: 0, fin: 0 });
   });
   it("défilement pour rendre visible un élément (clavier), barre collante comprise", () => {
-    const d = disposerListe(800, 60);
+    const d = { colonnes: 1, largeurCarte: 800, hauteurCarte: 60, pas: 60, ecartX: 0, ecartY: 0 };
     expect(defilementPour(d, 0, 0, 600)).toBeNull();
     expect(defilementPour(d, 20, 0, 600)).toBe(20 * 60 + 60 - 600);
     expect(defilementPour(d, 2, 600, 600, 50)).toBe(70);

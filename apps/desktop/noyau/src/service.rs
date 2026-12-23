@@ -4,24 +4,27 @@
 //!   (liste fermée), résultats des commandes envoyées, transferts, détection de Premiere (5 min).
 //! L'interface lit un instantané et reçoit des avis de changement par le trait [`Notifieur`].
 
-use crate::assistant::PanneauCep;
+use crate::panneau::PanneauCep;
 use crate::atomique::{self, Lecture};
 use crate::battements::{self, BattementDesktop, BattementPanneau, Imports, PremiereEtat};
 use crate::bibliotheque::{self, AAnalyser, AnalyseWeb, DossierIndex, EtatMedia, Index, Media, Suivi};
 use crate::chemins::Emplacements;
 use crate::commandes::{self, ActionDesktop, Entrante};
 use crate::config::{self, Config, Prive};
-use crate::conversion::{self, Avancee, Demande};
+use crate::conversion::{self, Avancee, Demande, Echec, Pilote};
+use crate::dossier::{self, Reception};
 use crate::flux;
 use crate::horloge;
 use crate::journal;
+use crate::moteur::{self, lien, EtatMoteur, MoteurPc};
 use crate::nettoyage;
 use crate::noms;
-use crate::plateforme::{self, CreativeCloud, DetectionPremiere, EtatNavigateur, Plateforme};
+use crate::plateforme::{self, DetectionPremiere, EtatNavigateur, Plateforme};
 use crate::surveillance::{Planificateur, Signal, Veilleur};
 use crate::transferts::{self, Transfert};
 use serde::Serialize;
 use serde_json::Value;
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -80,26 +83,28 @@ pub struct Instantane {
     pub version: String,
     pub plateforme: String,
     pub config: Config,
-    pub assistant_termine: bool,
     pub racine: String,
-    pub dossier_config: String,
     pub index: Index,
     pub transferts: Vec<Transfert>,
     pub liaison: Liaison,
     pub imports: Imports,
     pub premiere: DetectionPremiere,
-    pub creative_cloud: CreativeCloud,
     /// Panneau AETHRYON (extension CEP posée par AETHRYON Setup), relu sur le disque à chaque instantané.
     pub panneau_cep: Option<PanneauCep>,
     pub native_messaging: Vec<EtatNavigateur>,
-    pub demarrage_actif: bool,
-    pub desinstallation_presente: bool,
     pub erreurs_dossiers: Vec<(String, String)>,
-    pub journaux: (usize, u64),
     pub resultats: Vec<ResultatEnvoi>,
     pub en_attente: Vec<String>,
     /// Nocturne : transferts que CE Desktop reçoit lui-même en ce moment (conversions) : annulables, et en pause
     /// pendant la réception du fichier. Les autres (navigateur, autre processus) ne se pilotent pas d'ici.
+    pub transferts_pilotables: Vec<String>,
+}
+
+/// 3.0 : la partie « transferts » de l'instantané, seule relue pendant une conversion.
+#[derive(Serialize, Clone, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct EtatTransferts {
+    pub transferts: Vec<Transfert>,
     pub transferts_pilotables: Vec<String>,
 }
 
@@ -113,7 +118,6 @@ struct Etat {
     connecte: bool,
     imports: Imports,
     detection: DetectionPremiere,
-    cc: CreativeCloud,
     erreurs_dossiers: Vec<(String, String)>,
     envoyees: BTreeMap<String, (Vec<String>, String)>,
     resultats: Vec<ResultatEnvoi>,
@@ -127,22 +131,44 @@ pub struct Moteur {
     pub cle: Box<dyn Fn() -> Option<String> + Send + Sync>,
 }
 
+/// 3.0 : qui convertit. Ce PC (ni compte, ni quota), ou le serveur d'AETHRYON (compte relié, quotas) quand l'utilisateur
+/// le demande. L'un ne remplace jamais l'autre de lui-même ; seul un extrait (relais de l'extension) va toujours au
+/// serveur, qui sait le découper.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Par {
+    Pc,
+    Serveur,
+}
+
+/// Moteur retenu pour une conversion, avec ce qu'il lui faut.
+enum Voie {
+    Pc(MoteurPc),
+    Serveur(conversion::Api, String),
+}
+
+const INTERROMPUE: &str = "Interrompue par l'arrêt d'AETHRYON Desktop : relance-la.";
 const PREMIERE_FERME: &str = "Fichier enregistré dans AETHRYON Desktop, mais Premiere Pro n'est pas ouvert (ou le panneau AETHRYON est fermé) : ouvre Premiere Pro, puis importe-le depuis le panneau AETHRYON.";
 const PREMIERE_MUET: &str = "Fichier enregistré dans AETHRYON Desktop, mais le panneau AETHRYON n'a pas répondu (Premiere Pro fermé ou panneau caché) : importe-le depuis le panneau AETHRYON.";
 const PREMIERE_SANS_PROJET: &str = "Fichier enregistré dans AETHRYON Desktop, mais aucun projet n'est ouvert dans Premiere Pro : ouvre un projet, puis importe-le depuis le panneau AETHRYON.";
 
-/// Conversions suivies en même temps, au plus.
+/// Conversions par le serveur suivies en même temps, au plus.
 const CONVERSIONS_MAX: usize = 3;
+/// Conversions en cours ou en attente, au plus (le PC en fait deux à la fois, les autres attendent leur tour).
+const EN_COURS_MAX: usize = 100;
+/// Progression écrite au plus deux fois par seconde et par conversion.
+const RYTHME: Duration = Duration::from_millis(500);
 #[cfg(not(test))]
 const ATTENTE_PAS: Duration = Duration::from_millis(1000);
 #[cfg(test)]
 const ATTENTE_PAS: Duration = Duration::from_millis(50);
 
 struct Partage {
+    moteur: OnceLock<MoteurPc>,
     conversion: OnceLock<Moteur>,
     conversions: AtomicUsize,
     /// Conversions en cours dans ce processus, par identifiant de transfert (annuler, pause, reprise).
-    pilotes: Mutex<HashMap<String, Arc<conversion::Pilote>>>,
+    pilotes: Mutex<HashMap<String, Arc<Pilote>>>,
+    lecteur: Mutex<transferts::Lecteur>,
     emp: Emplacements,
     plateforme: Box<dyn Plateforme>,
     notifieur: Box<dyn Notifieur>,
@@ -172,28 +198,65 @@ pub fn dossier_medias_defaut(p: &dyn Plateforme) -> String {
         .into_owned()
 }
 
-/// Transfert d'une conversion qui commence (3.8.1, contrat §12 proposé).
-fn transfert_initial(d: &Demande) -> Transfert {
+fn echec(code: &str, message: impl Into<String>) -> Echec {
+    Echec { code: code.into(), message: message.into() }
+}
+
+/// Transfert d'une conversion qui commence (3.8.1, contrat §12 proposé). `pc` : par cet ordinateur.
+fn transfert_initial(d: &Demande, pc: bool) -> Transfert {
+    let le = horloge::iso(horloge::maintenant());
     Transfert {
         schema: 1,
         id: d.id.clone(),
         titre: d.titre.clone(),
-        plateforme: conversion::plateforme(&d.url).map(String::from),
+        plateforme: lien::plateforme(&d.url),
         format: Some(d.format.clone()),
         etat: "attente".into(),
-        progression: Some(0.0),
-        fichier_attendu: None,
-        chemin: None,
-        erreur: None,
-        maj_le: horloge::iso(horloge::maintenant()),
+        // Le PC ne mesure rien avant la réception.
+        progression: (!pc).then_some(0.0),
+        maj_le: le.clone(),
         origine: Some(d.origine.clone()),
-        premiere: None,
-        code: None,
-        recus: None,
-        total: None,
-        vitesse: None,
-        pause: None,
+        moteur: Some(if pc { "pc" } else { "serveur" }.into()),
+        lien: (d.origine == "desktop").then(|| d.url.clone()),
+        cree_le: Some(le),
+        ..Transfert::default()
     }
+}
+
+/// Avancement d'une conversion par ce PC, inscrit dans son transfert.
+fn noter_avancee(x: &mut Transfert, a: moteur::Avancee) {
+    use moteur::Avancee as A;
+    match a {
+        A::Attente => {
+            x.etat = "attente".into();
+            (x.vitesse, x.pause) = (None, None);
+        }
+        A::Fiche { titre, duree, plateforme } => {
+            x.titre = titre.or(x.titre.take());
+            x.plateforme = plateforme.or(x.plateforme.take());
+            x.duree = duree;
+        }
+        A::Miniature => x.miniature = Some(format!("{}.jpg", x.id)),
+        A::Reception { recus, total, vitesse, progression } => {
+            x.etat = "telechargement".into();
+            (x.vitesse, x.pause) = (vitesse, None);
+            // Au départ (ou à la reprise), rien n'est encore mesuré : les octets déjà reçus restent affichés.
+            if recus.is_some() {
+                (x.recus, x.total, x.progression) = (recus, total, progression);
+            }
+        }
+        A::Pause => (x.etat, x.vitesse, x.pause) = ("telechargement".into(), None, Some(true)),
+        A::Conversion(p) => {
+            (x.etat, x.progression) = ("conversion".into(), p);
+            (x.vitesse, x.pause) = (None, None);
+        }
+    }
+}
+
+/// Conversion de la session précédente, coupée par l'arrêt d'AETHRYON Desktop. Un fichier déjà enregistré n'attend que la
+/// bibliothèque : il n'est pas concerné.
+fn coupee(t: &Transfert) -> bool {
+    t.moteur.is_some() && !t.termine() && !t.chemin.as_deref().is_some_and(|c| Path::new(c).is_file())
 }
 
 fn dossiers_index(c: &Config) -> Vec<DossierIndex> {
@@ -225,23 +288,32 @@ impl Service {
         let bilan = nettoyage::nettoyer(&emp, &index, horloge::maintenant());
         journal::info("demarrage", &format!("AETHRYON Desktop {} ({}) ; nettoyage : {bilan:?}", crate::VERSION, plateforme.nom()));
         let detection = plateforme::detecter_premiere(plateforme.as_ref(), prive.premiere_exe_manuel.as_deref().map(Path::new));
-        let cc = plateforme.creative_cloud();
+        let mut lecteur = transferts::Lecteur::default();
+        let mut liste = lecteur.lister(&emp.transferts());
+        for t in liste.iter_mut().filter(|t| coupee(t)) {
+            (t.etat, t.code) = ("erreur".into(), Some("annule".into()));
+            t.erreur = Some(INTERROMPUE.into());
+            (t.progression, t.vitesse, t.pause) = (None, None, None);
+            let _ = transferts::ecrire(&emp.transferts(), t);
+        }
+        transferts::borner(&emp.transferts(), &mut liste);
         let (tx, rx) = channel();
         let p = Arc::new(Partage {
+            moteur: OnceLock::new(),
             conversion: OnceLock::new(),
             conversions: AtomicUsize::new(0),
             pilotes: Mutex::new(HashMap::new()),
+            lecteur: Mutex::new(lecteur),
             etat: Mutex::new(Etat {
                 config: ch.config,
                 prive,
                 index,
                 suivi,
-                transferts: transferts::lister(&emp.transferts()),
+                transferts: liste,
                 panneau: None,
                 connecte: false,
                 imports: Imports::default(),
                 detection,
-                cc,
                 erreurs_dossiers: vec![],
                 envoyees: BTreeMap::new(),
                 resultats: vec![],
@@ -278,6 +350,22 @@ impl Service {
     pub fn config(&self) -> Config {
         verrou(&self.p.etat).config.clone()
     }
+    /// Où enregistrer un fichier reçu : le dossier des médias, ou un dossier de secours s'il est inutilisable. Le secours
+    /// est alors surveillé (la bibliothèque y retrouve le fichier) ; le réglage du dossier des médias ne change pas.
+    pub fn dossier_reception(&self) -> Result<Reception, String> {
+        let c = self.config();
+        let r = dossier::choisir(Path::new(&c.dossier_medias), &self.p.plateforme.dossiers_secours()).inspect_err(|m| journal::avert("dossier", m))?;
+        if let Some(a) = &r.avis {
+            journal::avert("dossier", a);
+            let s = r.dossier.to_string_lossy();
+            if !c.dossiers_surveilles.iter().any(|d| noms::est_dans(&s, d)) {
+                if let Err(m) = self.ajouter_dossier(&s) {
+                    journal::avert("dossier", &format!("Dossier de secours non surveillé : {m}"));
+                }
+            }
+        }
+        Ok(r)
+    }
     pub fn assistant_termine(&self) -> bool {
         verrou(&self.p.etat).prive.assistant_termine
     }
@@ -293,6 +381,9 @@ impl Service {
 
     pub fn arreter(&self) {
         self.p.arret.store(true, Ordering::SeqCst);
+        if let Some(m) = self.moteur() {
+            m.arreter();
+        }
         self.signal(Signal::Arret);
     }
 
@@ -300,9 +391,23 @@ impl Service {
         self.signal(Signal::Rescan);
     }
 
-    /// 3.8.1 : pose le moteur de conversion (une seule fois, après la liaison au compte).
+    /// 3.8.1 : pose la conversion par le serveur (une seule fois, après la liaison au compte).
     pub fn installer_conversion(&self, m: Moteur) {
         let _ = self.p.conversion.set(m);
+    }
+
+    /// 3.0 : pose le moteur PC (une seule fois) et le démarre : il s'installe seul en arrière-plan. `outils` : dossier de
+    /// FFmpeg et de QuickJS ; `avis` reçoit chaque changement d'état.
+    pub fn installer_moteur(&self, outils: PathBuf, source: moteur::Source, avis: Box<dyn Fn(&EtatMoteur) + Send + Sync>) {
+        let s = self.clone();
+        let m = MoteurPc::nouveau(&self.p.emp, outils, source, Box::new(move |p| s.p.plateforme.espace_libre(p)), avis);
+        if self.p.moteur.set(m.clone()).is_ok() {
+            m.demarrer();
+        }
+    }
+
+    pub fn moteur(&self) -> Option<&MoteurPc> {
+        self.p.moteur.get()
     }
 
     // ---- Surveillance ---------------------------------------------------------------------------------------------
@@ -513,8 +618,9 @@ impl Service {
                 }
                 Entrante::Expiree { .. } => {}
                 Entrante::Action { nom, commande, action: ActionDesktop::ConvertirPourPremiere { demande } } => {
-                    // Moteur pas encore posé (premières millisecondes du démarrage) : commande reprise au tour suivant.
-                    if self.p.conversion.get().is_none() {
+                    // Moteurs pas encore posés (premières millisecondes du démarrage) : commande reprise au tour suivant.
+                    let pose = if demande.extrait.is_some() { self.p.conversion.get().is_some() } else { self.moteur().is_some() };
+                    if !pose {
                         continue;
                     }
                     let id = demande.id.clone();
@@ -528,9 +634,9 @@ impl Service {
                         });
                         (false, format!("Expirée : {m}"))
                     } else {
-                        match self.convertir(demande) {
+                        match self.convertir(demande, Par::Pc) {
                             Ok(_) => (true, "Conversion lancée par AETHRYON Desktop.".to_string()),
-                            Err(m) => (false, m),
+                            Err(e) => (false, e.message),
                         }
                     };
                     journal::info("commandes", &format!("convertir-pour-premiere de {} : {}", commande.de, if ok { "lancée" } else { "refusée" }));
@@ -597,7 +703,9 @@ impl Service {
     }
 
     fn lire_transferts(&self) {
-        let l = transferts::lister(&self.p.emp.transferts());
+        let dossier = self.p.emp.transferts();
+        let mut l = self.p.lecteur.lock().unwrap_or_else(|x| x.into_inner()).lister(&dossier);
+        transferts::borner(&dossier, &mut l);
         let mut e = verrou(&self.p.etat);
         if l != e.transferts {
             e.transferts = l;
@@ -611,11 +719,9 @@ impl Service {
     pub fn redetecter(&self) {
         let manuel = self.premiere_manuel();
         let d = plateforme::detecter_premiere(self.p.plateforme.as_ref(), manuel.as_deref());
-        let cc = self.p.plateforme.creative_cloud();
         let mut e = verrou(&self.p.etat);
-        let change = d != e.detection || cc != e.cc;
+        let change = d != e.detection;
         e.detection = d;
-        e.cc = cc;
         drop(e);
         if change {
             self.p.notifieur.changement("liaison");
@@ -638,29 +744,34 @@ impl Service {
             version: crate::VERSION.into(),
             plateforme: self.p.plateforme.nom().into(),
             config: e.config.clone(),
-            assistant_termine: e.prive.assistant_termine,
             racine: self.p.emp.racine.to_string_lossy().into_owned(),
-            dossier_config: self.p.emp.config.to_string_lossy().into_owned(),
             index: e.index.clone(),
             transferts: e.transferts.clone(),
             liaison: Liaison { connecte: panneau.as_ref().map(|b| b.connecte(t)).unwrap_or(false), age: panneau.as_ref().and_then(|b| b.age(t)), panneau },
             imports: e.imports.clone(),
             premiere: e.detection.clone(),
-            creative_cloud: e.cc.clone(),
-            panneau_cep: crate::assistant::detecter_panneau_cep(&self.p.emp),
+            panneau_cep: crate::panneau::detecter_panneau_cep(&self.p.emp),
             native_messaging: plateforme::etat_nm(self.p.plateforme.as_ref(), &self.p.emp.manifeste_nm()),
-            demarrage_actif: plateforme::demarrage_auto_actif(self.p.plateforme.as_ref(), &self.p.exe),
-            desinstallation_presente: self.p.plateforme.reg_lire(plateforme::CLE_DESINSTALLATION, Some("DisplayVersion")).is_some(),
             erreurs_dossiers: e.erreurs_dossiers.clone(),
-            journaux: journal::resume(&self.p.emp.journaux()),
             resultats: e.resultats.clone(),
             en_attente,
-            transferts_pilotables: {
-                let mut v: Vec<String> = self.p.pilotes.lock().unwrap_or_else(|x| x.into_inner()).keys().cloned().collect();
-                v.sort();
-                v
-            },
+            transferts_pilotables: self.pilotables(),
         }
+    }
+
+    /// 3.0 : seulement les transferts, relus par l'interface à chaque avis « transferts ».
+    pub fn etat_transferts(&self) -> EtatTransferts {
+        EtatTransferts { transferts: verrou(&self.p.etat).transferts.clone(), transferts_pilotables: self.pilotables() }
+    }
+
+    fn pilotes(&self) -> MutexGuard<'_, HashMap<String, Arc<Pilote>>> {
+        self.p.pilotes.lock().unwrap_or_else(|x| x.into_inner())
+    }
+
+    fn pilotables(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.pilotes().keys().cloned().collect();
+        v.sort();
+        v
     }
 
     /// Recharge config et réglages privés depuis le disque (après l'assistant).
@@ -718,7 +829,7 @@ impl Service {
     pub fn retirer_dossier(&self, chemin: &str) -> Result<(), String> {
         let c = self.config();
         if noms::normaliser_pour_id(chemin) == noms::normaliser_pour_id(&c.dossier_medias) {
-            return Err("Le dossier des médias principal reste surveillé ; changez-le dans Paramètres.".into());
+            return Err("C'est là que tes conversions arrivent : change d'abord de dossier dans Réglages.".into());
         }
         let l: Vec<String> = c.dossiers_surveilles.into_iter().filter(|d| noms::normaliser_pour_id(d) != noms::normaliser_pour_id(chemin)).collect();
         self.modifier_config(&serde_json::json!({ "dossiersSurveilles": l })).map(|_| ())
@@ -756,7 +867,7 @@ impl Service {
         if !b.as_ref().map(|b| b.connecte(t)).unwrap_or(false) {
             let message = match age {
                 Some(a) if a >= 0.0 => format!("Premiere Pro n'est pas connecté : le panneau AETHRYON ne donne plus signe de vie depuis {} s. Rien n'a été envoyé.", a.round() as i64),
-                _ => "Premiere Pro n'est pas connecté : ouvrez le panneau AETHRYON dans Premiere Pro. Rien n'a été envoyé.".to_string(),
+                _ => "Premiere Pro n'est pas connecté : ouvre le panneau AETHRYON dans Premiere Pro. Rien n'a été envoyé.".to_string(),
             };
             journal::info("flux", "Envoi vers Premiere : panneau non connecté, rien n'a été envoyé.");
             return Ok(Envoi::NonConnecte { message, age });
@@ -765,60 +876,112 @@ impl Service {
         Ok(Envoi::Envoye { nom })
     }
 
-    // ---- Conversion d'un lien (3.8.1) ---------------------------------------------------------------------------------
+    // ---- Conversion d'un lien (3.8.1 ; par ce PC depuis la 3.0) ---------------------------------------------------------
 
-    /// Lance une conversion par ytapi avec la clé du compte relié : le transfert est écrit « attente » tout de suite, puis
-    /// suivi dans un fil (conversion, téléchargement, « pret » quand la bibliothèque a le fichier) ; `premiere` : import
-    /// demandé ensuite au panneau (commande `importer`, §5), résultat RÉEL noté dans le transfert.
-    pub fn convertir(&self, d: Demande) -> Result<Transfert, String> {
+    /// Lance une conversion : le transfert est écrit « attente » tout de suite, puis suivi dans un fil (réception,
+    /// conversion, « pret » quand la bibliothèque a le fichier) ; `premiere` : import demandé ensuite au panneau (commande
+    /// `importer`, §5), résultat RÉEL noté dans le transfert.
+    pub fn convertir(&self, d: Demande, par: Par) -> Result<Transfert, Echec> {
         if !transferts::id_valide(&d.id) || !transferts::FORMATS.contains(&d.format.as_str()) {
-            return Err("Demande de conversion invalide.".into());
+            return Err(echec("interne", "Demande de conversion invalide."));
         }
-        // « Coller un lien » du Desktop : aussi Bluesky et Wikimedia Commons ; extension et panneau : contrat §12.
-        let url = if d.origine == "desktop" { conversion::valider_url_desktop(&d.url)? } else { conversion::valider_url(&d.url)? };
-        let d = Demande { url, ..d };
-        let avec_trace = d.origine == "extension";
-        let refuser = |code: &str, m: &str| {
-            if avec_trace {
-                self.ecrire_transfert(&Transfert { etat: "erreur".into(), code: Some(code.into()), erreur: Some(m.into()), progression: None, ..transfert_initial(&d) });
-            }
-            Err(m.to_string())
-        };
-        let Some(moteur) = self.p.conversion.get() else {
-            return refuser("demarrage", "AETHRYON Desktop démarre encore : réessaie dans un instant.");
-        };
-        let Some(cle) = (moteur.cle)() else {
-            return refuser("non_relie", conversion::TEXTE_NON_RELIE);
-        };
-        if self.p.conversions.fetch_add(1, Ordering::SeqCst) >= CONVERSIONS_MAX {
-            self.p.conversions.fetch_sub(1, Ordering::SeqCst);
-            return refuser("occupe", "Trois conversions sont déjà en cours : attends la fin de l'une d'elles, puis relance.");
+        if self.pilotes().contains_key(&d.id) {
+            return Err(echec("interne", "Cette conversion est déjà en cours."));
         }
-        let t = transfert_initial(&d);
-        self.ecrire_transfert(&t);
-        journal::info("conversion", &format!("Conversion demandée ({}, {}{}).", d.origine, d.format, if d.extrait.is_some() { ", extrait" } else { "" }));
-        let pilote = Arc::new(conversion::Pilote::default());
-        self.p.pilotes.lock().unwrap_or_else(|x| x.into_inner()).insert(d.id.clone(), pilote.clone());
-        let s = self.clone();
-        let api = moteur.api.clone();
-        let depart = t.clone();
-        let suivie = d.clone();
-        let lance = std::thread::Builder::new().name("aethryon-conversion".into()).spawn(move || {
-            s.suivre_conversion(suivie, &api, &cle, &pilote);
-            s.p.conversions.fetch_sub(1, Ordering::SeqCst);
-        });
-        if lance.is_err() {
-            self.p.pilotes.lock().unwrap_or_else(|x| x.into_inner()).remove(&d.id);
-            self.p.conversions.fetch_sub(1, Ordering::SeqCst);
-            return refuser("interne", "Conversion impossible à lancer.");
+        let pc = par == Par::Pc && d.extrait.is_none();
+        let r = self.voie(&d, pc).and_then(|(url, v)| self.lancer(Demande { url, ..d.clone() }, v));
+        // Relais de l'extension : c'est dans le transfert qu'elle lit le refus.
+        if let (Err(e), "extension") = (&r, d.origine.as_str()) {
+            self.ecrire_transfert(&Transfert { etat: "erreur".into(), code: Some(e.code.clone()), erreur: Some(e.message.clone()), progression: None, ..transfert_initial(&d, pc) });
         }
-        Ok(depart)
+        r
     }
 
-    fn suivre_conversion(&self, d: Demande, api: &conversion::Api, cle: &str, pilote: &conversion::Pilote) {
-        let dossier = PathBuf::from(self.config().dossier_medias);
+    /// Lien vérifié, avant toute requête, et moteur qui le recevra.
+    fn voie(&self, d: &Demande, pc: bool) -> Result<(String, Voie), Echec> {
+        let demarrage = "AETHRYON Desktop démarre encore : réessaie dans un instant.";
+        // Relais de l'extension : seulement les plateformes du contrat §12. Le PC, lui, accepte toute page publique.
+        let extension = d.origine == "extension";
+        let url = if extension { conversion::valider_url(&d.url) } else if pc { Ok(d.url.clone()) } else { conversion::valider_url_desktop(&d.url) };
+        let url = url.map_err(|m| echec("lien_refuse", m))?;
+        if pc {
+            let m = self.moteur().ok_or_else(|| echec("moteur_absent", demarrage))?;
+            return Ok((lien::valider(&url, m.est_essai())?, Voie::Pc(m.clone())));
+        }
+        if let Some(nom) = lien::refusee(&url) {
+            return Err(lien::refus_plateforme(nom).into());
+        }
+        let m = self.p.conversion.get().ok_or_else(|| echec("demarrage", demarrage))?;
+        let cle = (m.cle)().ok_or_else(|| echec("non_relie", conversion::TEXTE_NON_RELIE))?;
+        Ok((url, Voie::Serveur(m.api.clone(), cle)))
+    }
+
+    fn lancer(&self, d: Demande, v: Voie) -> Result<Transfert, Echec> {
+        let pc = matches!(v, Voie::Pc(_));
+        if self.pilotes().len() >= EN_COURS_MAX {
+            return Err(echec("occupe", format!("{EN_COURS_MAX} conversions attendent déjà : attends la fin de l'une d'elles, puis relance.")));
+        }
+        if !pc && self.p.conversions.fetch_add(1, Ordering::SeqCst) >= CONVERSIONS_MAX {
+            self.p.conversions.fetch_sub(1, Ordering::SeqCst);
+            return Err(echec("occupe", "Trois conversions sont déjà en cours : attends la fin de l'une d'elles, puis relance."));
+        }
+        let t = transfert_initial(&d, pc);
+        let pilote = Arc::new(Pilote::default());
+        self.pilotes().insert(d.id.clone(), pilote.clone());
+        self.ecrire_transfert(&t);
+        journal::info("conversion", &format!("Conversion demandée ({}, {}{}, {}).", d.origine, d.format, if d.extrait.is_some() { ", extrait" } else { "" }, if pc { "par ce PC" } else { "par le serveur" }));
+        let (s, id) = (self.clone(), d.id.clone());
+        let lance = std::thread::Builder::new().name("aethryon-conversion".into()).spawn(move || {
+            let recu = match &v {
+                Voie::Pc(m) => s.suivre_pc(&d, m, &pilote),
+                Voie::Serveur(api, cle) => s.suivre_serveur(&d, api, cle, &pilote),
+            };
+            s.finir_conversion(&d, &pilote, recu);
+            if !pc {
+                s.p.conversions.fetch_sub(1, Ordering::SeqCst);
+            }
+        });
+        if lance.is_err() {
+            self.pilotes().remove(&id);
+            if !pc {
+                self.p.conversions.fetch_sub(1, Ordering::SeqCst);
+            }
+            let e = echec("interne", "Conversion impossible à lancer.");
+            self.modifier_transfert(&id, |x| (x.etat, x.code, x.erreur) = ("erreur".into(), Some(e.code.clone()), Some(e.message.clone())));
+            return Err(e);
+        }
+        Ok(t)
+    }
+
+    /// Conversion par ce PC : fichier enregistré, et avis éventuel (dossier de secours).
+    fn suivre_pc(&self, d: &Demande, m: &MoteurPc, pilote: &Pilote) -> Result<(PathBuf, Option<String>), Echec> {
+        let reception = || self.dossier_reception().map_err(|m| moteur::erreurs::echec(conversion::CODE_DOSSIER, m));
+        let (mut dernier, mut retenue) = (None, None);
+        let r = m.convertir(&moteur::Demande { id: &d.id, url: &d.url, format: &d.format }, pilote, &reception, &mut |a| {
+            // Une étape nouvelle est écrite tout de suite, avec le dernier chiffre de la précédente ; la suite d'une même
+            // étape, à son rythme.
+            let etape = std::mem::discriminant(&a);
+            if dernier.is_some_and(|(e, t): (_, Instant)| e == etape && t.elapsed() < RYTHME) {
+                retenue = Some(a);
+                return;
+            }
+            dernier = Some((etape, Instant::now()));
+            let avant = retenue.take();
+            self.modifier_transfert(&d.id, |x| avant.into_iter().chain([a]).for_each(|a| noter_avancee(x, a)));
+        });
+        r.map(|f| (f.chemin, f.avis)).map_err(Echec::from)
+    }
+
+    /// Conversion par le serveur (ytapi, clé du compte relié) : fichier enregistré, et avis éventuel.
+    fn suivre_serveur(&self, d: &Demande, api: &conversion::Api, cle: &str, pilote: &Pilote) -> Result<(PathBuf, Option<String>), Echec> {
+        let avis: RefCell<Option<String>> = RefCell::default();
+        let reception = || {
+            let r = self.dossier_reception().map_err(|m| echec(conversion::CODE_DOSSIER, m))?;
+            *avis.borrow_mut() = r.avis;
+            Ok(r.dossier)
+        };
         let mut dernier: Option<(String, Instant)> = None;
-        let r = conversion::convertir(api, cle, &d, &dossier, &self.p.arret, pilote, &mut |a| {
+        let chemin = conversion::convertir(api, cle, d, &reception, &self.p.arret, pilote, &mut |a| {
             // (étape notée pour le rythme d'écriture, état écrit dans le transfert, mise à jour)
             let (etape, etat, maj): (&str, &str, Box<dyn FnOnce(&mut Transfert)>) = match a {
                 Avancee::Attente => ("attente", "attente", Box::new(|_| {})),
@@ -836,9 +999,8 @@ impl Service {
                     (x.recus, x.total, x.vitesse, x.pause) = (Some(recus), total, None, Some(true));
                 })),
             };
-            // Un changement d'étape (pause et reprise comprises) part tout de suite ; la progression au plus deux fois
-            // par seconde.
-            let change = dernier.as_ref().is_none_or(|(e, t)| e != etape || t.elapsed() >= Duration::from_millis(500));
+            // Un changement d'étape (pause et reprise comprises) part tout de suite ; la progression, à son rythme.
+            let change = dernier.as_ref().is_none_or(|(e, t)| e != etape || t.elapsed() >= RYTHME);
             if change {
                 dernier = Some((etape.to_string(), Instant::now()));
                 self.modifier_transfert(&d.id, |x| {
@@ -848,11 +1010,17 @@ impl Service {
                     maj(x);
                 });
             }
-        });
+        })?;
+        Ok((chemin, avis.take()))
+    }
+
+    /// Fin d'une conversion : échec noté avec son code, ou fichier annoncé à la surveillance, qui relie le transfert
+    /// (« pret ») dès que la bibliothèque a le fichier ; puis import éventuel dans Premiere Pro.
+    fn finir_conversion(&self, d: &Demande, pilote: &Pilote, recu: Result<(PathBuf, Option<String>), Echec>) {
         // Fichier reçu (ou échec) : plus rien à piloter ; l'import éventuel dans Premiere suit sans pilote.
-        self.p.pilotes.lock().unwrap_or_else(|x| x.into_inner()).remove(&d.id);
-        let chemin = match r {
-            Ok(c) => c,
+        self.pilotes().remove(&d.id);
+        let (chemin, avis) = match recu {
+            Ok(r) => r,
             Err(e) => {
                 let demande = pilote.annule() && e.code == "annule";
                 if demande {
@@ -863,7 +1031,7 @@ impl Service {
                 self.modifier_transfert(&d.id, |x| {
                     x.etat = "erreur".into();
                     x.code = Some(e.code.chars().take(40).collect());
-                    x.erreur = Some(if demande { "Annulé à ta demande.".into() } else { e.message.clone() });
+                    x.erreur = Some(if demande { "Annulé à ta demande.".into() } else if self.p.arret.load(Ordering::SeqCst) { INTERROMPUE.into() } else { e.message.clone() });
                     x.progression = None;
                     (x.vitesse, x.pause) = (None, None);
                 });
@@ -872,11 +1040,12 @@ impl Service {
         };
         let nom = chemin.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         journal::info("conversion", &format!("Fichier enregistré : {nom}"));
-        // Fichier complet : la surveillance le découvre, puis relie le transfert (« pret ») par son nom.
         self.modifier_transfert(&d.id, |x| {
-            x.etat = "telechargement".into();
             x.progression = Some(1.0);
             x.fichier_attendu = Some(nom.clone());
+            x.chemin = Some(chemin.to_string_lossy().into_owned());
+            x.taille = std::fs::metadata(&chemin).ok().map(|m| m.len());
+            x.avis = avis;
             (x.vitesse, x.pause) = (None, None);
             x.recus = x.total.or(x.recus);
         });
@@ -940,7 +1109,7 @@ impl Service {
     /// Nocturne (écran Transferts) : `annuler` une conversion de CE Desktop à toute étape, la mettre en `pause` pendant
     /// la réception du fichier, ou la `reprendre`. Refus clair pour un transfert qui ne se pilote pas d'ici.
     pub fn piloter_transfert(&self, id: &str, action: &str) -> Result<(), String> {
-        let pilote = self.p.pilotes.lock().unwrap_or_else(|x| x.into_inner()).get(id).cloned();
+        let pilote = self.pilotes().get(id).cloned();
         let Some(p) = pilote else {
             return Err("Ce transfert ne se pilote pas depuis AETHRYON Desktop (reçu par le navigateur, ou déjà terminé).".into());
         };
@@ -951,7 +1120,7 @@ impl Service {
             }
             "pause" => {
                 if self.lire_transfert(id).is_none_or(|t| t.etat != "telechargement") {
-                    return Err("La pause n'est possible que pendant la réception du fichier : la conversion a lieu sur le serveur.".into());
+                    return Err("La pause n'est possible que pendant la réception du fichier.".into());
                 }
                 p.mettre_en_pause(true);
             }
@@ -979,8 +1148,10 @@ impl Service {
             let mut e = verrou(&self.p.etat);
             match e.transferts.iter().position(|x| x.id == t.id) {
                 Some(i) => e.transferts[i] = t,
-                None => e.transferts.insert(0, t),
+                None => e.transferts.push(t),
             }
+            transferts::trier(&mut e.transferts);
+            transferts::borner(&self.p.emp.transferts(), &mut e.transferts);
         }
         self.p.notifieur.changement("transferts");
     }
@@ -1027,20 +1198,6 @@ impl Service {
         verrou(&self.p.etat).index.medias.clone()
     }
 
-    /// Médias de la bibliothèque à envoyer vers AETHRYON Cloud : désignés par identifiant, disponibles, dans un dossier
-    /// surveillé, fichiers ordinaires (jamais un chemin venu de l'interface). Taille relue sur le disque.
-    pub fn fichiers_pour_cloud(&self, ids: &[String]) -> Result<Vec<crate::cloud::FichierLocal>, String> {
-        let chemins = self.chemins_pour_glisser(ids)?;
-        let e = verrou(&self.p.etat);
-        let mut v = Vec::new();
-        for (id, p) in chemins {
-            let m = e.index.media(&id).ok_or("Média inconnu de la bibliothèque.")?;
-            let taille = std::fs::metadata(&p).map(|x| x.len()).map_err(|_| format!("« {} » est illisible.", m.nom))?;
-            v.push(crate::cloud::FichierLocal { media_id: Some(id.clone()), chemin: p, nom: format!("{}.{}", m.nom, m.ext), taille });
-        }
-        Ok(v)
-    }
-
     /// Classe ce qui survole la fenêtre ou y est déposé (`autorise` : chemins remis par le système).
     pub fn classer_chemins(&self, chemins: &[String], autorise: &dyn Fn(&str) -> bool) -> flux::Classement {
         let (index, surveilles) = {
@@ -1057,7 +1214,8 @@ impl Service {
             let e = verrou(&self.p.etat);
             (e.index.clone(), e.config.clone())
         };
-        let dossier = PathBuf::from(&config.dossier_medias);
+        // Aucun dossier utilisable : `flux::importer` le dit fichier par fichier.
+        let dossier = self.dossier_reception().map(|r| r.dossier).unwrap_or_else(|_| PathBuf::from(&config.dossier_medias));
         let cible = flux::Cible {
             dossier: &dossier,
             espace_libre: self.p.plateforme.espace_libre(&dossier),
@@ -1078,16 +1236,6 @@ impl Service {
             self.rescanner();
         }
         b
-    }
-
-    /// Note dans `config.json` la version du panneau installé (ou son retrait : `None`).
-    pub fn marquer_panneau(&self, version: Option<String>) {
-        let mut e = verrou(&self.p.etat);
-        e.config.premiere.installe_le = version.as_ref().map(|_| horloge::iso(horloge::maintenant()));
-        e.config.premiere.ccx_installe = version;
-        let _ = config::enregistrer(&self.p.emp, &e.config);
-        drop(e);
-        self.p.notifieur.changement("config");
     }
 
     pub fn a_analyser(&self, max: usize) -> Vec<AAnalyser> {
@@ -1147,8 +1295,7 @@ impl Service {
 
     /// Copie des fichiers choisis par l'utilisateur dans le dossier des médias (noms nettoyés, jamais d'écrasement).
     pub fn ajouter_fichiers(&self, chemins: &[String]) -> Result<Vec<String>, String> {
-        let dossier = PathBuf::from(self.config().dossier_medias);
-        std::fs::create_dir_all(&dossier).map_err(|e| format!("Dossier des médias indisponible ({}).", e.kind()))?;
+        let dossier = self.dossier_reception()?.dossier;
         let mut copies = Vec::new();
         for c in chemins {
             let src = PathBuf::from(c);
@@ -1166,7 +1313,7 @@ impl Service {
                 n += 1;
             }
             if cible.to_string_lossy().chars().count() > noms::CHEMIN_MAX {
-                return Err(format!("Chemin trop long pour Windows : « {nom} ». Renommez le fichier ou choisissez un dossier plus court."));
+                return Err(format!("Chemin trop long pour Windows : « {nom} ». Renomme le fichier ou choisis un dossier plus court."));
             }
             std::fs::copy(&src, &cible).map_err(|e| format!("Copie de « {nom} » impossible ({}).", e.kind()))?;
             copies.push(cible.to_string_lossy().into_owned());
@@ -1176,10 +1323,43 @@ impl Service {
         Ok(copies)
     }
 
-    pub fn effacer_transferts_termines(&self) -> usize {
-        let n = transferts::effacer_termines(&self.p.emp.transferts());
+    /// Retire une conversion de l'historique, avec son lien et sa miniature ; jamais le fichier converti.
+    pub fn historique_retirer(&self, id: &str) -> Result<(), String> {
+        if self.pilotes().contains_key(id) {
+            return Err("Cette conversion est en cours : annule-la d'abord.".into());
+        }
+        match transferts::retirer(&self.p.emp.transferts(), id) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(format!("Historique non modifié ({}).", e.kind())),
+            _ => self.lire_transferts(),
+        }
+        Ok(())
+    }
+
+    /// Vide l'historique : tout ce qui est terminé, et ce qui ne bouge plus depuis une heure sans être une conversion en
+    /// cours (transfert abandonné par le navigateur). Jamais les fichiers convertis. Renvoie le nombre de retraits.
+    pub fn historique_effacer(&self) -> usize {
+        let (dossier, t) = (self.p.emp.transferts(), horloge::maintenant());
+        let en_cours = self.pilotables();
+        let fini = |x: &Transfert| x.termine() || horloge::age_secondes(&x.maj_le, t).is_none_or(|a| a > 3600.0);
+        let n = transferts::lister(&dossier).iter().filter(|x| !en_cours.contains(&x.id) && fini(x) && transferts::retirer(&dossier, &x.id).is_ok()).count();
         self.lire_transferts();
         n
+    }
+
+    /// Ouvre le fichier d'une conversion terminée (`ouvrir`), ou le montre dans l'Explorateur (`explorateur`), d'après la
+    /// liste du Desktop : jamais un chemin venu de l'interface, jamais autre chose qu'un média.
+    pub fn ouvrir_transfert(&self, id: &str, action: &str) -> Result<(), String> {
+        let t = verrou(&self.p.etat).transferts.iter().find(|t| t.id == id).cloned();
+        let chemin = t.filter(|t| t.etat == "pret").and_then(|t| t.chemin).map(PathBuf::from).ok_or("Cette conversion n'est pas terminée.")?;
+        let media = chemin.extension().is_some_and(|e| bibliotheque::type_par_extension(&e.to_string_lossy().to_lowercase()).is_some());
+        if !media || !std::fs::symlink_metadata(&chemin).is_ok_and(|m| m.file_type().is_file()) {
+            return Err("Le fichier a été déplacé ou supprimé.".into());
+        }
+        match action {
+            "ouvrir" => self.p.plateforme.ouvrir(&chemin),
+            "explorateur" => self.p.plateforme.afficher_dans_explorateur(&chemin),
+            _ => Err("Action inconnue.".into()),
+        }
     }
 
     /// Rapport de diagnostic exporté par l'utilisateur (aucun secret : versions, états, réglages, fin du journal).
@@ -1187,13 +1367,16 @@ impl Service {
         let i = self.instantane();
         let mut r = String::new();
         r.push_str(&format!("Rapport AETHRYON Desktop {} — {}\n\n", i.version, horloge::iso(horloge::maintenant())));
-        r.push_str(&format!("Plateforme : {}\nRacine des échanges : {}\nConfiguration : {}\n", i.plateforme, i.racine, i.dossier_config));
+        r.push_str(&format!("Plateforme : {}\nRacine des échanges : {}\nConfiguration : {}\n", i.plateforme, i.racine, self.p.emp.config.display()));
         r.push_str(&format!("Premiere Pro : {}\n", serde_json::to_string(&i.premiere).unwrap_or_default()));
-        r.push_str(&format!("Creative Cloud : {}\n", serde_json::to_string(&i.creative_cloud).unwrap_or_default()));
         r.push_str(&format!("Panneau AETHRYON (CEP) : {}\n", serde_json::to_string(&i.panneau_cep).unwrap_or_default()));
         r.push_str(&format!("Panneau connecté : {} (âge {:?} s)\n", i.liaison.connecte, i.liaison.age));
         r.push_str(&format!("Native Messaging : {}\n", serde_json::to_string(&i.native_messaging).unwrap_or_default()));
-        r.push_str(&format!("Démarrage automatique : {}\n", i.demarrage_actif));
+        let sc = crate::smartcut::etat(&self.p.emp, self.plateforme(), false);
+        r.push_str(&format!("AETHRYON SmartCut : {} {} ; relevé {} ; essai {} ; écarts {:?}\n", serde_json::to_string(&sc.statut).unwrap_or_default(), sc.version.as_deref().unwrap_or("-"), sc.releve,
+            sc.dernier_essai.as_ref().map(|e| e.message.as_str()).unwrap_or("-"), sc.problemes));
+        r.push_str(&format!("Moteur PC : {}\n", self.moteur().map_or("-".into(), MoteurPc::resume)));
+        r.push_str(&format!("Démarrage automatique : {}\n", plateforme::demarrage_auto_actif(self.plateforme(), &self.p.exe)));
         r.push_str(&format!("Réglages : {}\n", serde_json::to_string(&i.config).unwrap_or_default()));
         r.push_str(&format!("Bibliothèque : {} média(s) ; dossiers en erreur : {:?}\n", i.index.medias.len(), i.erreurs_dossiers));
         r.push_str(&format!("Transferts : {}\n\n--- Journal (200 dernières lignes) ---\n", i.transferts.len()));
@@ -1391,7 +1574,8 @@ mod tests {
     /// 3.8.1 (contrat §12, proposé) : « Envoyer vers › Premiere Pro » de l'extension → hôte NM (`envoyer-premiere`, liste
     /// fermée, aucun jeton) → commande `convertir-pour-premiere` → le Desktop convertit avec SA clé (faux ytapi local),
     /// enregistre `<nom>.part` puis un nom unique, la bibliothèque l'indexe, commande `importer` pour le panneau, résultat
-    /// réel rendu par `etat-envoi`. Desktop non relié : refus clair, rien n'est demandé au serveur.
+    /// réel rendu par `etat-envoi`. Desktop non relié : refus clair, rien n'est demandé au serveur. 3.0 : seulement pour un
+    /// extrait, que le serveur sait découper (vidéo entière : module `par_ce_pc`).
     #[test]
     fn envoi_premiere_commande_preparer_puis_importer() {
         use crate::essais_http::{Reponse, Serveur};
@@ -1438,7 +1622,7 @@ mod tests {
         // 1. Hôte NM : liste fermée (un jeton fait refuser le message sans être répété), puis l'envoi accepté.
         let trame = |v: serde_json::Value| { let mut o = Vec::new(); crate::nm::ecrire_message(&mut o, &v).unwrap(); o };
         let mut entree = trame(serde_json::json!({ "type": "envoyer-premiere", "id": "Ab3dEf6hIj9kLm2n", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "jeton": "SECRET-NE-PAS-ECRIRE" }));
-        entree.extend(trame(serde_json::json!({ "type": "envoyer-premiere", "id": "Ab3dEf6hIj9kLm2n", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "titre": "Coucher de soleil" })));
+        entree.extend(trame(serde_json::json!({ "type": "envoyer-premiere", "id": "Ab3dEf6hIj9kLm2n", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "titre": "Coucher de soleil", "debut": 1.5, "fin": 5.5 })));
         let lances = AtomicUsize::new(0);
         let lancer = || {
             lances.fetch_add(1, Ordering::SeqCst);
@@ -1454,14 +1638,14 @@ mod tests {
         assert_eq!((r2["ok"].clone(), r2["etat"].clone(), r2["desktop"].clone()), (serde_json::json!(true), serde_json::json!("envoye"), serde_json::json!(true)), "{r2}");
         assert_eq!(lances.load(Ordering::SeqCst), 0, "Desktop en marche : rien à lancer");
 
-        // 2. Le Desktop prend la commande, convertit avec SA clé : MP4 H.264 pour Premiere (1080p, transcode).
+        // 2. Le Desktop prend la commande, convertit avec SA clé : extrait MP4 pour Premiere (1080p, H.264 + AAC).
         let id_tr = "Ab3dEf6hIj9kLm2n";
         let etat = |id: &str| crate::nm::etat_envoi(serde_json::json!({ "type": "etat-envoi", "id": id }).as_object().unwrap(), &emp, true);
         assert!(attendre(|| s.lire_transfert(id_tr).is_some_and(|t| t.etat == "pret"), 40), "{:?}", s.lire_transfert(id_tr));
         let post = srv.vues("POST", "/media/jobs");
         assert_eq!(post.len(), 1);
         assert_eq!(post[0].entete("authorization"), Some("Bearer ytc_cle_du_desktop_relie"));
-        assert_eq!(post[0].json(), serde_json::json!({ "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "fmt": "mp4", "quality": "1080", "transcode": true }));
+        assert_eq!(post[0].json(), serde_json::json!({ "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "fmt": "mp4", "quality": "1080", "startMs": 1500, "endMs": 5500 }));
         assert!(srv.vues("GET", "/media/jobs/job_abc123/file/").iter().all(|r| r.entete("authorization") == Some("Bearer ytc_cle_du_desktop_relie")));
         // Nom unique : l'ancien fichier du même nom n'est jamais écrasé ; aucun .part ne reste.
         let final_ = medias.join("Coucher de soleil [abc] (2).mp4");
@@ -1489,13 +1673,14 @@ mod tests {
         assert!(attendre(|| etat(id_tr)["etat"] == "importe", 10), "{}", etat(id_tr));
         let t = s.lire_transfert(id_tr).unwrap();
         assert_eq!((t.origine.as_deref(), t.premiere.as_deref(), t.titre.as_deref()), (Some("extension"), Some("importe"), Some("Coucher de soleil")));
+        assert_eq!((t.moteur.as_deref(), t.lien, t.taille), (Some("serveur"), None, Some(taille)), "jamais de lien pour l'extension");
         let commande_conv = std::fs::read_dir(emp.traitees()).unwrap().flatten().map(|e| std::fs::read_to_string(e.path()).unwrap()).find(|c| c.contains("convertir-pour-premiere")).unwrap();
         assert!(!commande_conv.contains("ytc_") && commande_conv.contains("\"ok\": true"), "la commande ne porte jamais la clé");
 
         // 4. Desktop plus relié : refus clair, l'extension l'apprend (« non-relie »), aucune requête au serveur.
         *cle.lock().unwrap() = None;
-        let d2 = Demande { id: "Zz9yXw8vUt7sRq6p".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), format: "mp3".into(), extrait: None, titre: None, origine: "extension".into(), premiere: true };
-        assert_eq!(s.convertir(d2).unwrap_err(), conversion::TEXTE_NON_RELIE);
+        let d2 = Demande { id: "Zz9yXw8vUt7sRq6p".into(), url: "https://youtu.be/dQw4w9WgXcQ".into(), format: "mp3".into(), extrait: Some((0, 5000)), titre: None, origine: "extension".into(), premiere: true };
+        assert_eq!(s.convertir(d2, Par::Pc).unwrap_err(), echec("non_relie", conversion::TEXTE_NON_RELIE));
         assert_eq!(etat("Zz9yXw8vUt7sRq6p")["etat"], "non-relie");
         assert_eq!(srv.vues("POST", "/media/jobs").len(), 1);
 
@@ -1542,7 +1727,7 @@ mod tests {
         assert!(s.piloter_transfert("inconnu", "pause").unwrap_err().contains("ne se pilote pas"));
         let id = conversion::id_desktop();
         let dem = Demande { id: id.clone(), url: "https://youtu.be/abc".into(), format: "mp4".into(), extrait: None, titre: None, origine: "desktop".into(), premiere: false };
-        s.convertir(dem).unwrap();
+        s.convertir(dem, Par::Serveur).unwrap();
         assert!(s.instantane().transferts_pilotables.contains(&id));
         assert!(attendre(|| s.lire_transfert(&id).is_some_and(|t| t.etat == "telechargement" && t.recus.unwrap_or(0) > 0), 20));
         s.piloter_transfert(&id, "pause").unwrap();
@@ -1554,11 +1739,12 @@ mod tests {
         assert!(attendre(|| s.lire_transfert(&id).is_some_and(|t| t.etat == "pret"), 30), "{:?}", s.lire_transfert(&id));
         let t = s.lire_transfert(&id).unwrap();
         assert_eq!((t.pause, t.recus), (None, Some(total as u64)));
+        assert_eq!((t.moteur.as_deref(), t.lien.as_deref(), t.taille), (Some("serveur"), Some("https://youtu.be/abc"), Some(total as u64)));
         assert!(!s.instantane().transferts_pilotables.contains(&id), "terminé : plus rien à piloter");
         assert!(srv.vues("GET", "/media/jobs/job_srv01/file").iter().any(|r| r.entete("range").is_some()), "reprise par plage");
         // Annulation à la demande : état d'erreur au code « annule », message dit tel quel, rien dans le dossier.
         let id2 = conversion::id_desktop();
-        s.convertir(Demande { id: id2.clone(), url: "https://youtu.be/abd".into(), format: "mp4".into(), extrait: None, titre: None, origine: "desktop".into(), premiere: false }).unwrap();
+        s.convertir(Demande { id: id2.clone(), url: "https://youtu.be/abd".into(), format: "mp4".into(), extrait: None, titre: None, origine: "desktop".into(), premiere: false }, Par::Serveur).unwrap();
         assert!(attendre(|| s.lire_transfert(&id2).is_some_and(|t| t.recus.unwrap_or(0) > 0), 20));
         s.piloter_transfert(&id2, "annuler").unwrap();
         assert!(attendre(|| s.lire_transfert(&id2).is_some_and(|t| t.etat == "erreur"), 10));
@@ -1566,5 +1752,211 @@ mod tests {
         assert_eq!((t.code.as_deref(), t.erreur.as_deref()), (Some("annule"), Some("Annulé à ta demande.")));
         assert!(!std::fs::read_dir(&medias).unwrap().flatten().any(|e| e.file_name().to_string_lossy().ends_with(".part")));
         s.arreter();
+    }
+
+    /// 1.5.0-beta.5 : dossier des médias « introuvable » (disque débranché, blocage de Windows). La conversion arrive dans
+    /// le dossier de secours, la bibliothèque la retrouve, le réglage ne change pas ; sans aucun secours, rien n'est
+    /// demandé au serveur et l'erreur porte le code `dossier`.
+    #[test]
+    fn dossier_des_medias_introuvable_secours_puis_refus_clair() {
+        use crate::essais_http::{Reponse, Serveur};
+        let video = crate::mesure::essais::mp4(4, 640, 360, 30, false);
+        let (taille, octets) = (video.len(), video.clone());
+        let srv = Serveur::demarrer(move |r| {
+            let hote = r.entete("host").unwrap_or("").to_string();
+            match (r.methode.as_str(), r.chemin()) {
+                ("POST", "/media/jobs") => Reponse::Json(202, serde_json::json!({ "job_id": "job_sec01", "status": "done", "title": "Essai", "filename": "Essai [s1].mp4",
+                    "size_bytes": taille, "file_url": format!("https://{hote}/media/jobs/job_sec01/file") })),
+                ("GET", "/media/jobs/job_sec01/file") => Reponse::Octets(200, octets.clone(), "video/mp4"),
+                _ => Reponse::Json(404, serde_json::json!({ "error": "not_found" })),
+            }
+        });
+        let demande = |id: &str| Demande { id: id.into(), url: "https://youtu.be/abc".into(), format: "mp4".into(), extrait: None, titre: None, origine: "desktop".into(), premiere: false };
+        let mort = dossier::introuvable_essai().to_string_lossy().into_owned();
+        let lancer = |racine: &Path, secours: Vec<PathBuf>| {
+            let emp = Emplacements::sous(racine);
+            config::enregistrer(&emp, &Config::defaut(&mort)).unwrap();
+            let f = Factice::default();
+            *f.secours.lock().unwrap() = secours;
+            let s = Service::demarrer(emp, Box::new(f), Box::new(N(Arc::new(Temoin::default()))), racine.join("a.exe"));
+            s.installer_conversion(Moteur { api: conversion::Api::essai(&format!("{}/media", srv.base), srv.autorite.clone()), cle: Box::new(|| Some("ytc_cle".into())) });
+            s
+        };
+
+        let d = tempfile::tempdir().unwrap();
+        let s = lancer(d.path(), vec![]);
+        s.convertir(demande("sans-secours"), Par::Serveur).unwrap();
+        assert!(attendre(|| s.lire_transfert("sans-secours").is_some_and(|t| t.etat == "erreur"), 10));
+        let t = s.lire_transfert("sans-secours").unwrap();
+        assert_eq!(t.code.as_deref(), Some(conversion::CODE_DOSSIER));
+        assert!(t.erreur.as_deref().is_some_and(|m| m.contains("hoisis un autre dossier") && !m.contains("introuvable")), "{t:?}");
+        assert!(srv.vues("POST", "/media/jobs").is_empty(), "rien de converti pour rien");
+        assert!(s.ajouter_fichiers(&[]).unwrap_err().contains("hoisis un autre dossier"));
+        s.arreter();
+
+        let d = tempfile::tempdir().unwrap();
+        let bon = d.path().join("Téléchargements").join("AETHRYON");
+        let s = lancer(d.path(), vec![bon.clone()]);
+        s.convertir(demande("avec-secours"), Par::Serveur).unwrap();
+        assert!(attendre(|| s.lire_transfert("avec-secours").is_some_and(|t| t.etat == "pret"), 30), "{:?}", s.lire_transfert("avec-secours"));
+        let t = s.lire_transfert("avec-secours").unwrap();
+        assert_eq!(PathBuf::from(t.chemin.unwrap()), bon.join("Essai [s1].mp4"));
+        assert_eq!(std::fs::read(bon.join("Essai [s1].mp4")).unwrap(), video, "fichier complet");
+        assert!(t.erreur.is_none() && t.avis.is_some_and(|a| a.starts_with("Enregistré dans « ")));
+        let c = s.config();
+        assert_eq!(c.dossier_medias, mort, "le réglage ne change pas");
+        assert_eq!(c.dossiers_surveilles, vec![mort.clone(), bon.to_string_lossy().into_owned()]);
+        s.arreter();
+    }
+
+    /// 3.0 : conversions par CE PC, sans compte ni serveur (faux yt-dlp, faux FFmpeg : moteur/essais.rs).
+    #[cfg(unix)]
+    mod par_ce_pc {
+        use super::*;
+        use crate::moteur::essais::Banc;
+        use crate::moteur::ytdlp::essais::source;
+
+        fn demande(id: &str, url: &str, origine: &str) -> Demande {
+            Demande { id: id.into(), url: url.into(), format: "mp4".into(), extrait: None, titre: None, origine: origine.into(), premiere: origine == "extension" }
+        }
+
+        fn demarrer(b: &Banc, medias: &Path, secours: Vec<PathBuf>) -> (Service, Arc<Temoin>) {
+            config::enregistrer(&b.emp, &Config::defaut(&medias.to_string_lossy())).unwrap();
+            let temoin = Arc::new(Temoin::default());
+            let f = Factice::default();
+            *f.secours.lock().unwrap() = secours;
+            let s = Service::demarrer(b.emp.clone(), Box::new(f), Box::new(N(temoin.clone())), b.d.path().join("a.exe"));
+            s.installer_moteur(b.d.path().join("outils"), source(&b.github), Box::new(|_| {}));
+            (s, temoin)
+        }
+
+        fn fini(s: &Service, id: &str) -> Transfert {
+            assert!(attendre(|| s.lire_transfert(id).is_some_and(|t| t.termine()), 30), "{:?}", s.lire_transfert(id));
+            s.lire_transfert(id).unwrap()
+        }
+
+        #[test]
+        fn du_lien_a_l_historique() {
+            let b = Banc::nouveau("2026.12.12");
+            let medias = b.d.path().join("Médias");
+            std::fs::create_dir_all(&medias).unwrap();
+            let (s, _) = demarrer(&b, &medias, vec![]);
+            let t = s.convertir(demande("desk-1", " exemple.org/bon#t=3 ", "desktop"), Par::Pc).unwrap();
+            assert_eq!((t.etat.as_str(), t.moteur.as_deref(), t.lien.as_deref(), t.progression), ("attente", Some("pc"), Some("https://exemple.org/bon"), None));
+            assert!(t.cree_le.is_some() && s.etat_transferts().transferts_pilotables == ["desk-1"]);
+            assert_eq!(s.convertir(demande("desk-1", "https://exemple.org/bon", "desktop"), Par::Pc).unwrap_err().code, "interne", "même identifiant : une seule conversion");
+            let t = fini(&s, "desk-1");
+            let fichier = medias.join("Été plage.mp4");
+            assert_eq!((t.etat.as_str(), t.titre.as_deref(), t.plateforme.as_deref(), t.duree, t.taille), ("pret", Some("Été : plage"), Some("exemple"), Some(8.0), Some(7)), "{t:?}");
+            assert_eq!((t.chemin.as_deref(), t.miniature.as_deref(), t.recus, t.progression), (fichier.to_str(), Some("desk-1.jpg"), Some(4000), Some(1.0)));
+            assert!(s.etat_transferts().transferts_pilotables.is_empty() && b.emp.miniature_transfert("desk-1").exists());
+            let i = s.instantane();
+            let m = i.index.media(&noms::id_media(&fichier.to_string_lossy())).unwrap();
+            assert_eq!((m.origine.plateforme.as_str(), m.origine.titre.as_deref()), ("exemple", Some("Été : plage")));
+            // Fichier ouvert d'après la liste du Desktop ; puis disparu.
+            s.ouvrir_transfert("desk-1", "ouvrir").unwrap();
+            s.ouvrir_transfert("desk-1", "explorateur").unwrap();
+            assert!(s.ouvrir_transfert("desk-1", "supprimer").is_err() && s.ouvrir_transfert("inconnu", "ouvrir").is_err());
+            std::fs::rename(&fichier, medias.join("ailleurs.mp4")).unwrap();
+            assert_eq!(s.ouvrir_transfert("desk-1", "ouvrir").unwrap_err(), "Le fichier a été déplacé ou supprimé.");
+            // Erreurs : code stable et message, sans fichier.
+            s.convertir(demande("desk-2", "https://exemple.org/prive", "desktop"), Par::Pc).unwrap();
+            let t = fini(&s, "desk-2");
+            assert_eq!((t.etat.as_str(), t.code.as_deref(), t.lien.as_deref()), ("erreur", Some("prive"), Some("https://exemple.org/prive")), "{t:?}");
+            // Plateforme refusée : aucune requête, aucun transfert.
+            let e = s.convertir(demande("desk-3", "https://soundcloud.com/a/b", "desktop"), Par::Pc).unwrap_err();
+            assert_eq!(e, echec("lien_refuse", "SoundCloud ne permet pas la conversion."));
+            assert_eq!(s.convertir(demande("desk-3", "https://music.youtube.com/watch?v=a", "desktop"), Par::Serveur).unwrap_err().code, "lien_refuse");
+            assert!(s.lire_transfert("desk-3").is_none());
+            assert!(s.rapport().contains("Moteur PC : Pret ; yt-dlp 2026.12.12 ; FFmpeg 8.1.4"), "{}", s.rapport());
+            // Historique : retiré avec sa miniature, jamais le fichier.
+            s.historique_retirer("desk-1").unwrap();
+            assert!(s.lire_transfert("desk-1").is_none() && !b.emp.miniature_transfert("desk-1").exists() && medias.join("ailleurs.mp4").exists());
+            assert_eq!((s.historique_effacer(), s.etat_transferts().transferts.len()), (1, 0));
+            s.arreter();
+        }
+
+        #[test]
+        fn pilotee_puis_coupee_par_l_arret() {
+            let b = Banc::nouveau("2026.12.12");
+            let medias = b.d.path().join("Médias");
+            std::fs::create_dir_all(&medias).unwrap();
+            let (s, temoin) = demarrer(&b, &medias, vec![]);
+            let recoit = |id: &str| attendre(|| s.lire_transfert(id).is_some_and(|t| t.etat == "telechargement" && t.recus.unwrap_or(0) > 0), 20);
+            s.convertir(demande("desk-1", "https://exemple.org/lent", "desktop"), Par::Pc).unwrap();
+            assert!(recoit("desk-1"));
+            assert!(s.historique_retirer("desk-1").unwrap_err().contains("annule-la"));
+            s.piloter_transfert("desk-1", "pause").unwrap();
+            assert!(attendre(|| s.lire_transfert("desk-1").is_some_and(|t| t.pause == Some(true)), 10));
+            let recus = s.lire_transfert("desk-1").unwrap().recus;
+            let n = |t: &Temoin| t.avis.lock().unwrap().iter().filter(|a| *a == "changement:transferts").count();
+            let avant = (n(&temoin), Instant::now());
+            s.piloter_transfert("desk-1", "reprendre").unwrap();
+            assert!(attendre(|| s.lire_transfert("desk-1").is_some_and(|t| t.etat == "telechargement" && t.pause.is_none()), 10));
+            assert!(s.lire_transfert("desk-1").unwrap().recus >= recus, "la barre ne repart pas de zéro");
+            assert_eq!(fini(&s, "desk-1").etat, "pret");
+            // Étapes (moins de quinze) et progression (deux par seconde) : jamais un avis par ligne d'yt-dlp.
+            let (avis, duree) = (n(&temoin) - avant.0, avant.1.elapsed().as_secs_f64());
+            assert!(avis as f64 <= 15.0 + 2.0 * duree, "{avis} avis en {duree} s");
+            // Annulation.
+            s.convertir(demande("desk-2", "https://exemple.org/lent", "desktop"), Par::Pc).unwrap();
+            assert!(recoit("desk-2"));
+            s.piloter_transfert("desk-2", "annuler").unwrap();
+            let t = fini(&s, "desk-2");
+            assert_eq!((t.code.as_deref(), t.erreur.as_deref(), t.vitesse), (Some("annule"), Some("Annulé à ta demande."), None));
+            assert!(!b.emp.travail().join("desk-2").exists());
+            // Arrêt pendant une conversion, puis redémarrage : dite interrompue, relançable, rien ne reste.
+            s.convertir(demande("desk-3", "https://exemple.org/lent", "desktop"), Par::Pc).unwrap();
+            assert!(recoit("desk-3"));
+            let en_cours = s.lire_transfert("desk-3").unwrap();
+            s.arreter();
+            assert_eq!(fini(&s, "desk-3").erreur.as_deref(), Some(INTERROMPUE));
+            // Arrêt brutal : l'état écrit est resté « en réception ».
+            transferts::ecrire(&b.emp.transferts(), &en_cours).unwrap();
+            std::fs::create_dir_all(b.emp.travail().join("desk-3")).unwrap();
+            let (s, _) = demarrer(&b, &medias, vec![]);
+            let t = s.lire_transfert("desk-3").unwrap();
+            assert_eq!((t.etat.as_str(), t.code.as_deref(), t.erreur.as_deref(), t.lien), ("erreur", Some("annule"), Some(INTERROMPUE), en_cours.lien));
+            assert!(!b.emp.travail().join("desk-3").exists());
+            s.arreter();
+        }
+
+        /// Relais de l'extension sans extrait : par ce PC, sans compte relié ; import demandé à Premiere ensuite.
+        #[test]
+        fn relais_de_l_extension() {
+            let b = Banc::nouveau("2026.12.12");
+            let medias = b.d.path().join("Médias");
+            std::fs::create_dir_all(&medias).unwrap();
+            let (s, _) = demarrer(&b, &medias, vec![]);
+            commandes::deposer_convertir(&b.emp, &demande("Ab3dEf6h", "https://www.youtube.com/watch?v=abc", "extension"), horloge::maintenant()).unwrap();
+            assert!(attendre(|| s.lire_transfert("Ab3dEf6h").is_some_and(|t| t.premiere.is_some()), 30), "{:?}", s.lire_transfert("Ab3dEf6h"));
+            let t = s.lire_transfert("Ab3dEf6h").unwrap();
+            assert_eq!((t.etat.as_str(), t.premiere.as_deref(), t.moteur.as_deref(), t.lien), ("pret", Some("non-connecte"), Some("pc"), None), "aucun panneau ouvert");
+            // Refus : l'extension le lit dans le transfert.
+            assert!(s.convertir(demande("Zz9", "https://music.youtube.com/watch?v=abc", "extension"), Par::Pc).is_err());
+            let e = crate::nm::etat_envoi(serde_json::json!({ "type": "etat-envoi", "id": "Zz9" }).as_object().unwrap(), &b.emp, true);
+            assert_eq!((e["etat"].as_str(), e["message"].as_str()), (Some("echec"), Some("YouTube Music ne permet pas la conversion.")));
+            assert_eq!(s.convertir(demande("Zz8", "https://exemple.org/v", "extension"), Par::Pc).unwrap_err().code, "lien_refuse", "contrat §12 : YouTube, TikTok ou X");
+            s.arreter();
+        }
+
+        /// Dossier des médias bloqué : dossier de secours, et avis ; aucun secours : `ecriture`, rien n'est téléchargé.
+        #[test]
+        fn dossier_bloque() {
+            let b = Banc::nouveau("2026.12.12");
+            let bon = b.d.path().join("Téléchargements").join("AETHRYON");
+            let (s, _) = demarrer(&b, &dossier::introuvable_essai(), vec![bon.clone()]);
+            s.convertir(demande("desk-1", "https://exemple.org/bon", "desktop"), Par::Pc).unwrap();
+            let t = fini(&s, "desk-1");
+            assert!(t.etat == "pret" && bon.join("Été plage.mp4").exists() && t.avis.is_some_and(|a| a.starts_with("Enregistré dans « ")));
+            s.arreter();
+            let b = Banc::nouveau("2026.12.12");
+            let (s, _) = demarrer(&b, &dossier::introuvable_essai(), vec![]);
+            s.convertir(demande("desk-1", "https://exemple.org/bon", "desktop"), Par::Pc).unwrap();
+            let t = fini(&s, "desk-1");
+            assert!(t.code.as_deref() == Some(conversion::CODE_DOSSIER) && t.erreur.as_deref().is_some_and(|m| m.contains("hoisis un autre dossier")), "{t:?}");
+            assert!(!b.d.path().join("appels").exists());
+            s.arreter();
+        }
     }
 }

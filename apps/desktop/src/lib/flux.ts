@@ -273,16 +273,6 @@ export function glisserMedias(ids: string[], d?: Partial<Dependances>): Promise<
   return dependances(d).invoke<GlisserDemarre>("glisser_medias", { ids });
 }
 
-/** Arrête le glisser natif en cours (comme Échap). */
-export function annulerGlisser(d?: Partial<Dependances>): Promise<boolean> {
-  return dependances(d).invoke<boolean>("glisser_annuler");
-}
-
-/** Classement par le cœur de chemins remis par le système (survol, dépôt, sélecteur). */
-export function classer(chemins: string[], d?: Partial<Dependances>): Promise<Classement> {
-  return dependances(d).invoke<Classement>("flux_classer", { chemins });
-}
-
 let compteurLots = 0;
 /** Identifiant de lot (corrélation des avis de progression). */
 export function nouveauLot(): string {
@@ -416,6 +406,8 @@ export interface OptionsFlux {
   contexte?: () => ContexteFlux;
   /** Pose `data-flux-etat` sur la zone survolée et `data-flux` / `data-flux-glisser` sur <html> (défaut : oui). */
   marquerZones?: boolean;
+  /** Zone qui reçoit les fichiers venus de Windows là où aucune zone n'est encore dessinée (toute la fenêtre). */
+  zoneFenetre?: string;
   dependances?: Partial<Dependances>;
 }
 
@@ -504,8 +496,13 @@ export function creerFlux(options: OptionsFlux = {}): Flux {
     d.marquer(zone?.element ?? null, etat, { flux: survol.actif ? survol.provenance : null, glisser: glisser !== null });
   }
 
+  /** La zone sous le pointeur. Le calque « Lâche ce fichier ici » n'est dessiné qu'à l'image suivante : sans la zone de la
+   *  fenêtre, le premier survol ne dirait rien et un fichier lâché très vite serait perdu. */
+  const zoneA = (p: Point, provenance: Provenance | null): ZoneTrouvee | null =>
+    d.zoneSous(p.x, p.y) ?? (provenance === "externe" && options.zoneFenetre ? { nom: options.zoneFenetre } : null);
+
   function resoudreZone() {
-    const z = survol.position ? d.zoneSous(survol.position.x, survol.position.y) : null;
+    const z = survol.position ? zoneA(survol.position, survol.provenance) : null;
     const verdict = z ? verdictPour(z.nom, survol.classement, ctx(), survol.provenance, regles.get(z.nom)) : null;
     survol = { ...survol, zone: z?.nom ?? null, verdict };
     marquer(z, verdict);
@@ -590,7 +587,7 @@ export function creerFlux(options: OptionsFlux = {}): Flux {
     const provenance: Provenance = memeSession && survol.provenance ? survol.provenance : glisser ? "aethryon" : "externe";
     let c = memeSession ? survol.classement : null;
     const enCours = memeSession && classementEnCours && classementEnCours.session === session ? classementEnCours.promesse : null;
-    const z = d.zoneSous(position.x, position.y);
+    const z = zoneA(position, provenance);
     viderSurvol();
     publier();
     if (!z || chemins.length === 0) return;

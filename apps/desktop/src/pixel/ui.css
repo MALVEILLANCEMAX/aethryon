@@ -1,0 +1,110 @@
+/* Pièces d'interface, comme dans un jeu 8 bits : un cadre aux coins retirés, un relief d'un point, un bouton qui s'enfonce. */
+
+/* Le cadre : quatre ombres décalées d'un point = un contour dont les coins manquent. --cd : sa couleur. */
+.cadre { --cd: var(--c-filet); margin: var(--i); background: var(--c-surface);
+  box-shadow: 0 calc(-1 * var(--i)) var(--cd), 0 var(--i) var(--cd), calc(-1 * var(--i)) 0 var(--cd), var(--i) 0 var(--cd); }
+
+.btn { --bf: var(--c-releve); --bt: var(--c-texte); --bc: var(--c-filet-fort); --bo: var(--c-creux);
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; margin: var(--i);
+  min-height: 38px; padding: 0 14px var(--i); color: var(--bt); background: var(--bf); font: 400 var(--t2)/1 var(--f-pixel); white-space: nowrap;
+  box-shadow: 0 calc(-1 * var(--i)) var(--bc), 0 var(--i) var(--bc), calc(-1 * var(--i)) 0 var(--bc), var(--i) 0 var(--bc), inset 0 calc(-1 * var(--i)) var(--bo); }
+.btn:hover:not(:disabled) { --bf: var(--c-survol); }
+.btn:active:not(:disabled) { padding: var(--i) 14px 0; box-shadow: 0 calc(-1 * var(--i)) var(--bc), 0 var(--i) var(--bc), calc(-1 * var(--i)) 0 var(--bc), var(--i) 0 var(--bc), inset 0 var(--i) var(--bo); }
+.btn:disabled { --bt: var(--c-texte-3); opacity: .7; }
+.btn:focus-visible { outline-offset: calc(2 * var(--i)); }
+.btn--or { --bf: var(--c-or); --bt: var(--c-sur-or); --bc: var(--c-or); --bo: var(--c-or-ombre); }
+.btn--or:hover:not(:disabled) { --bf: var(--c-or-vif); --bc: var(--c-or-vif); }
+.btn--or .px-o { fill: currentColor; }
+.btn--nu { --bf: transparent; --bc: transparent; --bo: transparent; --bt: var(--c-texte-2); }
+.btn--nu:hover:not(:disabled) { --bf: var(--c-survol); --bc: var(--c-survol); --bt: var(--c-texte); }
+.btn--danger { --bt: var(--c-err); }
+.btn--grand { min-height: 50px; padding: 0 22px var(--i); gap: 12px; }
+.btn--grand:active:not(:disabled) { padding: var(--i) 22px 0; }
+.btn--icone { width: 38px; padding: 0; }
+.btn--icone:active:not(:disabled) { padding: var(--i) 0 0; }
+.btn[aria-pressed="true"] { --bt: var(--c-or-texte); --bc: var(--c-or); --bf: var(--c-or-doux); }
+.bloc { width: calc(100% - 2 * var(--i)); }
+
+/* Choix : deux ou trois boutons collés, un seul enfoncé. */
+.choix { display: inline-flex; gap: calc(2 * var(--i)); }
+.choix .btn { margin-inline: 0; }
+.choix .btn[aria-checked="true"] { --bt: var(--c-or-texte); --bc: var(--c-or); --bf: var(--c-or-doux); --bo: transparent; padding: 0 14px; }
+
+/* Interrupteur : 16 × 8 points. */
+.inter { position: relative; flex: none; width: calc(20 * var(--i)); height: calc(11 * var(--i)); margin: var(--i); background: var(--c-creux);
+  --ic: var(--c-controle); box-shadow: 0 calc(-1 * var(--i)) var(--ic), 0 var(--i) var(--ic), calc(-1 * var(--i)) 0 var(--ic), var(--i) 0 var(--ic); }
+.inter::after { content: ""; position: absolute; top: var(--i); left: var(--i); width: calc(9 * var(--i)); height: calc(9 * var(--i)); background: var(--c-controle); transition: translate .12s steps(3, end), background-color .12s; }
+.inter[aria-checked="true"] { --ic: var(--c-or); background: var(--c-or-doux); }
+.inter[aria-checked="true"]::after { translate: calc(9 * var(--i)) 0; background: var(--c-or); }
+
+/* La jauge : des briques. */
+.jauge { display: inline-grid; grid-auto-flow: column; grid-auto-columns: calc(3 * var(--u)); gap: var(--u); flex: none; }
+.jauge i { height: calc(3 * var(--u)); background: var(--c-filet); }
+.jauge i[data-plein] { background: var(--c-or); }
+.jauge--indet i { animation: jauge 1.44s steps(1, end) infinite; animation-delay: calc(var(--k) * 60ms); }
+@keyframes jauge { 0% { background: var(--c-or); } 22% { background: var(--c-filet); } }
+
+/* Champ de texte */
+.champ { display: flex; align-items: center; gap: 8px; margin: var(--i); padding: 0 12px; min-height: 38px; background: var(--c-creux);
+  --cd: var(--c-filet-fort); box-shadow: 0 calc(-1 * var(--i)) var(--cd), 0 var(--i) var(--cd), calc(-1 * var(--i)) 0 var(--cd), var(--i) 0 var(--cd); }
+.champ:focus-within { --cd: var(--c-or); }
+.champ input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; height: 34px; font: 500 14px/1 var(--f-texte); padding: 0; }
+.champ input::placeholder { color: var(--c-texte-3); opacity: 1; font: 400 var(--t2)/1 var(--f-pixel); }
+.champ input::-webkit-search-cancel-button { display: none; }
+.champ > .px { color: var(--c-texte-3); }
+
+/* Menu */
+.menu { position: fixed; z-index: 60; min-width: 200px; max-width: 320px; margin: 0; padding: 6px; background: var(--c-releve); outline: none; --cd: var(--c-filet-fort);
+  box-shadow: 0 calc(-1 * var(--i)) var(--cd), 0 var(--i) var(--cd), calc(-1 * var(--i)) 0 var(--cd), var(--i) 0 var(--cd), 0 14px 30px rgb(0 0 0 / .35); }
+.mi { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 0 12px 0 10px; font: 500 13.5px/1.2 var(--f-texte); cursor: pointer; }
+.mi .px { color: var(--c-texte-2); }
+.mi.is-hl { background: var(--c-or-doux); color: var(--c-or-texte); }
+.mi.is-hl .px { color: inherit; }
+.mi--danger { color: var(--c-err); }
+.mi--off { color: var(--c-texte-3); opacity: .7; cursor: default; }
+.mi-lbl { flex: 1; }
+.mi-sans { flex: none; width: calc(12 * var(--i)); }
+.kbd { font: 400 var(--t1)/1 var(--f1); color: var(--c-texte-3); }
+.sep { height: var(--i); margin: 6px 0; background: repeating-linear-gradient(90deg, var(--c-filet-fort) 0 var(--i), transparent 0 calc(3 * var(--i))); }
+
+/* Dialogue */
+.voile { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px; background: var(--c-voile); }
+.dialogue { width: min(500px, 100%); max-height: calc(100vh - 80px); overflow: auto; --dp: 24px; padding: 24px 24px var(--bas, var(--dp)); margin: 0; background: var(--c-surface); outline: none; --cd: var(--c-filet-fort);
+  box-shadow: 0 calc(-1 * var(--u)) var(--cd), 0 var(--u) var(--cd), calc(-1 * var(--u)) 0 var(--cd), var(--u) 0 var(--cd); }
+.dialogue--large { width: min(620px, 100%); }
+.dialogue h2 { margin-bottom: 14px; }
+/* Les boutons restent visibles quand le contenu défile : la marge du bas (--dp) passe du dialogue à son pied. */
+.dialogue--pied { --bas: 0px; }
+.dialogue-pied { position: sticky; bottom: 0; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding: 12px 0 var(--dp); background: inherit; }
+
+/* Avis (en bas à droite) */
+.avis { position: fixed; right: 18px; bottom: 18px; z-index: 80; display: grid; gap: 12px; width: 340px; }
+.avis-carte { display: flex; gap: 12px; align-items: flex-start; padding: 12px; background: var(--c-releve); --cd: var(--c-filet-fort);
+  box-shadow: 0 calc(-1 * var(--i)) var(--cd), 0 var(--i) var(--cd), calc(-1 * var(--i)) 0 var(--cd), var(--i) 0 var(--cd), 0 14px 30px rgb(0 0 0 / .35);
+  animation: avis .2s steps(4, end); }
+.avis-carte[data-etat="ok"] { --cd: var(--c-ok); }
+.avis-carte[data-etat="erreur"] { --cd: var(--c-err); }
+.avis-carte > .px { margin-top: 1px; }
+.avis-carte[data-etat="ok"] > .px { color: var(--c-ok); }
+.avis-carte[data-etat="erreur"] > .px { color: var(--c-err); }
+.avis-corps { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.avis-corps b { font-weight: 600; }
+.avis-corps p { font-size: 13px; color: var(--c-texte-2); margin-top: 3px; }
+@keyframes avis { from { translate: 0 calc(6 * var(--i)); opacity: 0; } }
+.lien { margin-top: 6px; font: 600 13px/1.4 var(--f-texte); color: var(--c-or-texte); text-decoration: underline; text-decoration-thickness: var(--p); text-underline-offset: 3px; cursor: pointer; }
+.lien:hover { color: var(--c-or-vif); }
+
+/* Bulle d'aide */
+.bulle { position: fixed; z-index: 90; translate: -50% -100%; pointer-events: none; padding: 6px 8px; background: var(--c-texte); color: var(--c-fond); font: 500 13px/1.2 var(--f-texte); white-space: nowrap;
+  --cd: var(--c-texte); box-shadow: 0 calc(-1 * var(--i)) var(--cd), 0 var(--i) var(--cd), calc(-1 * var(--i)) 0 var(--cd), var(--i) 0 var(--cd); }
+.bulle--dessous { translate: -50% 0; }
+.bulle .kbd { color: inherit; opacity: .65; margin-left: 8px; }
+
+/* La chouette */
+.ac-chouette { display: inline-block; flex: none; line-height: 0; }
+.ch-vol-bas { visibility: hidden; }
+.ac-chouette[data-vole] .ch-vol-haut { animation: ch-battre .36s steps(1, end) infinite; }
+.ac-chouette[data-vole] .ch-vol-bas { animation: ch-battre .36s steps(1, end) -.18s infinite; }
+.ac-chouette[data-vole] svg { animation: ch-porter .36s steps(1, end) infinite; }
+@keyframes ch-battre { 0% { visibility: visible; } 50% { visibility: hidden; } }
+@keyframes ch-porter { 0% { translate: 0 0; } 50% { translate: 0 calc(-1 * var(--u)); } }

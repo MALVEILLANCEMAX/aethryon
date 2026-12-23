@@ -1,7 +1,7 @@
-//! Serveur HTTPS LOCAL des essais du compte et du cloud (127.0.0.1, autorité produite à la volée par rcgen) : chaque
+//! Serveur HTTPS LOCAL des essais du compte et de la conversion (127.0.0.1, autorité produite à la volée par rcgen) : chaque
 //! requête (méthode, chemin, en-têtes, corps lu selon Content-Length) est remise à un gestionnaire écrit par l'essai,
-//! qui joue tour à tour account (`/api/desktop/*`, `/api/cloud/*`) et le fournisseur S3 (URL présignées). Il sait aussi
-//! couper une réponse en plein corps, couper la connexion pendant un envoi, et ralentir un corps (annulation).
+//! qui joue tour à tour account (`/api/desktop/*`) et le serveur de conversion. Il sait aussi
+//! ralentir un corps (annulation) et répondre à une reprise par plage d'octets.
 #![cfg(test)]
 
 use std::collections::HashMap;
@@ -18,8 +18,6 @@ pub struct Requete {
     /// Noms en minuscules.
     pub entetes: HashMap<String, String>,
     pub corps: Vec<u8>,
-    /// Le corps annoncé n'est pas arrivé en entier (connexion coupée par le client).
-    pub incomplet: bool,
 }
 
 impl Requete {
@@ -38,8 +36,6 @@ impl Requete {
 pub enum Reponse {
     Json(u16, serde_json::Value),
     Octets(u16, Vec<u8>, &'static str),
-    /// Content-Length annoncé, puis la connexion se coupe après ces octets.
-    Coupee(Vec<u8>, u64),
     /// Corps envoyé par blocs de `bloc` octets, `pause` entre deux blocs (annulation pendant un téléchargement).
     Lente(Vec<u8>, usize, Duration),
     /// Comme `Lente`, avec un statut et des en-têtes choisis (`206` + `Content-Range` : reprise par plage d'octets).
@@ -52,8 +48,6 @@ pub struct Serveur {
     pub base: String,
     pub autorite: Vec<u8>,
     pub requetes: Arc<Mutex<Vec<Requete>>>,
-    /// Coupe la connexion après ce nombre d'octets de CORPS reçus (envoi interrompu), une fois.
-    pub couper_apres: Arc<Mutex<Option<usize>>>,
 }
 
 impl Serveur {
@@ -79,16 +73,15 @@ impl Serveur {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = l.local_addr().unwrap().port();
         let requetes: Arc<Mutex<Vec<Requete>>> = Arc::default();
-        let couper_apres: Arc<Mutex<Option<usize>>> = Arc::default();
         let g: Arc<Gestionnaire> = Arc::new(g);
-        let (q2, c2) = (requetes.clone(), couper_apres.clone());
+        let q2 = requetes.clone();
         std::thread::spawn(move || {
             for flux in l.incoming().flatten() {
-                let (cfg, q, g, coupe) = (cfg.clone(), q2.clone(), g.clone(), c2.clone());
-                std::thread::spawn(move || servir(flux, cfg, q, g, coupe));
+                let (cfg, q, g) = (cfg.clone(), q2.clone(), g.clone());
+                std::thread::spawn(move || servir(flux, cfg, q, g));
             }
         });
-        Serveur { base: format!("https://127.0.0.1:{port}"), autorite: ca.der().to_vec(), requetes, couper_apres }
+        Serveur { base: format!("https://127.0.0.1:{port}"), autorite: ca.der().to_vec(), requetes }
     }
 
     pub fn vues(&self, methode: &str, prefixe: &str) -> Vec<Requete> {
@@ -96,7 +89,7 @@ impl Serveur {
     }
 }
 
-fn servir(flux: std::net::TcpStream, cfg: Arc<rustls::ServerConfig>, q: Arc<Mutex<Vec<Requete>>>, g: Arc<Gestionnaire>, coupe: Arc<Mutex<Option<usize>>>) {
+fn servir(flux: std::net::TcpStream, cfg: Arc<rustls::ServerConfig>, q: Arc<Mutex<Vec<Requete>>>, g: Arc<Gestionnaire>) {
     let _ = flux.set_read_timeout(Some(Duration::from_secs(20)));
     let Ok(c) = rustls::ServerConnection::new(cfg) else { return };
     let mut t = rustls::StreamOwned::new(c, flux);
@@ -121,34 +114,17 @@ fn servir(flux: std::net::TcpStream, cfg: Arc<rustls::ServerConfig>, q: Arc<Mute
         }
     }
     let annonce: usize = entetes.get("content-length").and_then(|v| v.parse().ok()).unwrap_or(0);
-    // La coupure simulée ne vise que les envois (PUT) : réservations et confirmations passent.
-    let limite = if methode == "PUT" { coupe.lock().unwrap().take() } else { None };
     let mut corps = Vec::with_capacity(annonce.min(1 << 24));
     let mut bloc = vec![0u8; 16 * 1024];
-    let mut incomplet = false;
     while corps.len() < annonce {
-        if let Some(n) = limite {
-            if corps.len() >= n {
-                incomplet = true;
-                break;
-            }
-        }
         let max = (annonce - corps.len()).min(bloc.len());
         match t.read(&mut bloc[..max]) {
-            Ok(0) | Err(_) => {
-                incomplet = true;
-                break;
-            }
+            Ok(0) | Err(_) => break,
             Ok(k) => corps.extend_from_slice(&bloc[..k]),
         }
     }
-    let r = Requete { methode, cible, entetes, corps, incomplet };
+    let r = Requete { methode, cible, entetes, corps };
     q.lock().unwrap().push(r.clone());
-    if incomplet && limite.is_some() {
-        // Coupure simulée côté serveur : la connexion se ferme sans réponse.
-        let _ = t.sock.shutdown(std::net::Shutdown::Both);
-        return;
-    }
     let rep = g(&r);
     let _ = match rep {
         Reponse::Json(s, v) => {
@@ -156,7 +132,6 @@ fn servir(flux: std::net::TcpStream, cfg: Arc<rustls::ServerConfig>, q: Arc<Mute
             t.write_all(format!("HTTP/1.1 {s} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", d.len()).as_bytes()).and_then(|_| t.write_all(&d))
         }
         Reponse::Octets(s, d, ty) => t.write_all(format!("HTTP/1.1 {s} X\r\nContent-Type: {ty}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", d.len()).as_bytes()).and_then(|_| t.write_all(&d)),
-        Reponse::Coupee(d, n) => t.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n").as_bytes()).and_then(|_| t.write_all(&d)),
         Reponse::LenteAvec { statut, entetes, corps, bloc, pause } => {
             let tete: String = entetes.iter().map(|(n, v)| format!("{n}: {v}\r\n")).collect();
             let mut r = t.write_all(format!("HTTP/1.1 {statut} X\r\nContent-Type: video/mp4\r\n{tete}Content-Length: {}\r\nConnection: close\r\n\r\n", corps.len()).as_bytes());

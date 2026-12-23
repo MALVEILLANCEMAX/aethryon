@@ -16,7 +16,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -84,7 +84,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -159,7 +159,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -234,7 +234,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -282,7 +282,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 237,
+    "ecouleMs": 251,
     "resultat": null
   },
   {
@@ -298,7 +298,7 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           }
         ],
         "fait": 3,
@@ -309,7 +309,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -357,7 +357,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 242,
+    "ecouleMs": 255,
     "resultat": null
   },
   {
@@ -373,7 +373,7 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
@@ -390,7 +390,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -438,7 +438,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 242,
+    "ecouleMs": 255,
     "resultat": null
   },
   {
@@ -454,13 +454,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           }
         ],
         "fait": 3,
@@ -471,7 +471,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -519,7 +519,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 301,
     "resultat": null
   },
   {
@@ -535,13 +535,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -558,7 +558,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -606,7 +606,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -622,13 +622,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -645,7 +645,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -693,7 +693,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -709,13 +709,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -738,7 +738,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -786,7 +786,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -802,13 +802,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -819,7 +819,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           }
         ],
@@ -831,7 +831,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -879,7 +879,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -895,13 +895,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -912,7 +912,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -930,7 +930,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -978,7 +978,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -994,13 +994,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1011,7 +1011,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1029,7 +1029,7 @@
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -1077,7 +1077,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -1093,13 +1093,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1110,7 +1110,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1122,13 +1122,13 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -1176,7 +1176,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -1192,13 +1192,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1209,7 +1209,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1221,13 +1221,13 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [],
         "fait": 0,
@@ -1275,7 +1275,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -1291,13 +1291,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1308,7 +1308,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1320,17 +1320,17 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "enCours",
             "detail": null,
             "dureeMs": null
@@ -1381,7 +1381,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 290,
+    "ecouleMs": 302,
     "resultat": null
   },
   {
@@ -1397,13 +1397,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1414,7 +1414,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1426,17 +1426,17 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
@@ -1487,7 +1487,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 296,
+    "ecouleMs": 308,
     "resultat": null
   },
   {
@@ -1503,13 +1503,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1520,7 +1520,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1532,23 +1532,23 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "enCours",
             "detail": null,
             "dureeMs": null
@@ -1599,7 +1599,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 296,
+    "ecouleMs": 308,
     "resultat": null
   },
   {
@@ -1615,13 +1615,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1632,7 +1632,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1644,26 +1644,26 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           }
         ],
         "fait": 14657945,
@@ -1711,7 +1711,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 332,
+    "ecouleMs": 343,
     "resultat": null
   },
   {
@@ -1727,13 +1727,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1744,7 +1744,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1756,26 +1756,26 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
@@ -1829,7 +1829,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 332,
+    "ecouleMs": 343,
     "resultat": null
   },
   {
@@ -1845,13 +1845,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1862,7 +1862,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1874,32 +1874,32 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "enCours",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
             "etat": "termine",
             "detail": "3,8 Mo → AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 63
+            "dureeMs": 68
           }
         ],
         "fait": 18657945,
@@ -1947,7 +1947,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 395,
+    "ecouleMs": 411,
     "resultat": null
   },
   {
@@ -1963,13 +1963,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -1980,7 +1980,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -1992,37 +1992,37 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "termine",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
             "etat": "termine",
             "detail": "3,8 Mo → AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 63
+            "dureeMs": 68
           }
         ],
         "fait": 18657945,
         "total": 18657945,
-        "dureeMs": 104,
+        "dureeMs": 109,
         "resume": "AETHRYON Desktop et l'extension copiés · 17,8 Mo écrits."
       },
       {
@@ -2065,7 +2065,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 395,
+    "ecouleMs": 411,
     "resultat": null
   },
   {
@@ -2081,13 +2081,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -2098,7 +2098,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -2110,37 +2110,37 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "termine",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
             "etat": "termine",
             "detail": "3,8 Mo → AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 63
+            "dureeMs": 68
           }
         ],
         "fait": 18657945,
         "total": 18657945,
-        "dureeMs": 104,
+        "dureeMs": 109,
         "resume": "AETHRYON Desktop et l'extension copiés · 17,8 Mo écrits."
       },
       {
@@ -2183,7 +2183,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 395,
+    "ecouleMs": 411,
     "resultat": null
   },
   {
@@ -2199,13 +2199,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -2216,7 +2216,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -2228,37 +2228,37 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "termine",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
             "etat": "termine",
             "detail": "3,8 Mo → AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 63
+            "dureeMs": 68
           }
         ],
         "fait": 18657945,
         "total": 18657945,
-        "dureeMs": 104,
+        "dureeMs": 109,
         "resume": "AETHRYON Desktop et l'extension copiés · 17,8 Mo écrits."
       },
       {
@@ -2308,7 +2308,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 395,
+    "ecouleMs": 411,
     "resultat": null
   },
   {
@@ -2324,13 +2324,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -2341,7 +2341,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -2353,37 +2353,37 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "termine",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
             "etat": "termine",
             "detail": "3,8 Mo → AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 63
+            "dureeMs": 68
           }
         ],
         "fait": 18657945,
         "total": 18657945,
-        "dureeMs": 104,
+        "dureeMs": 109,
         "resume": "AETHRYON Desktop et l'extension copiés · 17,8 Mo écrits."
       },
       {
@@ -2433,7 +2433,7 @@
     "annule": false,
     "erreur": "Registre : écriture de EstimatedSize impossible (panne simulée du registre).",
     "retourArriere": [],
-    "ecouleMs": 395,
+    "ecouleMs": 412,
     "resultat": null
   },
   {
@@ -2449,13 +2449,13 @@
             "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
             "etat": "termine",
             "detail": "3 vérifiés, identiques à charge.json",
-            "dureeMs": 242
+            "dureeMs": 255
           },
           {
             "libelle": "Extension Premiere Pro : signature et Manifest",
             "etat": "termine",
             "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
-            "dureeMs": 47
+            "dureeMs": 46
           },
           {
             "libelle": "Espace disque",
@@ -2466,7 +2466,7 @@
           {
             "libelle": "Dossier des médias inscriptible",
             "etat": "termine",
-            "detail": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -2478,37 +2478,37 @@
         ],
         "fait": 7,
         "total": 7,
-        "dureeMs": 290,
+        "dureeMs": 302,
         "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
       },
       {
         "cle": "installation",
         "titre": "Installation",
-        "description": "AETHRYON Desktop, extension Premiere Pro, copie de maintenance.",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
         "etat": "termine",
         "sous": [
           {
-            "libelle": "AETHRYON Desktop 1.0.0-beta.3",
+            "libelle": "AETHRYON Desktop 3.0.0-beta.1",
             "etat": "termine",
             "detail": "2 fichiers, 12,0 Mo → AppData\\Local\\Programs\\AETHRYON",
             "dureeMs": 5
           },
           {
-            "libelle": "Extension Premiere Pro 2.0.0",
+            "libelle": "Extension Premiere Pro 2.1.0",
             "etat": "termine",
             "detail": "7 fichiers signés et leur signature, sans lien symbolique → AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "dureeMs": 35
+            "dureeMs": 34
           },
           {
             "libelle": "Programme de maintenance (AETHRYON-Setup.exe)",
             "etat": "termine",
             "detail": "3,8 Mo → AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 63
+            "dureeMs": 68
           }
         ],
         "fait": 18657945,
         "total": 18657945,
-        "dureeMs": 104,
+        "dureeMs": 109,
         "resume": "AETHRYON Desktop et l'extension copiés · 17,8 Mo écrits."
       },
       {
@@ -2561,14 +2561,14 @@
       "rétabli HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AETHRYON",
       "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\AETHRYON-Setup.exe",
       "retiré C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-      "retiré C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\AETHRYON-preparation-4005",
+      "retiré C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\AETHRYON-preparation-7911",
       "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\WebView2Loader.dll",
       "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe",
-      "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\.retour-arriere-4005",
+      "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\.retour-arriere-7911",
       "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON",
-      "retiré C:\\Users\\Élodie\\Videos\\AETHRYON (vide)"
+      "retiré C:\\Users\\Élodie\\Downloads\\AETHRYON (vide)"
     ],
-    "ecouleMs": 397,
+    "ecouleMs": 414,
     "resultat": null
   }
 ]

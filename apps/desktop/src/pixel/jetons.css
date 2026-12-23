@@ -1,0 +1,99 @@
+/* AETHRYON Desktop 3 : couleurs, polices et base. Mêmes couleurs que le site (design/genere/egide.css : Obsidian = Nuit,
+   Ivory = Jour ; web/src/noel/noel.css = Noël). Les tailles des points (--u, --i, --p, --t1…) viennent de net.ts. */
+@font-face { font-family: "Departure Mono"; src: url("./fonts/departure-mono-regular.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "Geist"; src: url("./fonts/geist-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+@font-face { font-family: "Geist Mono"; src: url("./fonts/geist-mono-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: block; }
+
+:root {
+  color-scheme: dark;
+  --f-texte: "Geist", "Segoe UI", system-ui, sans-serif;
+  --f-pixel: "Departure Mono", "Geist Mono", Consolas, monospace;
+  --f-mono: "Geist Mono", Consolas, monospace;
+  --u: 3px; --i: 2px; --p: 1px; --t1: 11px; --f1: var(--f-pixel); --t2: 22px; --t3: 33px;
+
+  --c-fond: #101113; --c-surface: #16171A; --c-releve: #1D1E22; --c-creux: #0B0C0E;
+  --c-filet: #2A2B30; --c-filet-fort: #3D3E44; --c-controle: #6F6A61;
+  --c-texte: #EEE8DC; --c-texte-2: #ACA597; --c-texte-3: #8E887C;
+  --c-or: #C2A066; --c-or-vif: #D3B57F; --c-or-ombre: #7E6538; --c-sur-or: #19140B; --c-or-texte: #D9C08E; --c-or-doux: #322D26;
+  --c-ok: #74B39A; --c-ok-doux: #232D2C; --c-alerte: #D7A64A; --c-err: #E3896F; --c-err-doux: #2F2524; --c-focus: #E2C58E; --c-survol: #252628;
+  --c-rouge: #d2493c; --c-neige: #f6f3ea;
+  --c-voile: rgb(6 6 8 / .72);
+
+  /* la scène de l'accueil (Scene.tsx) */
+  --s-ciel: #0c0d10 #111216 #17181d #1f1f25 #2a282b #3a332d;
+  --s-etoile: #8e887c; --s-etoile-vive: #eee8dc;
+  --s-lune: #6a5736; --s-lune-2: #57472d; --s-halo: #3a3226;
+  --s-loin: #1a1a1f; --s-bois: #131417; --s-bois-clair: #23231f; --s-tronc: #2a2219;
+  --s-sol: #26241f; --s-branche: #4a3b2a;
+  /* la lisière des autres pages */
+  --f-loin: #16171a; --f-bois: #1f2023; --f-bois-clair: #2c2b2a; --f-sol: #3a352c;
+
+  --courbe: cubic-bezier(.22, .8, .26, 1);
+}
+:root[data-theme="jour"] {
+  color-scheme: light;
+  --c-fond: #FAF8F3; --c-surface: #F3EEE5; --c-releve: #FFFDF9; --c-creux: #ECE6DA;
+  --c-filet: #E2D9CA; --c-filet-fort: #B8AC97; --c-controle: #8C806D;
+  --c-texte: #17150F; --c-texte-2: #4D473D; --c-texte-3: #6B6459;
+  --c-or: #7E6034; --c-or-vif: #6C5129; --c-or-ombre: #523C1C; --c-sur-or: #FFFDF8; --c-or-texte: #6F552F; --c-or-doux: #E5DDD0;
+  --c-ok: #2F6B57; --c-ok-doux: #D8DCD1; --c-alerte: #8A5A12; --c-err: #A3372B; --c-err-doux: #E9D8CF; --c-focus: #7A5F38; --c-survol: #E6E1D8;
+  --c-neige: #c3d3da;
+  --c-voile: rgb(60 50 34 / .42);
+  --s-ciel: #dfe6e2 #e6eae2 #edece0 #f3ecdc #f6e9d2 #f8e6c8;
+  --s-etoile: #dfe6e2; --s-etoile-vive: #dfe6e2;
+  --s-lune: #f6d99c; --s-lune-2: #efcd89; --s-halo: #f6e3bb;
+  --s-loin: #cfd3bf; --s-bois: #a3ae93; --s-bois-clair: #b9c1a7; --s-tronc: #8c7a5c;
+  --s-sol: #c9ceb6; --s-branche: #8c7a5c;
+  --f-loin: #ebe7d8; --f-bois: #c6ccb4; --f-bois-clair: #d5d9c5; --f-sol: #b9bf9f;
+}
+/* Noël : la nuit de sapin du site (Nuit seulement ; le Jour garde ses couleurs, sa neige est bleu-gris). */
+:root[data-saison="noel"]:not([data-theme="jour"]) {
+  --c-fond: #0B1613; --c-surface: #11201B; --c-releve: #182A24; --c-creux: #07100D;
+  --c-filet: #243A32; --c-filet-fort: #365247; --c-controle: #6C7A70;
+  --c-texte: #F1ECE1; --c-texte-2: #B1B2A4; --c-texte-3: #929687;
+  --c-survol: #1F342C; --c-or-doux: #2B3122; --c-ok-doux: #1A332A; --c-err-doux: #33241F;
+  --c-voile: rgb(3 8 6 / .74);
+  --s-ciel: #07100d #0a1613 #0d1d19 #122721 #19342b #234237;
+  --s-etoile: #7d9488; --s-etoile-vive: #f1ece1;
+  --s-lune: #35503f; --s-lune-2: #2c4436; --s-halo: #1f3b30;
+  --s-loin: #132a23; --s-bois: #0c1b16; --s-bois-clair: #17332a; --s-tronc: #2a2219;
+  --s-sol: #dfe6dd; --s-branche: #4a3b2a;
+  --f-loin: #10211b; --f-bois: #173028; --f-bois-clair: #23453a; --f-sol: #dfe6dd;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--c-fond); color: var(--c-texte); font: 400 14px/1.45 var(--f-texte); overflow: hidden; -webkit-user-select: none; user-select: none; cursor: default; }
+#racine { height: 100%; }
+button, input, select { font: inherit; color: inherit; }
+button { appearance: none; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: inherit; }
+button:disabled { cursor: default; }
+input { -webkit-user-select: text; user-select: text; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+ul { list-style: none; }
+a { color: inherit; }
+img, video, svg { display: block; }
+:focus { outline: none; }
+:focus-visible { outline: var(--i) solid var(--c-focus); outline-offset: var(--i); }
+::selection { background: var(--c-or); color: var(--c-sur-or); }
+
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-thumb { background: var(--c-filet-fort); border: 3px solid var(--c-fond); }
+::-webkit-scrollbar-thumb:hover { background: var(--c-controle); }
+
+/* La police en pixels. t1 : petits textes (jamais plus long qu'une ligne ou deux) ; t2 : titres et boutons ; t3 : grand titre. */
+.t1 { font: 400 var(--t1)/1.45 var(--f1); letter-spacing: 0; }
+.t2 { font: 400 var(--t2)/1.2 var(--f-pixel); letter-spacing: 0; }
+.t3 { font: 400 var(--t3)/1.1 var(--f-pixel); letter-spacing: 0; }
+.c2 { color: var(--c-texte-2); }
+.c3 { color: var(--c-texte-3); }
+.or { color: var(--c-or-texte); }
+.err { color: var(--c-err); }
+.coupe { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.px { display: block; flex: none; fill: currentColor; }
+.px-o { fill: var(--c-or); }
+.px-d { fill-opacity: .5; }
+
+[data-calme] *, [data-calme] *::before, [data-calme] *::after { animation: none !important; transition: none !important; }

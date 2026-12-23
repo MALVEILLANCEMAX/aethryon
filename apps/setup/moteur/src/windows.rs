@@ -8,13 +8,15 @@ use std::io;
 use std::os::windows::ffi::OsStringExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use windows::core::{Interface, HSTRING};
-use windows::Win32::Foundation::CloseHandle;
+use std::time::Duration;
+use windows::core::{w, Interface, BOOL, HSTRING, PWSTR};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT, TRUE, WAIT_OBJECT_0};
 use windows::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO};
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, IPersistFile, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
-use windows::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
-use windows::Win32::UI::Shell::{IShellLinkW, SHGetKnownFolderPath, ShellLink, FOLDERID_Programs, FOLDERID_Videos, KF_FLAG_DEFAULT};
+use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, TerminateProcess, WaitForSingleObject, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE};
+use windows::Win32::UI::Shell::{IShellLinkW, SHGetKnownFolderPath, ShellLink, FOLDERID_Downloads, FOLDERID_Programs, KF_FLAG_DEFAULT};
+use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible};
 use winreg::enums::{RegType, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
 use winreg::{RegKey, RegValue};
 
@@ -77,7 +79,8 @@ impl Registre for RegistreWindows {
 
 pub struct SystemeWindows;
 
-fn processus(nom_exe: &str) -> Vec<u32> {
+/// Processus en cours, sauf celui-ci : numéro et nom de l'exe.
+fn processus() -> Vec<(u32, String)> {
     let mut v = Vec::new();
     // SAFETY : instantané ToolHelp lu entrée par entrée, poignée fermée à la fin.
     unsafe {
@@ -86,14 +89,68 @@ fn processus(nom_exe: &str) -> Vec<u32> {
         let mut ok = Process32FirstW(snap, &mut e).is_ok();
         while ok {
             let n = e.szExeFile.iter().position(|&c| c == 0).unwrap_or(e.szExeFile.len());
-            if String::from_utf16_lossy(&e.szExeFile[..n]).eq_ignore_ascii_case(nom_exe) && e.th32ProcessID != std::process::id() {
-                v.push(e.th32ProcessID);
+            if e.th32ProcessID != std::process::id() {
+                v.push((e.th32ProcessID, String::from_utf16_lossy(&e.szExeFile[..n])));
             }
             ok = Process32NextW(snap, &mut e).is_ok();
         }
         let _ = CloseHandle(snap);
     }
     v
+}
+
+/// Numéros des processus de ce nom.
+fn processus_nommes(nom_exe: &str) -> Vec<u32> {
+    processus().into_iter().filter(|(_, n)| n.eq_ignore_ascii_case(nom_exe)).map(|(pid, _)| pid).collect()
+}
+
+/// Chemin complet de l'exe d'un processus (`None` : fini, ou d'un autre utilisateur).
+pub fn exe_du_processus(pid: u32) -> Option<PathBuf> {
+    // SAFETY : poignée ouverte pour cette seule question, tampon dimensionné, poignée fermée.
+    unsafe {
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
+        let mut t = [0u16; 1024];
+        let mut n = t.len() as u32;
+        let r = QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, PWSTR(t.as_mut_ptr()), &mut n);
+        let _ = CloseHandle(h);
+        r.ok()?;
+        Some(PathBuf::from(OsString::from_wide(&t[..n as usize])))
+    }
+}
+
+/// Termine ces processus ; renvoie combien l'ont été.
+fn terminer(pids: impl IntoIterator<Item = u32>) -> usize {
+    let mut n = 0;
+    for pid in pids {
+        // SAFETY : poignée ouverte avec le seul droit de terminer, fermée aussitôt.
+        unsafe {
+            if let Ok(h) = OpenProcess(PROCESS_TERMINATE, false, pid) {
+                if TerminateProcess(h, 0).is_ok() {
+                    n += 1;
+                }
+                let _ = CloseHandle(h);
+            }
+        }
+    }
+    if n > 0 {
+        // Laisse à Windows le temps de libérer les fichiers de l'exe.
+        std::thread::sleep(Duration::from_millis(600));
+    }
+    n
+}
+
+/// Rappel d'EnumWindows : note le processus de chaque fenêtre visible d'au moins 200 × 200 pixels.
+unsafe extern "system" fn noter_fenetre(h: HWND, liste: LPARAM) -> BOOL {
+    // SAFETY : `liste` est l'adresse du Vec de `fenetre_visible`, vivant pendant tout l'appel d'EnumWindows.
+    unsafe {
+        let mut r = RECT::default();
+        if IsWindowVisible(h).as_bool() && GetWindowRect(h, &mut r).is_ok() && r.right - r.left >= 200 && r.bottom - r.top >= 200 {
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            (*(liste.0 as *mut Vec<u32>)).push(pid);
+        }
+    }
+    TRUE
 }
 
 impl Systeme for SystemeWindows {
@@ -120,26 +177,44 @@ impl Systeme for SystemeWindows {
         }
     }
     fn processus_present(&self, nom_exe: &str) -> bool {
-        !processus(nom_exe).is_empty()
+        !processus_nommes(nom_exe).is_empty()
     }
     fn fermer_processus(&self, nom_exe: &str) -> usize {
-        let mut n = 0;
-        for pid in processus(nom_exe) {
-            // SAFETY : poignée ouverte avec le seul droit de terminer, fermée aussitôt.
-            unsafe {
-                if let Ok(h) = OpenProcess(PROCESS_TERMINATE, false, pid) {
-                    if TerminateProcess(h, 0).is_ok() {
-                        n += 1;
-                    }
-                    let _ = CloseHandle(h);
-                }
-            }
+        terminer(processus_nommes(nom_exe))
+    }
+    fn fermer_dans(&self, dossier: &Path) -> usize {
+        let base = dossier.to_string_lossy().to_lowercase() + "\\";
+        terminer(processus().into_iter().map(|(pid, _)| pid).filter(|&pid| exe_du_processus(pid).is_some_and(|e| e.to_string_lossy().to_lowercase().starts_with(&base))))
+    }
+    fn attendre_fin(&self, nom_exe: &str, pid: u32, max: Duration) -> bool {
+        if !processus_nommes(nom_exe).contains(&pid) {
+            return true;
         }
-        if n > 0 {
-            // Laisse à Windows le temps de libérer les fichiers de l'exe.
-            std::thread::sleep(std::time::Duration::from_millis(600));
+        // SAFETY : poignée ouverte avec le seul droit d'attendre, fermée aussitôt.
+        unsafe {
+            let Ok(h) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) else { return true };
+            let fini = WaitForSingleObject(h, max.as_millis().min(60_000) as u32) == WAIT_OBJECT_0;
+            let _ = CloseHandle(h);
+            fini
         }
-        n
+    }
+    fn desktop_ouvert(&self) -> Option<u32> {
+        // Fenêtre cachée de son instance unique (tauri-plugin-single-instance : `<identifiant>-sic`, `-siw`).
+        // SAFETY : recherche d'une fenêtre par sa classe et son nom, puis lecture de son processus.
+        unsafe {
+            let h = FindWindowW(w!("fr.aethryon.desktop-sic"), w!("fr.aethryon.desktop-siw")).ok()?;
+            let mut pid = 0;
+            GetWindowThreadProcessId(h, Some(&mut pid));
+            Some(pid).filter(|&p| p != 0)
+        }
+    }
+    fn fenetre_visible(&self, nom_exe: &str) -> bool {
+        let mut vues: Vec<u32> = vec![];
+        // SAFETY : le rappel n'écrit que dans `vues`, pendant l'appel.
+        unsafe {
+            let _ = EnumWindows(Some(noter_fenetre), LPARAM(&mut vues as *mut Vec<u32> as isize));
+        }
+        processus_nommes(nom_exe).iter().any(|p| vues.contains(p))
     }
     fn creer_raccourci(&self, lnk: &Path, cible: &Path, arguments: &str, description: &str) -> Result<(), String> {
         // SAFETY : COM initialisé sur ce fil (appartement), objets libérés à la sortie de portée.
@@ -204,7 +279,7 @@ pub fn emplacements() -> Emplacements {
     let local = env("LOCALAPPDATA").unwrap_or_else(|| profil.join("AppData\\Local"));
     let itinerant = env("APPDATA").unwrap_or_else(|| profil.join("AppData\\Roaming"));
     Emplacements {
-        videos: dossier_connu(&FOLDERID_Videos).unwrap_or_else(|| profil.join("Videos")),
+        telechargements: dossier_connu(&FOLDERID_Downloads).unwrap_or_else(|| profil.join("Downloads")),
         menu_demarrer: dossier_connu(&FOLDERID_Programs).unwrap_or_else(|| itinerant.join("Microsoft\\Windows\\Start Menu\\Programs")),
         programmes: sans_doublons([env("ProgramW6432"), env("ProgramFiles"), Some(PathBuf::from("C:\\Program Files"))].into_iter().flatten().collect()),
         programmes_communs: sans_doublons([env("CommonProgramW6432"), env("CommonProgramFiles"), env("CommonProgramFiles(x86)")].into_iter().flatten().collect()),

@@ -5,7 +5,7 @@
 use crate::plateforme::Environnement;
 use crate::{journal, Notifications, Options};
 use serde_json::{json, Map, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub fn chemin_config(env: &Environnement) -> PathBuf {
     env.emplacements.donnees_itinerantes().join("config.json")
@@ -15,18 +15,19 @@ pub fn chemin_prive(env: &Environnement) -> PathBuf {
     env.emplacements.donnees_itinerantes().join("desktop.json")
 }
 
-fn lire_objet(env: &Environnement, p: &std::path::Path) -> Result<Option<Map<String, Value>>, ()> {
-    match env.fs.lire(p) {
-        Err(_) => Ok(None),
-        Ok(d) => match serde_json::from_slice::<Value>(&d) {
-            Ok(Value::Object(m)) => Ok(Some(m)),
-            _ => Err(()),
-        },
+fn objet(d: &[u8]) -> Option<Map<String, Value>> {
+    match serde_json::from_slice(d) {
+        Ok(Value::Object(m)) => Some(m),
+        _ => None,
     }
 }
 
+fn lire_objet(env: &Environnement, p: &Path) -> Option<Map<String, Value>> {
+    objet(&env.fs.lire_existant(p).ok()??)
+}
+
 pub fn dossier_medias_actuel(env: &Environnement) -> Option<String> {
-    let m = lire_objet(env, &chemin_config(env)).ok()??;
+    let m = lire_objet(env, &chemin_config(env))?;
     m.get("dossierMedias").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()).map(str::to_string)
 }
 
@@ -34,7 +35,7 @@ pub fn dossier_medias_actuel(env: &Environnement) -> Option<String> {
 /// (config.json) priment sur les choix gardés dans l'inventaire, qui ne reviennent jamais d'eux-mêmes. Valeur absente,
 /// vide ou d'un autre type : celle de l'inventaire reste.
 pub fn appliquer_preferences(env: &Environnement, o: &mut Options) {
-    let Ok(Some(m)) = lire_objet(env, &chemin_config(env)) else { return };
+    let Some(m) = lire_objet(env, &chemin_config(env)) else { return };
     if let Some(d) = m.get("dossierMedias").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
         o.dossier_medias = d.to_string();
     }
@@ -60,13 +61,11 @@ pub fn notifications_json(n: Notifications) -> Value {
 /// Contenu fusionné de config.json, et éventuellement le nom sous lequel l'ancien fichier illisible a été rangé.
 /// `maintenance` (Réparer, Mettre à jour) : des notifications réglées à la carte dans AETHRYON Desktop restent telles
 /// quelles (les trois choix du setup ne les décrivent pas toutes).
-pub fn fusionner_config(env: &Environnement, o: &Options, version_extension: Option<&str>, maintenance: bool) -> (Vec<u8>, Option<PathBuf>) {
+pub fn fusionner_config(env: &Environnement, o: &Options, version_extension: Option<&str>, maintenance: bool) -> Result<(Vec<u8>, Option<PathBuf>), String> {
     let p = chemin_config(env);
-    let (mut m, illisible) = match lire_objet(env, &p) {
-        Ok(Some(m)) => (m, None),
-        Ok(None) => (Map::new(), None),
-        Err(()) => (Map::new(), Some(p.with_file_name(format!("config.json.illisible-{}", journal::date_compacte())))),
-    };
+    let lu = env.fs.lire_existant(&p).map_err(|e| format!("Lecture de {} impossible ({e}).", p.display()))?.map(|d| objet(&d));
+    let illisible = (lu == Some(None)).then(|| p.with_file_name(format!("config.json.illisible-{}", journal::date_compacte())));
+    let mut m = lu.flatten().unwrap_or_default();
     m.entry("schema").or_insert(json!(1));
     m.insert("dossierMedias".into(), json!(o.dossier_medias));
     // Le dossier des médias est surveillé en premier ; les autres dossiers choisis dans le Desktop restent.
@@ -93,13 +92,13 @@ pub fn fusionner_config(env: &Environnement, o: &Options, version_extension: Opt
         pr.insert("extensionCep".into(), json!({ "version": v, "dossier": env.emplacements.dossier_extension().to_string_lossy(), "installeeLe": journal::date_iso() }));
         m.insert("premiere".into(), Value::Object(pr));
     }
-    (serde_json::to_vec_pretty(&Value::Object(m)).unwrap_or_default(), illisible)
+    Ok((serde_json::to_vec_pretty(&Value::Object(m)).unwrap_or_default(), illisible))
 }
 
 /// desktop.json : le parcours d'installation du Desktop est déjà fait par le setup (il ne doit pas réinstaller
 /// l'ancien panneau UXP au premier lancement).
 pub fn fusionner_prive(env: &Environnement) -> Vec<u8> {
-    let mut m = lire_objet(env, &chemin_prive(env)).ok().flatten().unwrap_or_default();
+    let mut m = lire_objet(env, &chemin_prive(env)).unwrap_or_default();
     m.insert("assistantTermine".into(), json!(true));
     m.insert("assistantTermineLe".into(), json!(journal::date_iso()));
     m.insert("installePar".into(), json!("AETHRYON Setup"));
@@ -122,7 +121,7 @@ mod essais {
         let p = chemin_config(&b.env);
         b.fs.poser(&p, br#"{"schema":1,"dossierMedias":"C:\\Ancien","dossiersSurveilles":["C:\\Ancien","D:\\Rushes"],"theme":"sombre","inconnu":{"a":1}}"#);
         assert_eq!(dossier_medias_actuel(&b.env).as_deref(), Some("C:\\Ancien"));
-        let (d, illisible) = fusionner_config(&b.env, &opts("C:\\Users\\Élodie\\Videos\\AETHRYON"), Some("1.0.0"), false);
+        let (d, illisible) = fusionner_config(&b.env, &opts("C:\\Users\\Élodie\\Videos\\AETHRYON"), Some("1.0.0"), false).unwrap();
         assert!(illisible.is_none());
         let v: Value = serde_json::from_slice(&d).unwrap();
         assert_eq!(v["theme"], "sombre");
@@ -151,7 +150,7 @@ mod essais {
     fn fichier_illisible_mis_de_cote() {
         let b = Banc::nouveau();
         b.fs.poser(chemin_config(&b.env), b"{ pas du json");
-        let (d, illisible) = fusionner_config(&b.env, &opts("C:\\M"), None, false);
+        let (d, illisible) = fusionner_config(&b.env, &opts("C:\\M"), None, false).unwrap();
         assert!(illisible.unwrap().to_string_lossy().contains("config.json.illisible-"));
         let v: Value = serde_json::from_slice(&d).unwrap();
         assert_eq!(v["schema"], 1);

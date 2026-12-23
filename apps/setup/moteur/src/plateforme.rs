@@ -9,6 +9,7 @@ use serde::Serialize;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TypeEntree {
@@ -43,6 +44,18 @@ pub trait Fs: Send + Sync {
     }
     fn ecrire_tout(&self, p: &Path, donnees: &[u8]) -> io::Result<()> {
         self.ecrire(p, donnees, &mut |_| {})
+    }
+    /// Contenu d'un fichier de réglages, `None` s'il n'existe pas. Un autre programme (antivirus) peut le tenir un
+    /// instant : il est relu pendant une seconde. Toujours illisible, c'est une erreur : le prendre pour absent ferait
+    /// perdre les réglages de l'utilisateur.
+    fn lire_existant(&self, p: &Path) -> io::Result<Option<Vec<u8>>> {
+        for _ in 0..5 {
+            match self.lire(p) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => std::thread::sleep(Duration::from_millis(200)),
+                lu => return Ok(lu.ok()),
+            }
+        }
+        self.lire(p).map(Some)
     }
 }
 
@@ -98,6 +111,16 @@ pub trait Systeme: Send + Sync {
     fn processus_present(&self, nom_exe: &str) -> bool;
     /// Termine les processus de ce nom appartenant à l'utilisateur ; renvoie leur nombre.
     fn fermer_processus(&self, nom_exe: &str) -> usize;
+    /// Termine les processus dont l'exe est dans ce dossier (les outils du Desktop : jamais le ffmpeg d'un autre logiciel).
+    fn fermer_dans(&self, dossier: &Path) -> usize;
+    /// Attend la fin du processus `pid`, au plus `max` ; vrai s'il est fini, ou si ce numéro n'est pas (ou plus) celui
+    /// d'un `nom_exe` (Windows réutilise les numéros).
+    fn attendre_fin(&self, nom_exe: &str, pid: u32, max: Duration) -> bool;
+    /// Processus d'AETHRYON Desktop ouvert (fenêtre ou zone de notification). Les hôtes Native Messaging que Chrome
+    /// lance portent le même nom d'exe, mais ne sont pas l'application.
+    fn desktop_ouvert(&self) -> Option<u32>;
+    /// Un processus de ce nom montre une vraie fenêtre (au moins 200 × 200 pixels).
+    fn fenetre_visible(&self, nom_exe: &str) -> bool;
     fn creer_raccourci(&self, lnk: &Path, cible: &Path, arguments: &str, description: &str) -> Result<(), String>;
     fn lancer(&self, exe: &Path, arguments: &[String]) -> Result<(), String>;
     fn espace_libre(&self, p: &Path) -> Option<u64>;
@@ -111,8 +134,8 @@ pub struct Emplacements {
     pub local: PathBuf,
     /// `%APPDATA%` (itinérant)
     pub itinerant: PathBuf,
-    /// Dossier « Vidéos » de l'utilisateur
-    pub videos: PathBuf,
+    /// Dossier « Téléchargements » de l'utilisateur
+    pub telechargements: PathBuf,
     /// `%APPDATA%\Microsoft\Windows\Start Menu\Programs`
     pub menu_demarrer: PathBuf,
     /// `%ProgramFiles%` (et `ProgramW6432`) : lecture seule, détection de Premiere et de Creative Cloud.
@@ -148,8 +171,10 @@ impl Emplacements {
     pub fn raccourci(&self) -> PathBuf {
         self.menu_demarrer.join("AETHRYON.lnk")
     }
+    /// `Téléchargements\AETHRYON`. Jamais « Vidéos » : Microsoft Defender (accès contrôlé aux dossiers) le protège et y
+    /// bloque l'écriture, comme dans Documents, Images et Musique.
     pub fn dossier_medias_par_defaut(&self) -> PathBuf {
-        self.videos.join("AETHRYON")
+        self.telechargements.join("AETHRYON")
     }
 }
 
@@ -198,7 +223,7 @@ impl Fs for FsReel {
     fn type_de(&self, p: &Path) -> Option<TypeEntree> {
         let m = std::fs::symlink_metadata(p).ok()?;
         // Sous Windows, `is_symlink` vaut pour les liens ET les jonctions (« name surrogates »), pas pour les fichiers
-        // OneDrive à la demande : un dossier Vidéos synchronisé reste un dossier ordinaire.
+        // OneDrive à la demande : un dossier de médias synchronisé reste un dossier ordinaire.
         if m.file_type().is_symlink() {
             Some(TypeEntree::Lien)
         } else if m.is_dir() {
@@ -230,7 +255,16 @@ impl Fs for FsReel {
         }
     }
     fn renommer(&self, de: &Path, vers: &Path) -> io::Result<()> {
-        std::fs::rename(de, vers)
+        // L'antivirus ouvre un instant chaque exe que l'on vient d'écrire (accès refusé, partage) : on insiste 1,5 s.
+        let mut r = std::fs::rename(de, vers);
+        for _ in 0..10 {
+            if !cfg!(windows) || !matches!(r.as_ref().map_err(|e| e.raw_os_error()), Err(Some(5 | 32))) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(150));
+            r = std::fs::rename(de, vers);
+        }
+        r
     }
     fn lister(&self, p: &Path) -> io::Result<Vec<String>> {
         let mut v: Vec<String> = std::fs::read_dir(p)?.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();

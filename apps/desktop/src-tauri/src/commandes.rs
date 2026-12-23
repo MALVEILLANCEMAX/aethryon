@@ -2,13 +2,11 @@
 //! l'interface ne fournit jamais un chemin à ouvrir ou à afficher. NON TESTÉ SOUS WINDOWS.
 
 use crate::appli::{self, EtatApp};
-use aethryon_noyau::assistant::{self, Contexte, Diagnostic, Options, Rapport};
 use aethryon_noyau::bibliotheque::{AAnalyser, AnalyseWeb};
 use aethryon_noyau::config::Config;
 use aethryon_noyau::flux::{self, Bilan, Classement, Origine};
-use aethryon_noyau::plateforme::{self, ResultatUpia};
 use aethryon_noyau::service::{Envoi, Instantane};
-use aethryon_noyau::{journal, noms};
+use aethryon_noyau::noms;
 use base64::Engine;
 use serde::Serialize;
 use serde_json::Value;
@@ -16,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 type R<T> = Result<T, String>;
@@ -26,18 +24,11 @@ pub fn etat(e: State<EtatApp>) -> R<Instantane> {
     Ok(e.service()?.instantane())
 }
 
-#[tauri::command]
-pub fn mode_lancement(e: State<EtatApp>) -> String {
-    e.mode.lock().map(|m| m.clone()).unwrap_or_else(|x| x.into_inner().clone())
-}
-
-/// L'interface est dessinée, ou l'écran de démarrage est montré (src/lib/demarrage.ts) : on montre la fenêtre (sauf
-/// lancement en arrière-plan au démarrage de Windows).
+/// L'interface est dessinée, ou l'écran de démarrage est montré (src/lib/demarrage.ts) : on montre la fenêtre, dès que
+/// la petite fenêtre de mise à jour a fini (sauf lancement en arrière-plan au démarrage de Windows).
 #[tauri::command]
 pub fn fenetre_prete(app: AppHandle, e: State<EtatApp>) {
-    if !e.arriere_plan || e.mode.lock().map(|m| m.as_str() != "normal").unwrap_or(false) {
-        appli::montrer(&app);
-    }
+    crate::maj::principale_prete(&app, !e.arriere_plan);
     // Menu dessiné de la zone de notification : créé une fois, plus tard, sur un fil à part (zone.rs).
     crate::zone::prechauffer(&app);
 }
@@ -70,20 +61,6 @@ pub fn fenetre(app: AppHandle, action: String) -> R<()> {
     }
 }
 
-/// `assistant` : 960 × 640, taille fixe ; `app` : 1280 × 800, redimensionnable (900 × 640 au moins).
-#[tauri::command]
-pub fn mode_fenetre(app: AppHandle, mode: String) -> R<()> {
-    let w = app.get_webview_window("main").ok_or("fenêtre absente")?;
-    let (l, h, redim) = if mode == "assistant" { (960.0, 640.0, false) } else { (1280.0, 800.0, true) };
-    let _ = w.unmaximize();
-    let _ = w.set_min_size(Some(LogicalSize::new(if redim { 900.0 } else { l }, if redim { 640.0 } else { h })));
-    w.set_size(LogicalSize::new(l, h)).map_err(|e| e.to_string())?;
-    let _ = w.set_resizable(redim);
-    let _ = w.set_maximizable(redim);
-    let _ = w.center();
-    Ok(())
-}
-
 #[tauri::command]
 pub fn config_modifier(e: State<EtatApp>, modif: Value) -> R<Config> {
     e.service()?.modifier_config(&modif)
@@ -111,19 +88,6 @@ pub async fn choisir_fichiers(app: AppHandle) -> Vec<String> {
         .collect();
     app.state::<EtatApp>().accorder(Origine::Selecteur, &v);
     v
-}
-
-/// « Premiere Pro est installé dans un autre dossier » : l'utilisateur désigne le dossier qui contient l'exe.
-#[tauri::command]
-pub async fn choisir_premiere(app: AppHandle) -> R<Option<String>> {
-    let Some(d) = app.dialog().file().set_title("Dossier qui contient Adobe Premiere Pro.exe").blocking_pick_folder().and_then(|f| f.into_path().ok()) else {
-        return Ok(None);
-    };
-    let exe = d.join(plateforme::PREMIERE_EXE);
-    if !exe.is_file() {
-        return Err(format!("Ce dossier ne contient pas « {} ».", plateforme::PREMIERE_EXE));
-    }
-    Ok(Some(exe.to_string_lossy().into_owned()))
 }
 
 #[tauri::command]
@@ -173,11 +137,6 @@ pub fn dossier_retirer(e: State<EtatApp>, chemin: String) -> R<()> {
     e.service()?.retirer_dossier(&chemin)
 }
 
-#[tauri::command]
-pub fn transferts_effacer(e: State<EtatApp>) -> R<usize> {
-    Ok(e.service()?.effacer_transferts_termines())
-}
-
 /// Nocturne : annuler, mettre en pause ou reprendre une conversion que CE Desktop reçoit (écran Transferts).
 #[tauri::command]
 pub fn transfert_piloter(e: State<EtatApp>, id: String, action: String) -> R<()> {
@@ -185,71 +144,8 @@ pub fn transfert_piloter(e: State<EtatApp>, id: String, action: String) -> R<()>
 }
 
 #[tauri::command]
-pub fn rescanner(e: State<EtatApp>) -> R<()> {
-    e.service()?.rescanner();
-    Ok(())
-}
-
-#[tauri::command]
 pub fn redetecter(e: State<EtatApp>) -> R<()> {
     e.service()?.redetecter();
-    Ok(())
-}
-
-/// Écran « Détection » de l'assistant : rien n'est installé ni modifié.
-#[tauri::command]
-pub async fn diagnostic(app: AppHandle, premiere: Option<String>) -> R<Diagnostic> {
-    let e = app.state::<EtatApp>();
-    let s = e.service()?.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let ctx = Contexte {
-            plateforme: s.plateforme(),
-            emp: s.emplacements(),
-            exe: s.exe().to_path_buf(),
-            premiere_manuel: premiere.map(PathBuf::from).or_else(|| s.premiere_manuel()),
-        };
-        assistant::diagnostiquer(&ctx, &s.dossier_defaut())
-    })
-    .await
-    .map_err(|e| e.to_string())
-}
-
-/// Écran « Installation » : déroule les cinq étapes réelles ; la progression arrive par l'événement
-/// `assistant-progression` (état complet des étapes après chaque opération).
-#[tauri::command]
-pub async fn assistant_executer(app: AppHandle, options: Options, premiere: Option<String>) -> R<Rapport> {
-    let e = app.state::<EtatApp>();
-    let s = e.service()?.clone();
-    let annule = e.assistant_annule.clone();
-    annule.store(false, Ordering::SeqCst);
-    let a = app.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let ctx = Contexte {
-            plateforme: s.plateforme(),
-            emp: s.emplacements(),
-            exe: s.exe().to_path_buf(),
-            premiere_manuel: premiere.map(PathBuf::from).or_else(|| s.premiere_manuel()),
-        };
-        let r = assistant::executer(&ctx, &options, &annule, &mut |etapes| {
-            let _ = a.emit("assistant-progression", etapes);
-        });
-        s.recharger();
-        r
-    })
-    .await
-    .map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn assistant_annuler(e: State<EtatApp>) {
-    e.assistant_annule.store(true, Ordering::SeqCst);
-}
-
-#[tauri::command]
-pub fn assistant_fin(app: AppHandle, e: State<EtatApp>) -> R<()> {
-    *e.mode.lock().map_err(|_| "verrou")? = "normal".into();
-    e.service()?.recharger();
-    appli::autoriser_dossiers(&app);
     Ok(())
 }
 
@@ -261,32 +157,13 @@ pub fn ouvrir_premiere(e: State<EtatApp>) -> R<()> {
     s.plateforme().lancer(Path::new(&exe), &[])
 }
 
-#[tauri::command]
-pub async fn panneau_desinstaller(app: AppHandle) -> R<ResultatUpia> {
-    let e = app.state::<EtatApp>();
-    let s = e.service()?.clone();
-    tauri::async_runtime::spawn_blocking(move || {
-        let cc = s.plateforme().creative_cloud();
-        let ccx = s.emplacements().premiere().join("aethryon-premiere.ccx");
-        let r = plateforme::upia_retirer(s.plateforme(), &cc, Some(&ccx));
-        journal::info("integrations", &format!("Désinstallation du panneau : {} ({:?})", r.message, r.code));
-        if r.ok {
-            s.marquer_panneau(None);
-        }
-        s.redetecter();
-        r
-    })
-    .await
-    .map_err(|e| e.to_string())
-}
-
 /// `journaux`, `medias` ou `racine` : seulement ces dossiers connus.
 #[tauri::command]
 pub fn ouvrir_dossier(e: State<EtatApp>, quoi: String) -> R<()> {
     let s = e.service()?;
     let d = match quoi.as_str() {
         "journaux" => s.emplacements().journaux(),
-        "medias" => PathBuf::from(s.config().dossier_medias),
+        "medias" => s.dossier_reception()?.dossier,
         "racine" => s.emplacements().racine.clone(),
         _ => return Err("Dossier inconnu.".into()),
     };
@@ -306,25 +183,16 @@ pub async fn rapport_exporter(app: AppHandle) -> R<Option<String>> {
     Ok(Some(p.to_string_lossy().into_owned()))
 }
 
-/// Lance le désinstalleur installé à côté de l'exe (`desinstaller.exe`), qui pose ses propres questions.
+/// « Désinstaller » : la copie d'AETHRYON Setup gardée à côté de l'application demande quoi garder, puis retire tout.
 #[tauri::command]
 pub fn lancer_desinstalleur(e: State<EtatApp>) -> R<()> {
+    crate::maj::ceder_le_premier_plan();
     let s = e.service()?;
-    let d = s.exe().parent().ok_or("dossier d'installation inconnu")?.join("desinstaller.exe");
-    if !d.is_file() {
-        return Err("Désinstalleur introuvable : utilisez Paramètres Windows › Applications.".into());
+    let setup = s.exe().with_file_name("AETHRYON-Setup.exe");
+    if !setup.is_file() {
+        return Err("L'installateur n'est plus là. Passe par Windows : Paramètres, Applications installées, AETHRYON.".into());
     }
-    s.plateforme().lancer(&d, &[])
-}
-
-#[tauri::command]
-pub fn quitter(app: AppHandle) {
-    appli::quitter_app(&app);
-}
-
-#[tauri::command]
-pub fn webview2() -> Option<String> {
-    tauri::webview_version().ok()
+    s.plateforme().lancer(&setup, &["--desinstaller".into()])
 }
 
 // ---- Flux : glisser-déposer (« Flow ») -----------------------------------------------------------------------------
@@ -374,7 +242,7 @@ pub async fn glisser_medias(app: AppHandle, ids: Vec<String>) -> R<GlisserDemarr
         Ok(Err(m)) => Err(m),
         Err(_) => {
             crate::glisser::abandonner();
-            Err("Le glisser n'a pas pu démarrer (fil principal occupé) : réessayez.".into())
+            Err("Le glisser n'a pas pu démarrer : réessaie.".into())
         }
     }
 }
@@ -441,68 +309,4 @@ pub fn importer_annuler(e: State<EtatApp>, lot: String) -> bool {
 #[tauri::command]
 pub fn envoyer_vers_premiere(e: State<EtatApp>, ids: Vec<String>, chutier: Option<String>) -> R<Envoi> {
     e.service()?.envoyer_vers_premiere(&ids, chutier.as_deref())
-}
-
-// ---- Mises à jour d'AETHRYON Desktop (jamais silencieuses) ----------------------------------------------------
-
-/// Lit l'annonce publiée (`maj_desktop::URL_ANNONCE`, figée) et la compare à cette version. Rien n'est téléchargé.
-#[tauri::command]
-pub async fn maj_rechercher() -> R<aethryon_noyau::maj_desktop::Recherche> {
-    use aethryon_noyau::maj_desktop::{rechercher, Source};
-    tauri::async_runtime::spawn_blocking(|| rechercher(&Source::production(), aethryon_noyau::VERSION)).await.map_err(|e| e.to_string())?
-}
-
-/// Sur clic « Mettre à jour » : relit l'annonce (rien n'est repris de l'interface), télécharge le setup, vérifie son
-/// SHA-256, le lance avec `--mettre-a-jour`, puis AETHRYON Desktop se ferme proprement. Avancement : « maj-progression ».
-#[tauri::command]
-pub async fn maj_installer(app: AppHandle) -> R<()> {
-    telecharger_et_lancer_setup(app, aethryon_noyau::maj_desktop::ARGUMENT_SETUP).await
-}
-
-/// « Réparer avec AETHRYON Setup » (panneau AETHRYON absent) : le mécanisme de « Mettre à jour » — annonce publiée
-/// relue, setup PUBLIÉ téléchargé et vérifié (SHA-256, taille, « MZ ») —, lancé sur son écran de maintenance
-/// (`--maintenance` : « Réparer » réinstalle l'extension CEP), puis AETHRYON Desktop se ferme. En cas d'échec,
-/// l'interface propose la page de téléchargement (`ouvrir_page_setup`).
-#[tauri::command]
-pub async fn reparer_avec_setup(app: AppHandle) -> R<()> {
-    telecharger_et_lancer_setup(app, aethryon_noyau::maj_desktop::ARGUMENT_REPARATION).await
-}
-
-/// Page de téléchargement d'AETHRYON Setup (adresse figée : l'interface ne transmet aucune adresse).
-#[tauri::command]
-pub fn ouvrir_page_setup(e: State<EtatApp>) -> R<()> {
-    e.service()?.plateforme().ouvrir(std::path::Path::new(aethryon_noyau::maj_desktop::PAGE_TELECHARGEMENT))
-}
-
-async fn telecharger_et_lancer_setup(app: AppHandle, argument: &'static str) -> R<()> {
-    use aethryon_noyau::maj_desktop::{dossier_temporaire, lancer_setup_avec, rechercher, telecharger, Source, ARGUMENT_SETUP};
-    let a = app.clone();
-    let exe = tauri::async_runtime::spawn_blocking(move || -> R<PathBuf> {
-        let src = Source::production();
-        let r = rechercher(&src, aethryon_noyau::VERSION)?;
-        if argument == ARGUMENT_SETUP && !r.disponible {
-            return Err("AETHRYON Desktop est déjà à jour.".into());
-        }
-        journal::info("maj", &format!("Setup {} ({argument}) : téléchargement de {}", r.annonce.version, r.annonce.fichier));
-        let mut dernier = std::time::Instant::now() - std::time::Duration::from_secs(1);
-        telecharger(&src, &r.annonce, &dossier_temporaire(), &mut |etape, fait, total| {
-            if etape != "telechargement" || fait >= total || dernier.elapsed().as_millis() >= 120 {
-                dernier = std::time::Instant::now();
-                let _ = a.emit("maj-progression", serde_json::json!({ "etape": etape, "fait": fait, "total": total }));
-            }
-        })
-    })
-    .await
-    .map_err(|e| e.to_string())?
-    .inspect_err(|e| journal::avert("maj", &format!("Mise à jour abandonnée : {e}")))?;
-    let _ = app.emit("maj-progression", serde_json::json!({ "etape": "lancement", "fait": 0, "total": 1 }));
-    lancer_setup_avec(&exe, argument).inspect_err(|e| journal::avert("maj", e))?;
-    journal::info("maj", &format!("Setup lancé avec {argument} : fermeture d'AETHRYON Desktop."));
-    // L'interface affiche « Fermeture… » un instant, puis l'application s'arrête (service compris).
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(900));
-        let a2 = app.clone();
-        let _ = app.run_on_main_thread(move || appli::quitter_app(&a2));
-    });
-    Ok(())
 }

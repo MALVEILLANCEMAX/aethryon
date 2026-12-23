@@ -231,17 +231,9 @@ pub fn envoyer_premiere(o: &Map<String, Value>, emp: &Emplacements, desktop_acti
         format: Some(format.clone()),
         etat: "attente".into(),
         progression: Some(0.0),
-        fichier_attendu: None,
-        chemin: None,
-        erreur: None,
         maj_le: horloge::iso(t0),
         origine: Some("extension".into()),
-        premiere: None,
-        code: None,
-        recus: None,
-        total: None,
-        vitesse: None,
-        pause: None,
+        ..Transfert::default()
     };
     if let Err(e) = transferts::ecrire(&dir, &t) {
         return refus(&format!("Écriture impossible ({}).", e.kind()));

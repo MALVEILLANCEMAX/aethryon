@@ -1,0 +1,1602 @@
+[
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [],
+        "fait": 0,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 0,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 2,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 303,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          }
+        ],
+        "fait": 3,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 309,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 3,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 309,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          }
+        ],
+        "fait": 3,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 4,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 4,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 5,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 5,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 6,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "fermés",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 6,
+        "total": 7,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "fermés",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 7,
+        "total": 7,
+        "dureeMs": 363,
+        "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 0,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "fermés",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 7,
+        "total": 7,
+        "dureeMs": 363,
+        "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "enCours",
+        "sous": [],
+        "fait": 0,
+        "total": 18657945,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 1,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "fermés",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 7,
+        "total": 7,
+        "dureeMs": 363,
+        "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop 3.0.0-beta.2",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 0,
+        "total": 18657945,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 1,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 363,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "fermés",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 7,
+        "total": 7,
+        "dureeMs": 363,
+        "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "echec",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop 3.0.0-beta.2",
+            "etat": "echec",
+            "detail": "Écriture de C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe impossible (panne simulée sur C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe.nouveau).",
+            "dureeMs": null
+          }
+        ],
+        "fait": 0,
+        "total": 18657945,
+        "dureeMs": 0,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 1,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": "Écriture de C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe impossible (panne simulée sur C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe.nouveau).",
+    "retourArriere": [],
+    "ecouleMs": 364,
+    "resultat": null
+  },
+  {
+    "operation": "mettreAJour",
+    "etapes": [
+      {
+        "cle": "verification",
+        "titre": "Vérification",
+        "description": "Empreintes de la charge, extension signée, espace disque, dossier des médias.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Paquet AETHRYON : 3 fichier(s), empreintes SHA-256",
+            "etat": "termine",
+            "detail": "3 vérifiés, identiques à charge.json",
+            "dureeMs": 308
+          },
+          {
+            "libelle": "Extension Premiere Pro : signature et Manifest",
+            "etat": "termine",
+            "detail": "7 fichiers conformes au Manifest signé, horodatage présent",
+            "dureeMs": 54
+          },
+          {
+            "libelle": "Espace disque",
+            "etat": "termine",
+            "detail": "17,8 Mo requis, 170 Go libres",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Dossier des médias inscriptible",
+            "etat": "termine",
+            "detail": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Premiere Pro et AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "fermés",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 7,
+        "total": 7,
+        "dureeMs": 363,
+        "resume": "Charge et extension signée vérifiées · 17,8 Mo requis, 170 Go libres."
+      },
+      {
+        "cle": "installation",
+        "titre": "Installation",
+        "description": "AETHRYON Desktop, extension Premiere Pro, extension navigateur, copie de maintenance.",
+        "etat": "echec",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop 3.0.0-beta.2",
+            "etat": "echec",
+            "detail": "Écriture de C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe impossible (panne simulée sur C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe.nouveau).",
+            "dureeMs": null
+          }
+        ],
+        "fait": 0,
+        "total": 18657945,
+        "dureeMs": 0,
+        "resume": null
+      },
+      {
+        "cle": "enregistrement",
+        "titre": "Enregistrement des composants",
+        "description": "Applications installées, menu Démarrer, démarrage avec Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "configuration",
+        "titre": "Configuration",
+        "description": "Dossier des médias et préférences.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "validation",
+        "titre": "Validation",
+        "description": "Fichiers, signature, registre et préférences relus.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 1,
+    "termine": true,
+    "succes": false,
+    "annule": false,
+    "erreur": "Écriture de C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe impossible (panne simulée sur C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe.nouveau).",
+    "retourArriere": [
+      "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\aethryon-desktop.exe.nouveau",
+      "retiré C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON\\.retour-arriere-7911"
+    ],
+    "ecouleMs": 364,
+    "resultat": null
+  }
+]

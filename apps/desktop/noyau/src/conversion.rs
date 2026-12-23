@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// ytapi (même adresse que l'extension, `extension/scripts/build.mjs`), figée.
-pub const API_PRODUCTION: &str = "https://api.malvu.fr/media";
+pub const API_PRODUCTION: &str = "https://api.aethryon.fr/media";
 pub const URL_MAX: usize = 2048;
 /// Extrait : 6 h au plus (ytapi valide de toute façon les bornes).
 pub const EXTRAIT_MAX_MS: u64 = 6 * 3600 * 1000;
@@ -50,8 +50,8 @@ const PAUSE: Duration = Duration::from_millis(10);
 const OCCUPE_MAX: Duration = Duration::from_secs(15 * 60);
 const SUIVI_MAX: Duration = Duration::from_secs(2 * 3600);
 
-pub const TEXTE_NON_RELIE: &str = "AETHRYON Desktop n'est pas relié à ton compte : ouvre AETHRYON Desktop › Paramètres › Compte, puis relance.";
-const TEXTE_CLE_REFUSEE: &str = "La clé d'AETHRYON Desktop a été refusée (révoquée ou expirée) : relie-le de nouveau dans Paramètres › Compte.";
+pub const TEXTE_NON_RELIE: &str = "AETHRYON n'est pas relié à ton compte : ouvre ton profil, relie-le, puis relance.";
+const TEXTE_CLE_REFUSEE: &str = "La liaison avec ton compte n'est plus valable : ouvre ton profil et relie-le de nouveau.";
 const TEXTE_LIEN: &str = "Lien non pris en charge : colle le lien d'une vidéo YouTube, TikTok ou X.";
 const TEXTE_LIEN_DESKTOP: &str = "Lien non pris en charge : colle le lien d'une vidéo YouTube, TikTok, X, Bluesky ou Wikimedia Commons.";
 
@@ -116,12 +116,12 @@ impl Pilote {
 
 /// Débit mesuré : octets reçus sur les trois dernières secondes (au moins une demi-seconde d'observation).
 #[derive(Default)]
-struct Debit {
+pub(crate) struct Debit {
     points: std::collections::VecDeque<(Instant, u64)>,
 }
 
 impl Debit {
-    fn noter(&mut self, fait: u64) -> Option<u64> {
+    pub(crate) fn noter(&mut self, fait: u64) -> Option<u64> {
         let t = Instant::now();
         self.points.push_back((t, fait));
         while self.points.len() > 2 && self.points.front().is_some_and(|(a, _)| t.duration_since(*a) > Duration::from_secs(3)) {
@@ -131,7 +131,7 @@ impl Debit {
         let duree = t.duration_since(a).as_secs_f64();
         (duree >= 0.5 && fait >= f0).then(|| ((fait - f0) as f64 / duree).round() as u64)
     }
-    fn oublier(&mut self) {
+    pub(crate) fn oublier(&mut self) {
         self.points.clear();
     }
 }
@@ -151,7 +151,8 @@ pub enum Avancee {
     Pause { nom: String, recus: u64, total: Option<u64> },
 }
 
-#[derive(Clone, Debug, PartialEq)]
+/// Refus ou échec : code stable et phrase à montrer. Les commandes de l'interface rendent la même forme.
+#[derive(serde::Serialize, Clone, Debug, PartialEq)]
 pub struct Echec {
     pub code: String,
     pub message: String,
@@ -384,10 +385,13 @@ fn nom_fichier(s: &Statut, d: &Demande) -> String {
     noms::nettoyer_nom_fichier(&format!("{} [{}]{ext}", souche.chars().take(90).collect::<String>(), s.id))
 }
 
-/// Conversion complète : travail créé, suivi, fichier enregistré dans `dossier`. Renvoie le chemin final.
-pub fn convertir(api: &Api, cle: &str, d: &Demande, dossier: &Path, arret: &AtomicBool, pilote: &Pilote, avance: &mut dyn FnMut(Avancee)) -> Result<PathBuf, Echec> {
+/// Conversion complète : travail créé, suivi, fichier enregistré dans le dossier que rend `reception`. Renvoie le chemin
+/// final. `reception` est appelé avant de solliciter le serveur (aucun dossier utilisable : rien n'est converti pour
+/// rien), puis de nouveau au moment d'écrire (un disque peut être débranché entre-temps).
+pub fn convertir(api: &Api, cle: &str, d: &Demande, reception: &dyn Fn() -> Result<PathBuf, Echec>, arret: &AtomicBool, pilote: &Pilote, avance: &mut dyn FnMut(Avancee)) -> Result<PathBuf, Echec> {
     let arreter = || arret.load(Ordering::SeqCst) || pilote.annule();
     let annule = &arreter;
+    reception()?;
     let corps = corps_requete(d);
     let debut = Instant::now();
     let mut reseau_ko = 0u32;
@@ -461,8 +465,11 @@ pub fn convertir(api: &Api, cle: &str, d: &Demande, dossier: &Path, arret: &Atom
         }
     }
     let url = fichier_sur(api, &s)?;
-    telecharger(api, cle, &url, &nom_fichier(&s, d), s.taille, dossier, annule, pilote, avance)
+    telecharger(api, cle, &url, &nom_fichier(&s, d), s.taille, &reception()?, annule, pilote, avance)
 }
+
+/// Code d'erreur : aucun dossier où écrire le fichier (l'interface propose d'en choisir un).
+pub const CODE_DOSSIER: &str = "dossier";
 
 fn annulee() -> Echec {
     echec("annule", "Conversion annulée.")
@@ -553,7 +560,7 @@ fn telecharger(api: &Api, cle: &str, url: &str, nom: &str, taille: Option<u64>, 
     if taille.is_some_and(|t| t > FICHIER_MAX) {
         return Err(echec("fichier_trop_volumineux", "Fichier trop volumineux pour AETHRYON Desktop."));
     }
-    fs::create_dir_all(dossier).map_err(|e| echec("ecriture", format!("Dossier des médias inaccessible ({}).", flux::raison_io(&e))))?;
+    fs::create_dir_all(dossier).map_err(|e| echec(CODE_DOSSIER, crate::dossier::expliquer(dossier, &e)))?;
     let (mut final_, part, mut sortie, n) = flux::reserver(dossier, nom, 1).map_err(|e| match e {
         flux::ErreurCopie::Annule => annulee(),
         flux::ErreurCopie::Echec(m) => echec("ecriture", m),
@@ -700,7 +707,7 @@ mod tests {
             let d = Demande { id: "desk-essai".into(), url: "https://youtu.be/x".into(), format: "mp4".into(), extrait: None, titre: None, origine: "desktop".into(), premiere: false };
             let arret = AtomicBool::new(false);
             let mut pause_faite = false;
-            convertir(&api, "ytc_cle", &d, &dossier, &arret, &p2, &mut |a| {
+            convertir(&api, "ytc_cle", &d, &|| Ok(dossier.clone()), &arret, &p2, &mut |a| {
                 if let Avancee::Telechargement { recus, .. } = a {
                     if pause_apres.is_some_and(|n| recus >= n) && !pause_faite {
                         pause_faite = true;

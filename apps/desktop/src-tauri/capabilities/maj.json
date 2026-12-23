@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "maj",
+  "description": "Petite fenêtre de mise à jour (src/maj/, src-tauri/src/maj.rs) : elle écoute l'événement « maj » et se déplace à la souris. Ses actions passent par les commandes maj_*.",
+  "windows": ["maj"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}

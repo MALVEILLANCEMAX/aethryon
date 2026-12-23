@@ -4,7 +4,6 @@
 // ne transmet jamais un chemin à ouvrir. Seules les cibles d'un scan et l'emplacement de l'index sont des chemins.
 import { invoke, convertFileSrc } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import { nombre, NBSP } from "./format";
 import type { EtatMedia, TypeMedia } from "./types";
 
 // ---- Types ---------------------------------------------------------------------------------------------------------
@@ -341,38 +340,7 @@ export function pourcentage(p: ProgressionScan | Enrichissement | Migration): nu
   return p.total > 0 ? Math.min(100, Math.round((p.fait / p.total) * 100)) : null;
 }
 
-function compte(n: number, un: string, plusieurs: string): string {
-  return `${nombre(n)}${NBSP}${n > 1 ? plusieurs : un}`;
-}
-
-/** « 12 400 fichiers parcourus · 1 204 médias » ; avec le pourcentage seulement s'il est réel. */
-export function libelleProgression(p: ProgressionScan): string {
-  const medias = compte(totalMedias(p.medias), "média", "médias");
-  const pc = pourcentage(p);
-  switch (p.phase) {
-    case "preparation":
-      return "Préparation du scan…";
-    case "everything":
-      return `Lecture de l'index d'Everything · ${medias}${pc != null ? ` · ${pc}${NBSP}%` : ""}`;
-    case "rapprochement":
-      return `Mise à jour de l'index · ${medias}`;
-    case "termine":
-      return `Terminé · ${medias}`;
-    default:
-      return `${compte(p.fichiersVus, "fichier parcouru", "fichiers parcourus")} · ${medias}`;
-  }
-}
-
-/** « 1 204 vidéos · 3 520 audios · 12 004 images · 3 erreurs » (zéro erreur : rien). */
-export function resumeCourt(r: ResumeScan): string {
-  const l = [compte(r.medias.video, "vidéo", "vidéos"), compte(r.medias.audio, "audio", "audios"), compte(r.medias.image, "image", "images")];
-  if (r.erreurs > 0) l.push(compte(r.erreurs, "erreur", "erreurs"));
-  return l.join(" · ");
-}
-
-export const cibleDossier = (chemin: string): Cible => ({ genre: "dossier", chemin });
 export const cibleVolume = (v: Pick<VolumeIndex, "racine">): Cible => ({ genre: "volume", chemin: v.racine });
-export const cibleTous = (): Cible => ({ genre: "tous", chemin: "" });
 
 const memeChemin = (a: string, b: string) => a.replace(/[\\/]+$/, "").toLowerCase() === b.replace(/[\\/]+$/, "").toLowerCase();
 
@@ -397,87 +365,16 @@ export function urlMiniatureIndex(e: Pick<ElementIndex, "miniature" | "modifieLe
   return e.miniature ? `${convertFileSrc(e.miniature)}?v=${encodeURIComponent(e.modifieLe)}` : null;
 }
 
-export type IconeVolume = "systeme" | "disque" | "amovible" | "reseau" | "optique" | "indisponible";
-
-export function iconeVolume(v: Pick<VolumeIndex, "genre" | "disponible" | "systeme">): IconeVolume {
-  if (!v.disponible) return "indisponible";
-  if (v.systeme) return "systeme";
-  if (v.genre === "amovible") return "amovible";
-  if (v.genre === "reseau") return "reseau";
-  if (v.genre === "optique") return "optique";
-  return "disque";
-}
-
 /** « C: — Windows », « E: — CLÉ USB », « D: » (nom absent). */
 export function libelleVolume(v: Pick<VolumeIndex, "lettre" | "nom" | "racine">): string {
   const l = v.lettre ? `${v.lettre}:` : v.racine;
   return v.nom ? `${l} — ${v.nom}` : l;
 }
 
-/** Part occupée du disque (0 à 1), ou `null` si la taille est inconnue. */
-export function occupation(v: Pick<VolumeIndex, "taille" | "libre">): number | null {
-  if (!v.taille || v.libre == null) return null;
-  return Math.min(1, Math.max(0, (v.taille - v.libre) / v.taille));
-}
-
 /** Importable dans Premiere Pro par la commande du panneau (contrat §5) : seulement les médias d'index.json. Pour un
  * média scanné ailleurs : « Surveiller ce dossier » (son dossier entre dans index.json) ou le glisser natif. */
 export function estImportable(e: Pick<ElementIndex, "sources" | "etatBibliotheque">): boolean {
   return e.sources.includes("bibliotheque") && e.etatBibliotheque === "disponible";
-}
-
-/** Chargement page par page (défilement infini) : l'interface ne charge jamais tout ; les réponses périmées
- * (requête changée entre-temps) sont ignorées. */
-export class ChargeurPages {
-  elements: ElementIndex[] = [];
-  total = 0;
-  pages = 0;
-  private page = 0;
-  private jeton = 0;
-  private enCours: Promise<boolean> | null = null;
-  private r: RequeteIndex;
-
-  constructor(private readonly charger: (r: RequeteIndex) => Promise<PageIndex>, r: RequeteIndex = {}, private readonly taillePage = 100) {
-    this.r = requete(r);
-  }
-
-  get fini(): boolean {
-    return this.page > 0 && this.page >= this.pages;
-  }
-
-  /** Nouvelle requête : tout est vidé, la première page est chargée. */
-  async reinitialiser(r: RequeteIndex): Promise<void> {
-    this.r = requete(r);
-    this.jeton++;
-    this.elements = [];
-    this.total = 0;
-    this.pages = 0;
-    this.page = 0;
-    this.enCours = null;
-    await this.suivante();
-  }
-
-  /** Charge la page suivante ; faux s'il n'y en a plus (ou si la requête a changé pendant le chargement). */
-  suivante(): Promise<boolean> {
-    if (this.enCours) return this.enCours;
-    if (this.fini) return Promise.resolve(false);
-    const jeton = this.jeton;
-    const page = this.page + 1;
-    this.enCours = this.charger({ ...this.r, page, taillePage: this.taillePage })
-      .then((p) => {
-        if (jeton !== this.jeton) return false;
-        const vus = new Set(this.elements.map((e) => e.id));
-        this.elements = this.elements.concat(p.elements.filter((e) => !vus.has(e.id)));
-        this.total = p.total;
-        this.pages = p.pages;
-        this.page = page;
-        return true;
-      })
-      .finally(() => {
-        if (jeton === this.jeton) this.enCours = null;
-      });
-    return this.enCours;
-  }
 }
 
 type Analyseur = (a: AAnalyserIndex) => Promise<{ duree?: number | null; largeur?: number | null; hauteur?: number | null; echec?: boolean; jpeg: string | null }>;

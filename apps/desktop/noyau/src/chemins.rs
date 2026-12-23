@@ -70,6 +70,14 @@ impl Emplacements {
     pub fn imports_json(&self) -> PathBuf {
         self.etat().join("imports.json")
     }
+    /// Taille et position de la fenêtre principale (fenetre.rs).
+    pub fn fenetre_json(&self) -> PathBuf {
+        self.etat().join("fenetre.json")
+    }
+    /// Garde-fou des mises à jour (maj_desktop.rs) : version dont l'installation a été lancée.
+    pub fn mise_a_jour_json(&self) -> PathBuf {
+        self.etat().join("mise-a-jour.json")
+    }
     pub fn a_traiter(&self) -> PathBuf {
         self.racine.join("commandes").join("a-traiter")
     }
@@ -79,18 +87,53 @@ impl Emplacements {
     pub fn transferts(&self) -> PathBuf {
         self.racine.join("transferts")
     }
+    /// 3.0 : profil local (`profil/`) : nom et photo, jamais envoyés.
+    pub fn profil(&self) -> PathBuf {
+        self.racine.join("profil")
+    }
+    /// 3.0 : miniature d'une conversion, à côté de son transfert (effacée avec lui).
+    pub fn miniature_transfert(&self, id: &str) -> PathBuf {
+        self.transferts().join(format!("{id}.jpg"))
+    }
+    /// 3.0 : moteur de conversion du PC (`moteur/`) : versions d'yt-dlp et son cache. FFmpeg et QuickJS sont livrés avec
+    /// l'application, dans `outils\` à côté d'aethryon-desktop.exe.
+    pub fn moteur(&self) -> PathBuf {
+        self.racine.join("moteur")
+    }
+    /// 3.0 : fichiers en cours de conversion, un dossier par transfert, effacé à la fin (et au démarrage suivant).
+    pub fn travail(&self) -> PathBuf {
+        self.racine.join("travail")
+    }
     pub fn journaux(&self) -> PathBuf {
         self.racine.join("journaux")
-    }
-    /// Copie du `.ccx` installé (UPIA garde besoin du fichier pour `/remove` par chemin).
-    pub fn premiere(&self) -> PathBuf {
-        self.racine.join("premiere")
     }
     /// Panneau AETHRYON v2 (extension CEP) tel qu'AETHRYON Setup l'installe :
     /// `%APPDATA%\Adobe\CEP\extensions\fr.aethryon.premiere` (dossier par utilisateur du Cookbook CEP, voisin de
     /// `config` sous `%APPDATA%`). Lu seulement : le Desktop ne l'écrit jamais.
     pub fn extension_cep(&self) -> PathBuf {
-        self.config.parent().unwrap_or(&self.config).join("Adobe").join("CEP").join("extensions").join(crate::ID_PANNEAU)
+        self.cep().join("extensions").join(crate::ID_PANNEAU)
+    }
+    /// Dossier CEP de l'utilisateur, `%APPDATA%\Adobe\CEP` : ses `extensions\` (lus par Premiere Pro) et, à côté, les
+    /// dossiers de préparation d'AETHRYON SmartCut (même volume que le panneau : la bascule est un renommage).
+    pub fn cep(&self) -> PathBuf {
+        self.config.parent().unwrap_or(&self.config).join("Adobe").join("CEP")
+    }
+    /// AETHRYON SmartCut (1.5.0) : dossier de travail `R\SmartCut` (`%LOCALAPPDATA%\AETHRYON\SmartCut`), celui de
+    /// `installer.ps1` et du panneau : moteur, cache, exports, rapports, journaux, et le relevé d'AETHRYON Desktop.
+    pub fn smartcut(&self) -> PathBuf {
+        self.racine.join("SmartCut")
+    }
+    /// Moteur de SmartCut (Python embarqué, FFmpeg, modèles) : `R\SmartCut\moteur`.
+    pub fn smartcut_moteur(&self) -> PathBuf {
+        self.smartcut().join("moteur")
+    }
+    /// Panneau de SmartCut : `%APPDATA%\Adobe\CEP\extensions\fr.aethryon.smartcut`.
+    pub fn smartcut_panneau(&self) -> PathBuf {
+        self.cep().join("extensions").join(crate::smartcut::ID_PANNEAU)
+    }
+    /// Réglages du panneau SmartCut (`reglages.json`) : `%APPDATA%\AETHRYON\SmartCut`.
+    pub fn smartcut_reglages(&self) -> PathBuf {
+        self.config.join("SmartCut")
     }
     /// Manifeste Native Messaging (`fr.aethryon.desktop.json`).
     pub fn nm(&self) -> PathBuf {
@@ -147,10 +190,19 @@ mod tests {
         assert_eq!(e.imports_json(), r.join("etat").join("imports.json"));
         assert!(e.a_traiter().ends_with("commandes/a-traiter") || e.a_traiter().ends_with("commandes\\a-traiter"));
         assert!(e.traitees().is_dir() && e.transferts().is_dir() && e.journaux().is_dir());
+        assert_eq!(e.miniature_transfert("desk-1"), r.join("transferts").join("desk-1.jpg"));
+        assert_eq!((e.moteur(), e.travail()), (r.join("moteur"), r.join("travail")));
         assert!(e.config_json().ends_with("config.json"));
         assert!(e.manifeste_nm().ends_with("fr.aethryon.desktop.json"));
         assert_eq!(e.extension_geree(), r.join("extension"));
         assert_eq!(e.extension_precedente(), r.join("extension-precedente"));
         assert_eq!(e.extension_preparation(7), r.join("extension-preparation-7"));
+        // AETHRYON SmartCut : mêmes dossiers qu'installer.ps1 (panneau sous %APPDATA%, moteur sous %LOCALAPPDATA%).
+        let cep = d.path().join("Roaming").join("Adobe").join("CEP");
+        assert_eq!(e.cep(), cep);
+        assert_eq!(e.extension_cep(), cep.join("extensions").join("fr.aethryon.premiere"));
+        assert_eq!(e.smartcut_panneau(), cep.join("extensions").join("fr.aethryon.smartcut"));
+        assert_eq!(e.smartcut_moteur(), r.join("SmartCut").join("moteur"));
+        assert_eq!(e.smartcut_reglages(), e.config.join("SmartCut"));
     }
 }

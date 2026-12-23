@@ -230,7 +230,7 @@ fn examiner(chemin: &str, p: &Perimetre) -> Nature {
     };
     let nature = meta.file_type();
     if nature.is_symlink() {
-        return Nature::Refus("Lien symbolique : déposez le fichier ou le dossier lui-même.".into());
+        return Nature::Refus("Lien symbolique : dépose le fichier ou le dossier lui-même.".into());
     }
     let nom = nom_affiche(chemin);
     if nature.is_dir() {
@@ -257,7 +257,7 @@ fn examiner(chemin: &str, p: &Perimetre) -> Nature {
         return Nature::Refus("Fichier vide.".into());
     }
     if meta.len() > PLAFOND_FICHIER {
-        return Nature::Refus(format!("Trop volumineux pour une copie ({} au plus par fichier) : surveillez plutôt son dossier, sans rien copier.", taille_lisible(PLAFOND_FICHIER)));
+        return Nature::Refus(format!("Trop volumineux pour une copie ({} au plus par fichier) : suis plutôt son dossier, sans rien copier.", taille_lisible(PLAFOND_FICHIER)));
     }
     Nature::Fichier(FichierExterne { chemin: chemin.to_string(), nom, taille: meta.len(), type_media })
 }
@@ -415,7 +415,7 @@ pub fn importer<S: AsRef<str>>(lot: &str, chemins: &[S], cible: &Cible, annule: 
     a_copier.retain(|f| {
         if cumul + f.taille > PLAFOND_LOT {
             resultats[f.rang].issue = Issue::Refuse {
-                raison: format!("Dépôt trop volumineux ({} au plus en une fois) : déposez la suite séparément, ou surveillez son dossier.", taille_lisible(PLAFOND_LOT)),
+                raison: format!("Dépôt trop volumineux ({} au plus en une fois) : dépose la suite séparément, ou suis son dossier.", taille_lisible(PLAFOND_LOT)),
             };
             false
         } else {
@@ -447,7 +447,7 @@ pub fn importer<S: AsRef<str>>(lot: &str, chemins: &[S], cible: &Cible, annule: 
     if !a_copier.is_empty() {
         if let Err(e) = fs::create_dir_all(cible.dossier) {
             for f in &a_copier {
-                resultats[f.rang].issue = Issue::Echec { raison: format!("Dossier des médias indisponible ({}).", raison_io(&e)) };
+                resultats[f.rang].issue = Issue::Echec { raison: crate::dossier::expliquer(cible.dossier, &e) };
             }
             return bilan(lot, resultats, 0);
         }
@@ -597,7 +597,7 @@ pub(crate) fn reserver(dossier: &Path, propre: &str, depuis: u32) -> Result<(Pat
     for n in depuis..depuis + 1000 {
         let final_ = dossier.join(candidat(propre, n));
         if final_.to_string_lossy().chars().count() + 5 > noms::CHEMIN_MAX {
-            return Err(ErreurCopie::Echec("Chemin trop long pour Windows : renommez le fichier ou choisissez un dossier des médias plus court.".into()));
+            return Err(ErreurCopie::Echec("Chemin trop long pour Windows : renomme le fichier ou choisis un dossier plus court.".into()));
         }
         if !libre(&final_) {
             continue;
@@ -614,7 +614,7 @@ pub(crate) fn reserver(dossier: &Path, propre: &str, depuis: u32) -> Result<(Pat
 
 /// Copie un fichier : `<final>.part` écrit et vidé sur le disque, date de modification d'origine gardée, puis renommé
 /// sans écraser. En cas d'échec ou d'annulation, le `.part` est retiré.
-fn copier_un(source: &Path, nom: &str, taille: u64, dossier: &Path, annule: &AtomicBool, avance: &mut dyn FnMut(u64)) -> Result<PathBuf, ErreurCopie> {
+pub(crate) fn copier_un(source: &Path, nom: &str, taille: u64, dossier: &Path, annule: &AtomicBool, avance: &mut dyn FnMut(u64)) -> Result<PathBuf, ErreurCopie> {
     let propre = noms::nettoyer_nom_fichier(nom);
     let mut entree = fs::File::open(source).map_err(|e| ErreurCopie::Echec(format!("Lecture impossible ({}).", raison_io(&e))))?;
     let date = entree.metadata().and_then(|m| m.modified()).ok();
@@ -635,12 +635,12 @@ fn copier_un(source: &Path, nom: &str, taille: u64, dossier: &Path, annule: &Ato
             sortie.write_all(&tampon[..k]).map_err(|e| ErreurCopie::Echec(format!("Écriture interrompue ({}).", raison_io(&e))))?;
             fait += k as u64;
             if fait > taille {
-                return Err(ErreurCopie::Echec("Le fichier a changé pendant la copie (il grandit encore) : réessayez quand il sera terminé.".into()));
+                return Err(ErreurCopie::Echec("Le fichier a changé pendant la copie (il grandit encore) : réessaie quand il sera terminé.".into()));
             }
             avance(fait);
         }
         if fait != taille {
-            return Err(ErreurCopie::Echec("Le fichier a changé pendant la copie : réessayez quand il sera terminé.".into()));
+            return Err(ErreurCopie::Echec("Le fichier a changé pendant la copie : réessaie quand il sera terminé.".into()));
         }
         sortie.sync_all().map_err(|e| ErreurCopie::Echec(format!("Écriture non confirmée par le disque ({}).", raison_io(&e))))?;
         if let Some(d) = date {
@@ -977,7 +977,7 @@ mod tests {
         fs::write(&faux, b"x").unwrap();
         let cible = Cible { dossier: &faux, espace_libre: None, perimetre: Perimetre { index: &b.index, surveilles: &b.surveilles, racine: &b.racine, autorise: &tout_autorise }, pas_progression: Duration::ZERO };
         let r = importer("lot-3", &[src], &cible, &AtomicBool::new(false), &mut |_| {});
-        assert!(matches!(&r.fichiers[0].issue, Issue::Echec { raison } if raison.starts_with("Dossier des médias indisponible")), "{r:?}");
+        assert!(matches!(&r.fichiers[0].issue, Issue::Echec { raison } if raison.starts_with("Impossible d'écrire dans")), "{r:?}");
         assert_eq!(r.echecs, 1);
     }
 

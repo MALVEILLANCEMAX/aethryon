@@ -518,7 +518,7 @@ fn metadonnees_et_miniatures_progressives() {
     let b = banc_avec(volumes_essai(), true);
     let a = b.arbre();
     for n in ["nocturne.mp3", "ivoire.flac", "sans-etiquette.wav"] {
-        fs::copy(crate::musique::etiquettes::essais_fixture(n), a.join(n)).unwrap();
+        fs::copy(crate::etiquettes::essais_fixture(n), a.join(n)).unwrap();
     }
     png(&a.join("dégradé.png"), 800, 600);
     let jpg = image::RgbImage::from_fn(1200, 900, |x, _| image::Rgb([(x % 256) as u8, 40, 90]));

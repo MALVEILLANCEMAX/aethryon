@@ -3,15 +3,20 @@
 //! 3.8.1 (contrat §12, proposé) : le Desktop écrit aussi les transferts de SES conversions (« Coller un lien »,
 //! « Envoyer vers › Premiere Pro » relayé par l'extension), avec trois champs facultatifs : `origine`, `premiere`
 //! (import demandé au panneau) et `code` (code stable d'une erreur).
-//! Validation stricte : identifiant court, nom de fichier sans chemin, états et formats en liste fermée, aucun jeton
-//! ni adresse (le schéma n'a pas de champ pour cela).
+//! 3.0 : les transferts sont l'HISTORIQUE des conversions ([`HISTORIQUE_MAX`] au plus, supprimées par l'utilisateur), avec
+//! le moteur employé, la page d'une conversion lancée dans le Desktop (« Réessayer »), sa durée, sa taille et sa
+//! miniature (`R\transferts\<id>.jpg`).
+//! Validation stricte de ce qui vient du navigateur : identifiant court, nom de fichier sans chemin, états et formats en
+//! liste fermée, aucun jeton ni adresse (les champs réservés au Desktop sont vidés).
 
-use crate::atomique::{self, Lecture};
+use crate::atomique;
 use crate::bibliotheque::{EtatMedia, Index};
 use crate::horloge::{self, Instant};
 use crate::noms;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::Path;
+use std::time::SystemTime;
 
 pub const ETATS: [&str; 5] = ["attente", "telechargement", "conversion", "pret", "erreur"];
 pub const FORMATS: [&str; 2] = ["mp4", "mp3"];
@@ -20,8 +25,10 @@ pub const TITRE_MAX: usize = 300;
 pub const ORIGINES: [&str; 2] = ["desktop", "extension"];
 /// 3.8.1 : import dans Premiere Pro demandé par le Desktop, puis son résultat RÉEL (commande `importer`, §5).
 pub const ETATS_PREMIERE: [&str; 5] = ["demande", "importe", "non-connecte", "sans-projet", "echec"];
+/// 3.0 : conversions gardées dans l'historique.
+pub const HISTORIQUE_MAX: usize = 200;
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Transfert {
     pub schema: u32,
@@ -62,6 +69,27 @@ pub struct Transfert {
     pub vitesse: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pause: Option<bool>,
+    /// 1.5.0-beta.5 : fichier reçu, mais dans un dossier de secours (pourquoi, et où) ; ce n'est pas une erreur.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avis: Option<String>,
+    /// 3.0 : qui a converti, `pc` (cet ordinateur) ou `serveur`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moteur: Option<String>,
+    /// 3.0 : page de la vidéo, pour « Réessayer » : seulement si la conversion a été lancée dans le Desktop.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lien: Option<String>,
+    /// 3.0 : durée de la vidéo (secondes).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duree: Option<f64>,
+    /// 3.0 : nom de la miniature, à côté du transfert (`<id>.jpg`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub miniature: Option<String>,
+    /// 3.0 : octets du fichier final.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub taille: Option<u64>,
+    /// 3.0 : demande de la conversion (`majLe` suit chaque changement).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cree_le: Option<String>,
 }
 
 pub fn id_valide(id: &str) -> bool {
@@ -119,6 +147,7 @@ impl Transfert {
         }
         self.titre = self.titre.map(|t| texte_propre(&t, TITRE_MAX)).filter(|t| !t.is_empty());
         self.erreur = self.erreur.map(|t| texte_propre(&t, TITRE_MAX)).filter(|t| !t.is_empty());
+        (self.moteur, self.lien, self.duree, self.miniature, self.taille, self.cree_le) = Default::default();
         self.schema = 1;
         Ok(self)
     }
@@ -137,34 +166,75 @@ pub fn ecrire(dossier: &Path, t: &Transfert) -> std::io::Result<()> {
     atomique::ecrire_json(&chemin, t, true)
 }
 
-/// Lit tous les transferts lisibles (les illisibles sont ignorés jusqu'au passage suivant).
+/// Lit tous les transferts lisibles, du plus récent au plus ancien (les illisibles sont ignorés jusqu'au passage suivant).
 pub fn lister(dossier: &Path) -> Vec<Transfert> {
-    let mut v = Vec::new();
-    let Ok(l) = std::fs::read_dir(dossier) else { return v };
-    for e in l.flatten() {
-        let nom = e.file_name().to_string_lossy().into_owned();
-        if atomique::est_temporaire(&nom) || !nom.ends_with(".json") {
-            continue;
-        }
-        if let Lecture::Lu(t) = atomique::lire_json::<Transfert>(&e.path()) {
-            if id_valide(&t.id) && format!("{}.json", t.id) == nom {
-                v.push(t);
-            }
-        }
-    }
-    v.sort_by(|a, b| b.maj_le.cmp(&a.maj_le));
-    v
+    Lecteur::default().lister(dossier)
 }
 
-/// Relie les transferts non terminés aux médias arrivés : même nom de fichier (casse ignorée) et média disponible.
-/// Renvoie les transferts modifiés (à réécrire) ; l'origine du média est complétée dans l'index.
+/// Liste relue sans rouvrir les fichiers inchangés (taille et date) : l'historique est relu toutes les deux secondes.
+#[derive(Default)]
+pub struct Lecteur {
+    connus: HashMap<String, (u64, Option<SystemTime>, Option<Transfert>)>,
+}
+
+impl Lecteur {
+    pub fn lister(&mut self, dossier: &Path) -> Vec<Transfert> {
+        let mut vus = HashMap::new();
+        for e in std::fs::read_dir(dossier).into_iter().flatten().flatten() {
+            let nom = e.file_name().to_string_lossy().into_owned();
+            let Ok(m) = e.metadata() else { continue };
+            if atomique::est_temporaire(&nom) || !nom.ends_with(".json") {
+                continue;
+            }
+            let (taille, date) = (m.len(), m.modified().ok());
+            let t = match self.connus.remove(&nom) {
+                Some((n, d, Some(t))) if n == taille && d == date => Some(t),
+                _ => atomique::lire_json::<Transfert>(&e.path()).ok().filter(|t| id_valide(&t.id) && format!("{}.json", t.id) == nom),
+            };
+            vus.insert(nom, (taille, date, t));
+        }
+        self.connus = vus;
+        let mut v: Vec<Transfert> = self.connus.values().filter_map(|(_, _, t)| t.clone()).collect();
+        trier(&mut v);
+        v
+    }
+}
+
+/// Du plus récemment mis à jour au plus ancien.
+pub fn trier(liste: &mut [Transfert]) {
+    liste.sort_by(|a, b| b.maj_le.cmp(&a.maj_le).then_with(|| a.id.cmp(&b.id)));
+}
+
+/// Retire un transfert et sa miniature de l'historique ; jamais le fichier converti.
+pub fn retirer(dossier: &Path, id: &str) -> std::io::Result<()> {
+    let chemin = chemin_transfert(dossier, id).ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "identifiant refusé"))?;
+    std::fs::remove_file(&chemin)?;
+    let _ = std::fs::remove_file(chemin.with_extension("jpg"));
+    Ok(())
+}
+
+/// Au-delà de [`HISTORIQUE_MAX`], retire les plus anciens transferts terminés. `liste` : triée ([`trier`]).
+pub fn borner(dossier: &Path, liste: &mut Vec<Transfert>) {
+    while liste.len() > HISTORIQUE_MAX {
+        let Some(i) = liste.iter().rposition(Transfert::termine) else { return };
+        let _ = retirer(dossier, &liste.remove(i).id);
+    }
+}
+
+/// Relie les transferts non terminés aux médias arrivés et disponibles : même chemin si le Desktop a enregistré le fichier
+/// lui-même, sinon même nom (casse ignorée). Renvoie les transferts modifiés (à réécrire) ; l'origine du média est
+/// complétée dans l'index.
 pub fn relier(transferts: &[Transfert], index: &mut Index, t: Instant) -> Vec<Transfert> {
     let mut modifies = Vec::new();
     for tr in transferts.iter().filter(|x| !x.termine()) {
         let Some(attendu) = &tr.fichier_attendu else { continue };
-        let attendu = attendu.to_lowercase();
+        let (attendu, exact) = (attendu.to_lowercase(), tr.chemin.as_deref().map(noms::id_media));
         let Some(m) = index.medias.iter_mut().find(|m| {
-            m.etat == EtatMedia::Disponible && m.chemin.rsplit(['\\', '/']).next().map(|n| n.to_lowercase() == attendu).unwrap_or(false)
+            m.etat == EtatMedia::Disponible
+                && match &exact {
+                    Some(id) => m.id == *id,
+                    None => m.chemin.rsplit(['\\', '/']).next().map(|n| n.to_lowercase() == attendu).unwrap_or(false),
+                }
         }) else {
             continue;
         };
@@ -182,16 +252,6 @@ pub fn relier(transferts: &[Transfert], index: &mut Index, t: Instant) -> Vec<Tr
         modifies.push(n);
     }
     modifies
-}
-
-/// Retire les transferts terminés (bouton « Effacer les terminés »). Renvoie le nombre de fichiers retirés.
-pub fn effacer_termines(dossier: &Path) -> usize {
-    lister(dossier)
-        .into_iter()
-        .filter(|t| t.termine())
-        .filter_map(|t| chemin_transfert(dossier, &t.id))
-        .filter(|c| std::fs::remove_file(c).is_ok())
-        .count()
 }
 
 #[cfg(test)]
@@ -244,7 +304,41 @@ mod tests {
         assert_eq!(index.medias[0].origine.titre.as_deref(), Some("Le Passage"));
         ecrire(d.path(), &m[0]).unwrap();
         assert!(relier(&lister(d.path()), &mut index, t0).is_empty(), "déjà prêt");
-        assert_eq!(effacer_termines(d.path()), 1);
-        assert!(lister(d.path()).is_empty());
+        // Fichier enregistré par le Desktop : relié par son chemin exact, pas par un fichier du même nom ailleurs.
+        let exact = |chemin: &str| Transfert { etat: "conversion".into(), chemin: Some(chemin.into()), ..a.clone() };
+        index.medias[0].id = noms::id_media(&index.medias[0].chemin);
+        assert!(relier(&[exact("D:\\Autre\\AETHRYON — Le Passage.mp4")], &mut index, t0).is_empty());
+        assert_eq!(relier(&[exact("C:\\M\\AETHRYON — Le Passage.mp4")], &mut index, t0)[0].etat, "pret");
+        std::fs::write(d.path().join("a1.jpg"), b"jpg").unwrap();
+        retirer(d.path(), "a1").unwrap();
+        assert!(lister(d.path()).is_empty() && !d.path().join("a1.jpg").exists() && retirer(d.path(), "..\\a1").is_err());
+    }
+
+    #[test]
+    fn historique_borne_et_relu_sans_rouvrir() {
+        let d = tempfile::tempdir().unwrap();
+        let un = |i: usize, etat: &str| Transfert { schema: 1, id: format!("t{i:03}"), etat: etat.into(), maj_le: format!("2026-12-{:02}T{:02}:00:00Z", 1 + i / 24, i % 24), ..Transfert::default() };
+        for i in 0..205 {
+            // Le plus ancien n'est pas terminé : il reste.
+            ecrire(d.path(), &un(i, if i == 0 { "attente" } else { "pret" })).unwrap();
+        }
+        std::fs::write(d.path().join("t001.jpg"), b"jpg").unwrap();
+        let mut l = lister(d.path());
+        assert_eq!((l.len(), l[0].id.as_str(), l[204].id.as_str()), (205, "t204", "t000"));
+        borner(d.path(), &mut l);
+        assert_eq!((l.len(), l[198].id.as_str(), l[199].id.as_str()), (HISTORIQUE_MAX, "t006", "t000"));
+        assert_eq!(lister(d.path()), l);
+        assert!(!d.path().join("t001.jpg").exists());
+        // Fichier changé : relu ; inchangé : gardé ; retiré : oublié.
+        let mut lecteur = Lecteur::default();
+        lecteur.lister(d.path());
+        std::fs::write(d.path().join("t204.json"), b"{").unwrap();
+        ecrire(d.path(), &Transfert { titre: Some("Changé".into()), ..un(203, "pret") }).unwrap();
+        retirer(d.path(), "t202").unwrap();
+        let l = lecteur.lister(d.path());
+        assert_eq!((l.len(), l[0].id.as_str(), l[0].titre.as_deref(), l[1].id.as_str()), (HISTORIQUE_MAX - 2, "t203", Some("Changé"), "t201"));
+        // Champs du Desktop : jamais acceptés du navigateur.
+        let t = tr(json!({"schema": 1, "id": "a", "etat": "attente", "majLe": "", "moteur": "pc", "lien": "https://exemple.org/", "duree": 3.0, "miniature": "..\\x.jpg", "taille": 1, "creeLe": "x"})).unwrap();
+        assert_eq!(t, Transfert { schema: 1, id: "a".into(), etat: "attente".into(), ..Transfert::default() });
     }
 }

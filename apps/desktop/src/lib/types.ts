@@ -92,6 +92,17 @@ export interface Transfert {
   vitesse?: number;
   /** Nocturne : réception du fichier en pause (demandée dans Transferts). */
   pause?: boolean;
+  /** 1.5.0-beta.5 : fichier reçu dans un dossier de secours (pourquoi, et où) ; ce n'est pas une erreur. */
+  avis?: string;
+  /** 3.0 : qui a converti : ce PC (yt-dlp, sans compte ni limite) ou le serveur (compte et quotas). */
+  moteur?: "pc" | "serveur";
+  /** 3.0 : l'adresse demandée (« Réessayer », « Passer par le serveur »). */
+  lien?: string;
+  /** 3.0 : durée du média (s), miniature (`R\transferts\<id>.jpg`), taille du fichier (octets), date de la demande. */
+  duree?: number;
+  miniature?: string;
+  taille?: number;
+  creeLe?: string;
 }
 
 export interface BattementPanneau {
@@ -119,11 +130,6 @@ export interface DetectionPremiere {
   principale: InstallPremiere | null;
   cherche: string[];
   enCours: boolean | null;
-}
-
-export interface CreativeCloud {
-  upia: string | null;
-  application: string | null;
 }
 
 /** Panneau AETHRYON v2 : extension CEP posée par AETHRYON Setup (%APPDATA%\Adobe\CEP\extensions\fr.aethryon.premiere). */
@@ -162,73 +168,19 @@ export interface Instantane {
   version: string;
   plateforme: string;
   config: Config;
-  assistantTermine: boolean;
   racine: string;
-  dossierConfig: string;
   index: Index;
   transferts: Transfert[];
   liaison: { connecte: boolean; age: number | null; panneau: BattementPanneau | null };
   imports: { schema: number; imports: Record<string, ImportFait[]> };
   premiere: DetectionPremiere;
-  creativeCloud: CreativeCloud;
   panneauCep: PanneauCep | null;
   nativeMessaging: EtatNavigateur[];
-  demarrageActif: boolean;
-  desinstallationPresente: boolean;
   erreursDossiers: [string, string][];
-  journaux: [number, number];
   resultats: ResultatEnvoi[];
   enAttente: string[];
   /** Nocturne : transferts que CE Desktop reçoit lui-même (annulables ; pause pendant la réception du fichier). */
   transfertsPilotables?: string[];
-}
-
-export interface Diagnostic {
-  premiere: DetectionPremiere;
-  creativeCloud: CreativeCloud;
-  panneau: PanneauCep | null;
-  panneauPresent: boolean;
-  dossierDefaut: string;
-  espaceLibre: number | null;
-  dureeMs: number;
-  plateforme: string;
-}
-
-export type EtatEtape = "attente" | "en-cours" | "ok" | "ignore" | "a-confirmer" | "erreur";
-
-export interface Operation {
-  libelle: string;
-  etat: EtatEtape;
-  message: string | null;
-  dureeMs: number;
-}
-
-export interface Etape {
-  numero: number;
-  titre: string;
-  description: string;
-  etat: EtatEtape;
-  dureeMs: number;
-  operations: Operation[];
-}
-
-export interface Rapport {
-  etapes: Etape[];
-  reussi: boolean;
-  annule: boolean;
-  version: string;
-  panneau: { statut: "installe" | "a-confirmer" | "non-installe" | "ignore"; version: string | null; message: string };
-  dossierMedias: string;
-  premiere: InstallPremiere | null;
-  dureeMs: number;
-}
-
-export interface OptionsAssistant {
-  dossierMedias: string;
-  surveillance: boolean;
-  demarrageAuto: boolean;
-  installerPanneau: boolean;
-  notifications: "toutes" | "importantes" | "aucune";
 }
 
 export interface AAnalyser {
@@ -238,18 +190,38 @@ export interface AAnalyser {
   ext: string;
 }
 
-export interface ResultatUpia {
-  ok: boolean;
-  code: number | null;
-  message: string;
-  sortie: string;
+/** Les quatre pages du logiciel. */
+export type Section = "accueil" | "medias" | "applis" | "reglages";
+
+// ---- Moteur sur ce PC (noyau/src/moteur), mise à jour (noyau/src/maj_desktop.rs), profil ---------------------------
+
+export interface EtatMoteur {
+  etat: "absent" | "installation" | "pret" | "erreur" | "incompatible";
+  etape: "recherche" | "telechargement" | "verification" | "essai" | null;
+  fait: number;
+  total: number;
+  versions: { ytdlp: string; ffmpeg: string | null; quickjs: string | null } | null;
+  message: string | null;
+  verifieLe: string | null;
 }
 
-export type Section = "accueil" | "bibliotheque" | "musique" | "transferts" | "cloud" | "integrations" | "parametres"
-  /** Écran du scanner AETHRYON Index (feat/index) : seulement s'il est présent dans la construction (lib/scanner.ts). */
-  | "scanner";
+export interface EtatMaj {
+  phase: "repos" | "recherche" | "a-jour" | "disponible" | "telechargement" | "verification" | "installation" | "erreur";
+  actuelle: string;
+  version: string | null;
+  notes: string[];
+  fait: number;
+  total: number;
+  message: string | null;
+}
 
-// ---- Compte relié et AETHRYON Cloud (noyau/src/compte.rs, cloud.rs) : jamais la clé, seulement ces états ----------
+/** Profil local : il reste sur ce PC (`R\profil`). `image` : PNG de 256 × 256 en `data:`. */
+export interface Profil { nom: string | null; image: string | null }
+
+/** Dossier proposé pour ranger les fichiers. `inscriptible` faux : Windows y bloque l'écriture. */
+export interface DossierPropose { id: "telechargements" | "videos" | "bureau"; nom: string; chemin: string; inscriptible: boolean; actuel: boolean }
+
+// ---- Compte relié (noyau/src/compte.rs) : jamais la clé, seulement ces états --------------------------------------
 
 export interface AppairageVu {
   codeUtilisateur: string;
@@ -262,33 +234,10 @@ export interface AppairageVu {
 export interface EtatCompte {
   relie: boolean;
   compte: { email: string; nom: string } | null;
-  administrateur: boolean | null;
-  cloud: { disponible: boolean; raison: "non_admin" | "ferme" | null } | null;
   cleExpireLe: string | null;
   relieLe: string | null;
   appairage: AppairageVu | null;
   erreur: string | null;
   horsLigne: boolean;
   verifieLe: string | null;
-}
-
-export interface QuotaCloud { max: number; utilise: number; reserve: number; sauvegarde: number; disponible: number }
-export interface EtatCloud { actif: boolean; quota: QuotaCloud; retentionJours: number; tailleMaxFichier: number; sauvegardeAuto: boolean }
-export type StatutCloud = "en_attente" | "envoi_en_cours" | "sauvegarde" | "echec" | "suppression_en_attente" | "expire" | "supprime";
-export interface ObjetCloud {
-  id: string; nom: string; type: string; taille: number; statut: StatutCloud; libelle: string; origine: string; plateforme: string | null;
-  creeLe: string; envoyeLe: string | null; expireLe: string | null; expireDansJours: number | null; sha256: string | null; erreur: string | null; apercu: boolean;
-  /** Bibliothèque musicale du cloud (`musique=1`) : fiche gardée à part de l'audio, disponibilité, réimport. */
-  musique?: { connecteur: string; titre: string | null; artistes: string[]; album: string | null; date: string | null; licence: { code: string; nom: string } | null; attribution: string | null; sourceUrl: string | null; pochetteUrl: string | null; audio: Record<string, unknown> | null } | null;
-  audioDisponible?: boolean;
-  reimport?: { possible: boolean; url: string; connecteur: string; attestationRequise: boolean } | null;
-}
-export interface ListeCloud { items: ObjetCloud[]; total: number; page: number; taillePage: number; quota: QuotaCloud | null }
-export interface LienCloud { url: string; expireLe: string; usage: "telecharger" | "apercu" }
-export interface FiltresCloud { q: string; statut: string; type: string; tri: string; page: number; musique?: boolean }
-export type EtapeTransfertCloud = "attente" | "verification" | "envoi" | "confirmation" | "telechargement" | "termine" | "echec" | "annule";
-export interface TransfertCloud {
-  id: string; sens: "envoi" | "telechargement"; mediaId: string | null; objetId: string | null; nom: string; taille: number;
-  etape: EtapeTransfertCloud; fait: number; total: number; statut: string | null; code: string | null; message: string | null;
-  chemin: string | null; creeLe: string; finiLe: string | null;
 }

@@ -1,7 +1,7 @@
 //! Métadonnées différées et miniatures progressives de l'index, en arrière-plan (un seul fil, priorité basse), après le
 //! scan ; les cartes visibles passent devant (`demander_miniatures`).
 //!
-//! - Audio : `musique::etiquettes::lire` (lofty, lecture seule) : durée, codec, titre, artistes, album, année, et
+//! - Audio : `etiquettes::lire` (lofty, lecture seule) : durée, codec, titre, artistes, album, année, et
 //!   pochette intégrée → miniature (décodée et réduite ici, jamais copiée telle quelle).
 //! - Vidéo : en-têtes MP4 / MOV / M4V / 3GP par `mesure::mesurer` (durée, définition, i/s, codecs) ; la miniature vient
 //!   du WebView2 du Desktop (élément vidéo + canvas, même approche que la bibliothèque), à la demande des cartes
@@ -70,7 +70,7 @@ pub fn metadonnees(a: &AEnrichir, emplacement: &Path, miniatures: bool) -> MetaE
 }
 
 fn audio(a: &AEnrichir, emplacement: &Path, miniatures: bool) -> MetaExtraite {
-    match crate::musique::etiquettes::lire(&a.chemin) {
+    match crate::etiquettes::lire(&a.chemin) {
         Ok(e) => {
             let mut m = MetaExtraite {
                 etat: META_FAITE,
@@ -107,7 +107,7 @@ pub fn miniature(a: &AEnrichir, emplacement: &Path) -> i64 {
                 MINI_IMPOSSIBLE
             }
         }
-        TypeMedia::Audio => match crate::musique::etiquettes::lire(&a.chemin) {
+        TypeMedia::Audio => match crate::etiquettes::lire(&a.chemin) {
             Ok(e) => match e.pochette {
                 Some((o, _)) => {
                     if ecrire_depuis_octets(&o, &cible).is_ok() {

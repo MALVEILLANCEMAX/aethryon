@@ -1,5 +1,5 @@
-//! Plateforme factice pour les essais : registre en mémoire, fichiers déclarés, réponses d'UPIA programmées, journal
-//! de chaque appel (pour vérifier les commandes exactes).
+//! Plateforme factice pour les essais : registre en mémoire, fichiers déclarés, journal de chaque appel
+//! (pour vérifier les commandes exactes).
 
 use super::*;
 use std::collections::HashMap;
@@ -10,25 +10,21 @@ pub struct Factice {
     registre: Mutex<HashMap<(String, String), String>>,
     fichiers: Mutex<HashMap<String, Option<String>>>,
     premieres: Mutex<Vec<String>>,
-    upia: Mutex<bool>,
-    reponses: Mutex<HashMap<String, (i32, String)>>,
     appels: Mutex<Vec<String>>,
     pub processus: Mutex<Vec<String>>,
     pub refuser_registre: Mutex<bool>,
+    /// Espace libre rendu par `espace_libre` (`None` : 182 Go).
+    pub espace: Mutex<Option<u64>>,
+    /// Dossiers de secours (vide : aucun, jamais ceux de la machine d'essai).
+    pub secours: Mutex<Vec<PathBuf>>,
+    /// Téléchargements, Vidéos, Bureau.
+    pub connus: Mutex<[Option<PathBuf>; 3]>,
 }
-
-pub const UPIA_FACTICE: &str = "C:\\Program Files\\Common Files\\Adobe\\Adobe Desktop Common\\RemoteComponents\\UPI\\UnifiedPluginInstallerAgent\\UnifiedPluginInstallerAgent.exe";
 
 impl Factice {
     pub fn ajouter_premiere(&self, exe: &str, version: Option<&str>) {
         self.premieres.lock().unwrap().push(exe.to_string());
         self.fichiers.lock().unwrap().insert(exe.to_lowercase(), version.map(String::from));
-    }
-    pub fn upia_present(&self) {
-        *self.upia.lock().unwrap() = true;
-    }
-    pub fn repondre_upia(&self, commande: &str, code: i32, sortie: &str) {
-        self.reponses.lock().unwrap().insert(commande.to_string(), (code, sortie.to_string()));
     }
     pub fn appels(&self) -> Vec<String> {
         self.appels.lock().unwrap().clone()
@@ -58,16 +54,8 @@ impl Plateforme for Factice {
     fn existe(&self, chemin: &Path) -> bool {
         self.fichiers.lock().unwrap().contains_key(&chemin.to_string_lossy().to_lowercase()) || chemin.exists()
     }
-    fn creative_cloud(&self) -> CreativeCloud {
-        CreativeCloud { upia: self.upia.lock().unwrap().then(|| UPIA_FACTICE.to_string()), application: None }
-    }
     fn processus_present(&self, nom_exe: &str) -> Option<bool> {
         Some(self.processus.lock().unwrap().iter().any(|p| p.eq_ignore_ascii_case(nom_exe)))
-    }
-    fn executer(&self, exe: &Path, args: &[String], _delai: Duration) -> Result<SortieProcessus, String> {
-        self.noter(format!("EXEC {} {}", exe.display(), args.join(" ")));
-        let (code, sortie) = self.reponses.lock().unwrap().get(args.first().map(String::as_str).unwrap_or("")).cloned().unwrap_or((0, String::new()));
-        Ok(SortieProcessus { code: Some(code), sortie, duree_ms: 3 })
     }
     fn ouvrir(&self, chemin: &Path) -> Result<(), String> {
         self.noter(format!("OUVRIR {}", chemin.display()));
@@ -97,20 +85,22 @@ impl Plateforme for Factice {
         self.registre.lock().unwrap().remove(&cle(c, Some(v)));
         Ok(())
     }
-    fn reg_supprimer_cle(&self, c: &str) -> Result<(), String> {
-        self.noter(format!("REG- HKCU\\{c}"));
-        let p = c.to_lowercase();
-        self.registre.lock().unwrap().retain(|(k, _), _| *k != p);
-        Ok(())
-    }
     fn espace_libre(&self, _chemin: &Path) -> Option<u64> {
-        Some(182_000_000_000)
+        Some(self.espace.lock().unwrap().unwrap_or(182_000_000_000))
     }
     fn dossier_telechargements(&self) -> Option<PathBuf> {
-        None
+        self.connus.lock().unwrap()[0].clone()
     }
-    fn terminer_autres_instances(&self) -> usize {
-        self.noter("TERMINER autres instances".into());
-        0
+    fn dossier_videos(&self) -> Option<PathBuf> {
+        self.connus.lock().unwrap()[1].clone()
+    }
+    fn dossier_bureau(&self) -> Option<PathBuf> {
+        self.connus.lock().unwrap()[2].clone()
+    }
+    fn presse_papiers(&self) -> Result<String, String> {
+        Ok(String::new())
+    }
+    fn dossiers_secours(&self) -> Vec<PathBuf> {
+        self.secours.lock().unwrap().clone()
     }
 }

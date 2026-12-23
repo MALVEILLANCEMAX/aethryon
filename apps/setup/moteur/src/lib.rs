@@ -2,6 +2,7 @@
 //! désinstallation, avec retour arrière en cas d'échec. Toute la logique passe par les traits de `plateforme`, ce
 //! qui permet de l'essayer sous Linux avec un système factice (`factice`).
 
+pub mod automatique;
 pub mod charge;
 pub mod config_desktop;
 pub mod desinstallation;
@@ -64,7 +65,7 @@ pub struct Options {
 
 impl Options {
     pub fn par_defaut(env: &Environnement) -> Options {
-        // Dossier déjà choisi dans AETHRYON Desktop (config.json) s'il existe, sinon Vidéos\AETHRYON.
+        // Dossier déjà choisi dans AETHRYON Desktop (config.json) s'il existe, sinon Téléchargements\AETHRYON.
         let dossier = config_desktop::dossier_medias_actuel(env).unwrap_or_else(|| env.emplacements.dossier_medias_par_defaut().to_string_lossy().into_owned());
         Options { extension: true, desktop: true, dossier_medias: dossier, surveillance: true, demarrage_auto: true, notifications: Notifications::Importantes }
     }
@@ -118,7 +119,7 @@ pub fn dossier_installation(env: &Environnement) -> PathBuf {
 }
 
 pub fn lire_inventaire(env: &Environnement, dossier: &std::path::Path) -> Option<Inventaire> {
-    let d = env.fs.lire(&dossier.join(NOM_INVENTAIRE)).ok()?;
+    let d = env.fs.lire_existant(&dossier.join(NOM_INVENTAIRE)).ok()??;
     serde_json::from_slice(&d).ok()
 }
 

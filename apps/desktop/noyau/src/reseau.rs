@@ -103,6 +103,74 @@ pub fn obtenir(r: &Racines, url: &str, max: u64, delai: Duration, avance: &mut d
     Ok(v)
 }
 
+/// GET de `url` (HTTPS) ÉCRIT AU FIL DE L'EAU dans `fichier` (créé, jamais remplacé) : `attendu` octets exactement
+/// (la taille annoncée ; un Content-Length différent est refusé avant toute écriture), SHA-256 calculé pendant la
+/// réception, `avance(reçus)` après chaque bloc, `annule` lu entre deux blocs. Rend l'empreinte (hexadécimal minuscule).
+/// Tout refus, toute coupure et toute annulation retirent le fichier partiel. Sert aux archives trop grandes pour la
+/// mémoire (AETHRYON SmartCut : 112 Mo).
+pub fn telecharger_vers(r: &Racines, url: &str, attendu: u64, delai: Duration, fichier: &std::path::Path, annule: &std::sync::atomic::AtomicBool, avance: &mut dyn FnMut(u64)) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Write;
+    use std::sync::atomic::Ordering;
+    if !url.starts_with("https://") {
+        return Err("Adresse refusée : HTTPS seulement.".into());
+    }
+    let mut rep = agent(r, delai).get(url).header("Accept", "*/*").header("Cache-Control", "no-cache").call().map_err(|e| message(&e))?;
+    let s = rep.status().as_u16();
+    if (300..400).contains(&s) {
+        return Err("Redirection refusée : seul le fichier attendu est lu, à son adresse exacte.".into());
+    }
+    if s != 200 {
+        return Err(if s == 404 { "Fichier absent du site (404) : rien n'est encore publié.".into() } else { format!("Le site répond {s}.") });
+    }
+    if rep.body().content_length().is_some_and(|n| n != attendu) {
+        return Err("Le site sert un fichier d'une autre taille que celle annoncée : téléchargement refusé.".into());
+    }
+    let mut lecteur = rep.body_mut().with_config().limit(attendu.saturating_add(1)).reader();
+    let resultat = (|| -> Result<String, String> {
+        let ecriture = |e: std::io::Error| match e.kind() {
+            std::io::ErrorKind::StorageFull => "Disque plein : téléchargement arrêté.".to_string(),
+            std::io::ErrorKind::PermissionDenied => "Écriture refusée dans le dossier de téléchargement.".to_string(),
+            k => format!("Écriture du téléchargement impossible ({k})."),
+        };
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(fichier).map_err(ecriture)?;
+        let mut h = Sha256::new();
+        let mut recus = 0u64;
+        let mut bloc = vec![0u8; 256 * 1024];
+        loop {
+            if annule.load(Ordering::SeqCst) {
+                return Err("Téléchargement annulé.".into());
+            }
+            let n = lecteur.read(&mut bloc).map_err(|e| {
+                if e.to_string().contains("limit") {
+                    "Fichier plus grand qu'annoncé : téléchargement arrêté.".to_string()
+                } else {
+                    "Connexion interrompue pendant le téléchargement.".to_string()
+                }
+            })?;
+            if n == 0 {
+                break;
+            }
+            recus += n as u64;
+            if recus > attendu {
+                return Err("Fichier plus grand qu'annoncé : téléchargement arrêté.".into());
+            }
+            h.update(&bloc[..n]);
+            f.write_all(&bloc[..n]).map_err(ecriture)?;
+            avance(recus);
+        }
+        if recus != attendu {
+            return Err("Connexion interrompue pendant le téléchargement.".into());
+        }
+        f.sync_all().map_err(ecriture)?;
+        Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+    })();
+    if resultat.is_err() {
+        let _ = std::fs::remove_file(fichier);
+    }
+    resultat
+}
+
 /// Serveur HTTPS local des essais : autorité et certificat produits à la volée (rcgen), réponses programmées.
 #[cfg(test)]
 pub(crate) mod serveur_essai {
@@ -118,6 +186,8 @@ pub(crate) mod serveur_essai {
         Statut(u16),
         /// Content-Length annoncé, puis la connexion se coupe après ces octets.
         Coupee(Vec<u8>, u64),
+        /// Corps envoyé par blocs de `.1` octets, une pause de `.2` ms entre deux blocs (progression, annulation).
+        Lente(Vec<u8>, usize, u64),
     }
 
     pub struct Serveur {
@@ -175,6 +245,17 @@ pub(crate) mod serveur_essai {
                             Reponse::Redirection(vers) => t.write_all(format!("HTTP/1.1 302 Found\r\nLocation: {vers}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes()),
                             Reponse::Statut(s) => t.write_all(format!("HTTP/1.1 {s} X\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").as_bytes()),
                             Reponse::Coupee(d, n) => t.write_all(format!("HTTP/1.1 200 OK\r\nContent-Length: {n}\r\nConnection: close\r\n\r\n").as_bytes()).and_then(|_| t.write_all(&d)),
+                            Reponse::Lente(d, bloc, pause) => {
+                                let mut r = t.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", d.len()).as_bytes());
+                                for morceau in d.chunks(bloc.max(1)) {
+                                    if r.is_err() {
+                                        break;
+                                    }
+                                    r = t.write_all(morceau).and_then(|_| t.flush());
+                                    std::thread::sleep(std::time::Duration::from_millis(pause));
+                                }
+                                r
+                            }
                         };
                         let _ = t.flush();
                         t.conn.send_close_notify();

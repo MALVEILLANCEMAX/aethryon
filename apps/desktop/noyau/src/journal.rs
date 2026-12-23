@@ -108,15 +108,6 @@ pub fn erreur(module: &str, message: &str) {
     ecrire("ERREUR", module, message)
 }
 
-/// Fichiers de journal présents : (nombre, octets).
-pub fn resume(dossier: &Path) -> (usize, u64) {
-    let Ok(l) = std::fs::read_dir(dossier) else { return (0, 0) };
-    l.flatten()
-        .filter(|e| e.file_name().to_string_lossy().ends_with(".log"))
-        .filter_map(|e| e.metadata().ok())
-        .fold((0, 0), |(n, o), m| (n + 1, o + m.len()))
-}
-
 /// Dernières lignes du journal du Desktop (rapport exporté par l'utilisateur).
 pub fn dernieres_lignes(dossier: &Path, n: usize) -> Vec<String> {
     let Ok(l) = std::fs::read_dir(dossier) else { return vec![] };
@@ -155,9 +146,7 @@ mod tests {
     fn ecriture_quotidienne() {
         let d = tempfile::tempdir().unwrap();
         ecrire_dans(d.path(), "desktop", "INFO", "essai", "Démarrage d'AETHRYON Desktop — mot de passe: hunter2");
-        let (n, o) = resume(d.path());
-        assert_eq!(n, 1);
-        assert!(o > 0);
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1);
         let l = dernieres_lignes(d.path(), 10);
         assert!(l[0].contains("Démarrage") && !l[0].contains("hunter2"));
     }

@@ -10,53 +10,9 @@
 #   SETUP_PRECEDENT=<setup PUBLIÉ précédent> : section 8, --mettre-a-jour par-dessus une installation de ce setup.
 #     Réglages changés dans le Desktop précédent (config.json, desktop.json, Run) gardés ; dossier géré et fichiers CEP inchangés.
 #   INDEX_ESSAI=<index-essai.exe> (exemple du noyau) : sections 4 bis et 8, index SQLite et ses réglages gardés par la mise à jour.
-set -u
-export WINEDEBUG=-all
-# Locale UTF-8 : sans elle, Wine lit mal les noms accentués des fichiers Linux (« Icône » → « IcC4ne »), ce que Windows
-# ne fait pas (même règle que les essais Wine du Desktop).
-export LANG=C.UTF-8 LC_ALL=C.UTF-8
 S=${1:?usage : essai-setup.sh AETHRYON-Setup.exe [setup d'essai d'une version plus récente]}
 S2=${2:-}
-ICI=$(cd "$(dirname "$0")" && pwd)
-DEPOT=$(dirname "$(dirname "$ICI")")
-ECHECS=0
-ok() { echo "OK    $*"; }
-ko() { echo "ÉCHEC $*"; ECHECS=$((ECHECS+1)); }
-
-export DEBIAN_FRONTEND=noninteractive
-if ! command -v wine >/dev/null 2>&1; then
-  dpkg --add-architecture i386 && apt-get update -qq && apt-get install -y -qq --no-install-recommends wine wine64 wine32:i386 python3 python3-lxml python3-cryptography xmlsec1 openssl unzip >/dev/null 2>&1
-fi
-W=/usr/lib/wine/wine
-rm -rf ~/.wine; timeout 300 $W wineboot -i >/dev/null 2>&1; $W winecfg -v win10 >/dev/null 2>&1
-# Wine 8 n'a pas bcryptprimitives.dll (ProcessPrng, utilisé par la bibliothèque standard de Rust) : remplaçant
-# d'essai seulement, jamais livré (même procédé que les essais du Desktop).
-x86_64-w64-mingw32-gcc -shared -O2 -o /tmp/bcryptprimitives.dll "$DEPOT/desktop/essais-wine/bcryptprimitives-wine.c" -ladvapi32 -Wl,--kill-at && cp /tmp/bcryptprimitives.dll ~/.wine/drive_c/windows/system32/
-# Faux « Adobe Premiere Pro.exe » (ressource de version 26.5.2.13, rien d'Adobe) pour la détection.
-(cd "$DEPOT/desktop/essais-wine/faux-premiere" && x86_64-w64-mingw32-windres version.rc -O coff -o /tmp/version.o && x86_64-w64-mingw32-gcc -O2 main.c /tmp/version.o -o /tmp/faux.exe)
-P="$HOME/.wine/drive_c/Program Files/Adobe/Adobe Premiere Pro 2026"
-mkdir -p "$P" && cp /tmp/faux.exe "$P/Adobe Premiere Pro.exe"
-
-U=$(ls -d ~/.wine/drive_c/users/*/ | grep -v Public | head -1)
-NOMU=$(basename "$U")
-L="$U/AppData/Local"
-R="$U/AppData/Roaming"
-INST="$L/Programs/AETHRYON"
-EXT="$R/Adobe/CEP/extensions/fr.aethryon.premiere"
-NAV="$L/AETHRYON/extension"
-ID_PROD=necpohicddjeaeaaomaakehcbccapabg
-K='HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\AETHRYON'
-reg_val() { $W reg query "$1" /v "$2" 2>/dev/null | tr -d '\r' | grep -i " $2 " | sed -E 's/.*REG_[A-Z]+ +//'; }
-reg_existe() { $W reg query "$1" >/dev/null 2>&1; }
-attendre_fichier() { for _ in $(seq 1 120); do [ -s "$1" ] && return 0; sleep 1; done; return 1; }
-json() { python3 -I -c "import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))" "$@"; }
-# Identifiant Chrome d'un manifest.json (SHA-256 de la clé publique, 32 premiers chiffres écrits a–p).
-# Version de l'extension CEP installée (ExtensionBundleVersion de son manifeste).
-version_cep() { grep -o 'ExtensionBundleVersion="[^"]*"' "$EXT/CSXS/manifest.xml" 2>/dev/null | head -1 | cut -d'"' -f2; }
-id_nav() { python3 -I -c "import json,sys,base64,hashlib; k=json.load(open(sys.argv[1]))['key']; print(''.join(chr(97+int(c,16)) for c in hashlib.sha256(base64.b64decode(k)).hexdigest()[:32]))" "$1" 2>/dev/null; }
-# Empreinte d'un arbre (chemins relatifs et SHA-256 de chaque fichier ; $2 : motif -path écarté) : « inchangé » avant / après.
-empreinte_arbre() { [ -d "$1" ] || { echo absent; return; }; (cd "$1" && find . -type f -not -path "${2:-//}" -print0 | sort -z | xargs -0 -r sha256sum) | sha256sum | cut -c1-16; }
-empreinte() { [ -f "$1" ] && sha256sum < "$1" | cut -c1-16 || echo absent; }
+. "$(dirname "$0")/commun.sh"
 # INDEX_ESSAI : exemple index-essai du noyau (le VRAI moteur d'AETHRYON Index, compilé pour Windows, jamais livré).
 IX=${INDEX_ESSAI:-}
 index_essai() { timeout 180 $W "$IX" "$@" 2>/dev/null | tr -d '\r' | tail -1; }
@@ -114,7 +70,7 @@ RUN=$($W reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' /v 'AETH
 [ -n "$RUN" ] && ok "démarrage avec Windows : $RUN" || ko "valeur Run absente"
 LNK=$(find "$R/Microsoft/Windows/Start Menu/Programs" -iname 'AETHRYON.lnk' 2>/dev/null | head -1)
 [ -n "$LNK" ] && ok "raccourci du menu Démarrer : $(basename "$LNK") ($(stat -c %s "$LNK") octets, IShellLinkW de Wine)" || ko "raccourci absent"
-[ -f "$R/AETHRYON/config.json" ] && ok "config.json : dossierMedias = $(json "$R/AETHRYON/config.json" 'd["dossierMedias"]')" || ko "config.json absent"
+[ "$(json "$R/AETHRYON/config.json" 'd["dossierMedias"]' 2>/dev/null)" = "C:\\users\\$NOMU\\Downloads\\AETHRYON" ] && ok "config.json : dossier des médias par défaut dans Téléchargements ($(json "$R/AETHRYON/config.json" 'd["dossierMedias"]'))" || ko "config.json : $(json "$R/AETHRYON/config.json" 'd["dossierMedias"]' 2>&1 | tail -1)"
 [ "$(json "$R/AETHRYON/desktop.json" 'd["assistantTermine"]' 2>/dev/null)" = "True" ] && ok "desktop.json : l'ancien assistant UXP du Desktop ne se relancera pas" || ko "desktop.json"
 reg_existe 'HKCU\Software\Adobe' && ko "une clé HKCU\\Software\\Adobe existe (PlayerDebugMode ?)" || ok "PlayerDebugMode jamais écrit (aucune clé HKCU\\Software\\Adobe)"
 J=$(ls "$L/AETHRYON/journaux/"setup-*.log 2>/dev/null | head -1)
@@ -160,12 +116,12 @@ if [ -n "$S2" ]; then
   echo "--- 4 bis. Mise à jour par un setup plus récent (setup d'ESSAI $VM, même contenu, jamais livré)"
   timeout 180 $W "$S2" --etat 'Z:\tmp\etat-maj.json' >/dev/null 2>&1
   [ "$(json /tmp/etat-maj.json 'd["mode"], d["actions"]')" = "('maintenance', ['mettreAJour', 'desinstaller'])" ] && ok "le setup plus récent propose : Mettre à jour, Désinstaller" || ko "actions : $(json /tmp/etat-maj.json 'd["actions"]')"
-  # Lancé par AETHRYON Desktop (« Mettre à jour ») : --mettre-a-jour SANS --silencieux ouvre l'interface (WebView2,
-  # absente de Wine) sur la mise à jour. Ici : la même demande, lue par --etat.
+  # Lancé par AETHRYON Desktop, sans autre argument : ce que la page reçoit, lu par --etat. L'opération elle-même est
+  # éprouvée par essai-mise-a-jour.sh.
   timeout 180 $W "$S2" --mettre-a-jour --etat 'Z:\tmp\etat-maj-directe.json' >/dev/null 2>&1
-  [ "$(json /tmp/etat-maj-directe.json 'd["demande"], d["mode"], d["actions"][0]')" = "('mettreAJour', 'maintenance', 'mettreAJour')" ] && ok "--mettre-a-jour : demande « mettreAJour » en maintenance, « Mettre à jour » en tête (l'interface la lance dès l'ouverture)" || ko "--mettre-a-jour : $(json /tmp/etat-maj-directe.json 'd["demande"], d["mode"], d["actions"]')"
+  [ "$(json /tmp/etat-maj-directe.json 'd["demande"], d["mode"], d["automatique"], d["operation"]')" = "('mettreAJour', 'maintenance', True, 'mettreAJour')" ] && ok "--mettre-a-jour : mise à jour menée par le setup lui-même (automatique, operation « mettreAJour »)" || ko "--mettre-a-jour : $(json /tmp/etat-maj-directe.json 'd["demande"], d["mode"], d["automatique"], d["operation"]')"
   timeout 180 $W "$S" --mettre-a-jour --etat 'Z:\tmp\etat-maj-meme.json' >/dev/null 2>&1
-  [ "$(json /tmp/etat-maj-meme.json 'd["demande"], "mettreAJour" in d["actions"]')" = "('mettreAJour', False)" ] && ok "--mettre-a-jour avec un setup de la MÊME version : aucune mise à jour proposée (maintenance ordinaire)" || ko "même version : $(json /tmp/etat-maj-meme.json 'd["demande"], d["actions"]')"
+  [ "$(json /tmp/etat-maj-meme.json 'd["automatique"], d["operation"]')" = "(True, 'reparer')" ] && ok "--mettre-a-jour avec un setup de la MÊME version : réparation annoncée à la page (operation « reparer »), sans question" || ko "même version : $(json /tmp/etat-maj-meme.json 'd["automatique"], d["operation"]')"
   if [ -n "$IX" ] && [ -f "$IX" ]; then
     # Index créé par le VRAI moteur du Desktop installé (scan d'un dossier, réglages « fils » et exclusion changés).
     preparer_medias; IXA=$(index_essai scanner "$WMED")
@@ -189,7 +145,12 @@ if [ -n "$S2" ]; then
 fi
 
 echo "--- 5. Désinstallation par QuietUninstallString (médias gardés)"
-mkdir -p "$U/Videos/AETHRYON" && echo "média" > "$U/Videos/AETHRYON/clip.mp4"
+mkdir -p "$U/Downloads/AETHRYON" && echo "média" > "$U/Downloads/AETHRYON/clip.mp4"
+# AETHRYON SmartCut tel qu'AETHRYON Desktop 1.5.0 le pose (panneau CEP, moteur, cache, réglages) : il part aussi.
+SC="$R/Adobe/CEP/extensions/fr.aethryon.smartcut"
+mkdir -p "$SC/CSXS" "$L/AETHRYON/SmartCut/moteur/python" "$L/AETHRYON/SmartCut/cache" "$R/AETHRYON/SmartCut"
+printf '<?xml version="1.0" encoding="UTF-8"?>\n<ExtensionManifest ExtensionBundleId="fr.aethryon.smartcut" ExtensionBundleVersion="0.2.0" Version="12.0"/>\n' > "$SC/CSXS/manifest.xml"
+echo MZ > "$L/AETHRYON/SmartCut/moteur/python/python.exe"; echo cache > "$L/AETHRYON/SmartCut/cache/a.bin"; echo '{}' > "$R/AETHRYON/SmartCut/reglages.json"
 QUS=$(reg_val "$K" QuietUninstallString); echo "      QuietUninstallString = $QUS"
 rm -f /tmp/r-des.json
 timeout 120 $W "$INST/AETHRYON-Setup.exe" --desinstaller --silencieux --rapport 'Z:\tmp\r-des.json'
@@ -198,11 +159,12 @@ if attendre_fichier /tmp/r-des.json; then
   [ "$(json /tmp/r-des.json 'd["succes"]')" = "True" ] && ok "désinstallation réussie" || ko "désinstallation : $(json /tmp/r-des.json 'd["erreur"]')"
   [ ! -e "$INST" ] && ok "dossier d'installation retiré (copie de maintenance comprise)" || ko "reste : $(ls "$INST" 2>/dev/null | tr '\n' ' ')"
   [ ! -e "$EXT" ] && ok "extension retirée" || ko "extension toujours là"
+  [ ! -e "$SC" ] && [ ! -e "$L/AETHRYON/SmartCut" ] && ok "AETHRYON SmartCut retiré aussi (panneau fr.aethryon.smartcut, moteur, cache, réglages)" || ko "SmartCut : restes ($(ls "$SC" "$L/AETHRYON/SmartCut" 2>/dev/null | tr '\n' ' '))"
   reg_existe "$K" && ko "clé Uninstall\\AETHRYON toujours là" || ok "clé Uninstall\\AETHRYON retirée"
   $W reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' /v 'AETHRYON Desktop' >/dev/null 2>&1 && ko "valeur Run toujours là" || ok "démarrage avec Windows retiré"
   [ -z "$(find "$R/Microsoft/Windows/Start Menu/Programs" -iname 'AETHRYON.lnk' 2>/dev/null)" ] && ok "raccourci retiré" || ko "raccourci toujours là"
   [ ! -e "$R/AETHRYON" ] && ok "préférences retirées" || ko "préférences toujours là"
-  [ -f "$U/Videos/AETHRYON/clip.mp4" ] && ok "médias gardés (Vidéos\\AETHRYON\\clip.mp4)" || ko "médias supprimés alors qu'ils devaient rester"
+  [ -f "$U/Downloads/AETHRYON/clip.mp4" ] && ok "médias gardés (Téléchargements\\AETHRYON\\clip.mp4)" || ko "médias supprimés alors qu'ils devaient rester"
   [ -n "$(ls "$L/AETHRYON/journaux/" 2>/dev/null)" ] && ok "journal gardé" || ko "journal disparu"
   [ -f "$NAV/manifest.json" ] && ok "extension navigateur GARDÉE dans le dossier géré (pas de --supprimer-extension-navigateur)" || ko "dossier géré retiré sans qu'on le demande"
   [ ! -e "$L/AETHRYON/bibliotheque" ] && [ ! -e "$L/AETHRYON/etat" ] && [ ! -e "$L/AETHRYON/index" ] && ok "bibliothèque, échanges et index retirés malgré tout" || ko "restes : $(ls "$L/AETHRYON")"
@@ -316,7 +278,7 @@ PY
   timeout 180 $W "$S" --etat 'Z:\tmp\etat-p1.json' >/dev/null 2>&1
   [ "$(json /tmp/etat-p1.json 'd["mode"], d["actions"]')" = "('maintenance', ['mettreAJour', 'desinstaller'])" ] && ok "ce setup, sur l'installation $VP : Mettre à jour, Désinstaller" || ko "actions : $(json /tmp/etat-p1.json 'd["mode"], d["actions"]')"
   timeout 180 $W "$S" --mettre-a-jour --etat 'Z:\tmp\etat-p2.json' >/dev/null 2>&1
-  [ "$(json /tmp/etat-p2.json 'd["demande"], d["mode"], d["actions"][0]')" = "('mettreAJour', 'maintenance', 'mettreAJour')" ] && ok "--mettre-a-jour (comme lancé par Desktop $DP) : demande « mettreAJour », « Mettre à jour » en tête" || ko "--mettre-a-jour : $(json /tmp/etat-p2.json 'd["demande"], d["mode"], d["actions"]')"
+  [ "$(json /tmp/etat-p2.json 'd["demande"], d["mode"], d["automatique"]')" = "('mettreAJour', 'maintenance', True)" ] && ok "--mettre-a-jour (comme lancé par Desktop $DP) : menée par le setup lui-même" || ko "--mettre-a-jour : $(json /tmp/etat-p2.json 'd["demande"], d["mode"], d["automatique"]')"
   timeout 300 $W "$S" --silencieux --mettre-a-jour --rapport 'Z:\tmp\r-p3.json'; CODE=$?
   [ $CODE -eq 0 ] && ok "mise à jour $VP → ${VERSION:-?} : code 0" || ko "mise à jour : code $CODE ($(json /tmp/r-p3.json 'd.get("erreur")' 2>/dev/null))"
   [ "$(reg_val "$K" DisplayVersion)" = "${VERSION:-?}" ] && ok "DisplayVersion = ${VERSION:-?}" || ko "DisplayVersion = $(reg_val "$K" DisplayVersion)"
@@ -348,8 +310,18 @@ PY
     [ "$EIX" != absent ] && [ "$(empreinte_arbre "$L/AETHRYON/index")" = "$EIX" ] && [ "$(empreinte "$R/AETHRYON/index-medias.json")" = "$ERI" ] && ok "index SQLite et index-medias.json identiques octet pour octet après la mise à jour $VP → ${VERSION:-?}" || ko "index ou réglages de l'index changés par la mise à jour"
     [ "$(meme_index "$IXA" "$(index_essai lire)")" = identique ] && ok "AETHRYON Desktop ${DESK:-?} (moteur) rouvre l'index gardé : mêmes médias, mêmes réglages" || ko "index relu après la mise à jour : $(index_essai lire)"
   fi
-  [ "$ENAV" != absent ] && [ "$(empreinte_arbre "$NAV")" = "$ENAV" ] && ok "dossier géré inchangé : extension navigateur ${VNAV:-?}, mêmes $NNAV fichiers octet pour octet" || ko "dossier géré modifié par la mise à jour ($ENAV → $(empreinte_arbre "$NAV"))"
-  [ "$ECEP" != absent ] && [ "$(empreinte_arbre "$EXT" './META-INF/*')" = "$ECEP" ] && ok "extension CEP ${VCEP:-?} : mêmes fichiers que celle du setup $VP (signature refaite seulement)" || ko "extension CEP : fichiers différents de ceux du setup $VP"
+  # Mêmes fichiers attendus seulement si la version embarquée ne change pas (beta.10 → beta.11) ; sinon (beta.11 →
+  # beta.12 : 3.8.1 → 3.10.1) le remplacement est vérifié plus haut (version, identifiant, version précédente gardée).
+  if [ "${VNAV:-}" = "$NP" ]; then
+    [ "$ENAV" != absent ] && [ "$(empreinte_arbre "$NAV")" = "$ENAV" ] && ok "dossier géré inchangé : extension navigateur ${VNAV:-?}, mêmes $NNAV fichiers octet pour octet" || ko "dossier géré modifié par la mise à jour ($ENAV → $(empreinte_arbre "$NAV"))"
+  else
+    [ "$(empreinte_arbre "$NAV")" != "$ENAV" ] && ok "dossier géré remplacé : extension navigateur $NP → ${VNAV:-?} (nouvelle version embarquée)" || ko "dossier géré : version embarquée changée ($NP → ${VNAV:-?}) mais fichiers identiques"
+  fi
+  if [ "${VCEP:-}" = "$CP" ]; then
+    [ "$ECEP" != absent ] && [ "$(empreinte_arbre "$EXT" './META-INF/*')" = "$ECEP" ] && ok "extension CEP ${VCEP:-?} : mêmes fichiers que celle du setup $VP (signature refaite seulement)" || ko "extension CEP : fichiers différents de ceux du setup $VP"
+  else
+    [ "$(empreinte_arbre "$EXT" './META-INF/*')" != "$ECEP" ] && ok "extension CEP remplacée : $CP → ${VCEP:-?} (nouvelle version embarquée)" || ko "extension CEP : version changée ($CP → ${VCEP:-?}) mais fichiers identiques"
+  fi
   timeout 180 $W "$SETUP_PRECEDENT" --etat 'Z:\tmp\etat-p4.json' >/dev/null 2>&1
   [ "$(json /tmp/etat-p4.json 'd["actions"]')" = "['desinstaller']" ] && ok "le setup $VP ne propose plus que « Désinstaller » (jamais de retour en arrière)" || ko "setup précédent : $(json /tmp/etat-p4.json 'd["actions"]')"
   rm -f /tmp/r-p5.json

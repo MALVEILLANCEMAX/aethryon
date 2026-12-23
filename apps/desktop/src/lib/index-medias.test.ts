@@ -4,9 +4,9 @@ vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(async () => () => {}) })
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
-  analyserVisibles, basculerVolume, ChargeurPages, cibleDossier, cibleTous, cibleVolume, estImportable, evenementsIndex, iconeVolume, indexApi,
-  libelleProgression, libelleVolume, occupation, pourcentage, requete, resumeCourt, urlMiniatureIndex, volumeCoche,
-  type ElementIndex, type PageIndex, type ProgressionScan, type ResumeScan,
+  analyserVisibles, basculerVolume, cibleVolume, estImportable, evenementsIndex, indexApi,
+  libelleVolume, pourcentage, requete, urlMiniatureIndex, volumeCoche,
+  type Cible, type ElementIndex, type ProgressionScan,
 } from "./index-medias";
 
 const bilan = { nouveaux: 0, modifies: 0, renommes: 0, deplaces: 0, supprimes: 0, doublons: 0, inchanges: 0, retrouves: 0, indisponibles: 0, retires: 0 };
@@ -21,7 +21,9 @@ const el = (id: string, p: Partial<ElementIndex> = {}): ElementIndex => ({
   premiereCompatible: null, ...p,
 });
 
-describe("AETHRYON Index : progression et résumés", () => {
+const TOUS: Cible = { genre: "tous", chemin: "" };
+
+describe("AETHRYON Index : progression", () => {
   it("jamais de pourcentage inventé : indéterminé sans total réel", () => {
     expect(pourcentage(prog({}))).toBeNull();
     expect(pourcentage(prog({ mesurable: true, fraction: 0.426 }))).toBe(43);
@@ -29,15 +31,6 @@ describe("AETHRYON Index : progression et résumés", () => {
     expect(pourcentage({ phase: "miniatures", fait: 30, total: 120, actif: true })).toBe(25);
     expect(pourcentage({ phase: "repos", fait: 0, total: 0, actif: false })).toBeNull();
     expect(pourcentage({ etape: "miniatures", fait: 5, total: 10, message: null })).toBe(50);
-  });
-
-  it("libellés courts, nombres à la française", () => {
-    expect(libelleProgression(prog({}))).toBe("12\u202F400\u00A0fichiers parcourus · 1\u202F204\u00A0médias");
-    expect(libelleProgression(prog({ phase: "everything", mesurable: true, fraction: 0.5 }))).toContain("50\u00A0%");
-    expect(libelleProgression(prog({ phase: "preparation" }))).toBe("Préparation du scan…");
-    const r = { medias: { video: 1204, audio: 1, image: 0 }, erreurs: 3 } as ResumeScan;
-    expect(resumeCourt(r)).toBe("1\u202F204\u00A0vidéos · 1\u00A0audio · 0\u00A0image · 3\u00A0erreurs");
-    expect(resumeCourt({ ...r, erreurs: 0 })).not.toContain("erreur");
   });
 });
 
@@ -51,23 +44,19 @@ describe("AETHRYON Index : cibles et volumes", () => {
     expect(volumeCoche(l, { racine: "d:" })).toBe(true);
     l = basculerVolume(l, d);
     expect(l).toEqual([]);
-    const tous = [cibleTous(), cibleDossier("C:\\Users\\Élodie\\Vidéos")];
+    const dossier: Cible = { genre: "dossier", chemin: "C:\\Users\\Élodie\\Vidéos" };
+    const tous = [TOUS, dossier];
     expect(volumeCoche(tous, c)).toBe(true);
-    expect(basculerVolume(tous, c, [c, d, e])).toEqual([cibleVolume(d), cibleDossier("C:\\Users\\Élodie\\Vidéos")]);
+    expect(basculerVolume(tous, c, [c, d, e])).toEqual([cibleVolume(d), dossier]);
   });
 
-  it("icônes, libellés, occupation", () => {
-    expect(iconeVolume({ genre: "fixe", disponible: true, systeme: true })).toBe("systeme");
-    expect(iconeVolume({ genre: "amovible", disponible: true, systeme: false })).toBe("amovible");
-    expect(iconeVolume({ genre: "reseau", disponible: false, systeme: false })).toBe("indisponible");
+  it("libellés", () => {
     expect(libelleVolume({ lettre: "E", nom: "CLÉ USB", racine: "E:\\" })).toBe("E: — CLÉ USB");
     expect(libelleVolume({ lettre: "D", nom: null, racine: "D:\\" })).toBe("D:");
-    expect(occupation({ taille: 1000, libre: 250 })).toBe(0.75);
-    expect(occupation({ taille: null, libre: 1 })).toBeNull();
   });
 });
 
-describe("AETHRYON Index : éléments et pagination", () => {
+describe("AETHRYON Index : éléments", () => {
   it("miniature avec invalidation du cache ; import Premiere réservé à index.json", () => {
     expect(urlMiniatureIndex(el("a"))).toBeNull();
     expect(urlMiniatureIndex(el("a", { miniature: "D:\\AETHRYON\\Index\\miniatures\\01\\1.jpg" }))).toBe(
@@ -78,42 +67,13 @@ describe("AETHRYON Index : éléments et pagination", () => {
     expect(estImportable(el("a", { sources: ["bibliotheque"], etatBibliotheque: "en-cours" }))).toBe(false);
     expect(requete({ texte: "côte" })).toEqual({ texte: "côte", page: 1, taillePage: 100, tri: "ajout" });
   });
-
-  it("défilement infini : pages successives, réponse périmée ignorée, fin détectée", async () => {
-    const tous = Array.from({ length: 250 }, (_, i) => el(`m${i}`));
-    let appels = 0;
-    const lent = { resoudre: null as null | (() => void) };
-    const charger = async (r: { page?: number; taillePage?: number; texte?: string }): Promise<PageIndex> => {
-      appels++;
-      if (r.texte === "lent") await new Promise<void>((ok) => (lent.resoudre = ok));
-      const t = r.taillePage ?? 100;
-      const p = r.page ?? 1;
-      return { elements: tous.slice((p - 1) * t, p * t), total: tous.length, page: p, taillePage: t, pages: Math.ceil(tous.length / t), dureeMs: 1 };
-    };
-    const c = new ChargeurPages(charger, {}, 100);
-    await c.reinitialiser({});
-    expect(c.elements.length).toBe(100);
-    expect(await c.suivante()).toBe(true);
-    expect(await c.suivante()).toBe(true);
-    expect(c.elements.length).toBe(250);
-    expect(c.fini).toBe(true);
-    expect(await c.suivante()).toBe(false);
-    expect(appels).toBe(3);
-    // Requête changée pendant un chargement lent : la vieille réponse n'écrase rien.
-    const vieux = c.reinitialiser({ texte: "lent" });
-    await Promise.resolve();
-    const neuf = c.reinitialiser({ texte: "rapide" });
-    lent.resoudre?.();
-    await Promise.all([vieux, neuf]);
-    expect(c.elements.length).toBe(100);
-  });
 });
 
 describe("AETHRYON Index : appels au cœur", () => {
   it("noms de commandes et d'arguments exacts", async () => {
     const inv = vi.mocked(invoke);
     inv.mockResolvedValue(undefined);
-    await indexApi.lancerScan([cibleTous()]);
+    await indexApi.lancerScan([TOUS]);
     expect(inv).toHaveBeenLastCalledWith("index_scan_lancer", { cibles: [{ genre: "tous", chemin: "" }] });
     await indexApi.lancerScan();
     expect(inv).toHaveBeenLastCalledWith("index_scan_lancer", { cibles: null });

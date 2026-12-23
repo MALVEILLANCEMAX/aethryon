@@ -1,33 +1,23 @@
-// Notifications discrètes des transferts (Nocturne-2) : un toast quand un transfert vu ACTIF pendant la session se
-// termine — prêt (« Voir » ouvre la Bibliothèque) ou interrompu (message réel du cœur) —, sauf une annulation demandée
-// (le bouton a déjà répondu) et sauf si Transferts est à l'écran (la carte le montre). Rien au premier passage : seuls
-// les CHANGEMENTS observés comptent.
+// Une conversion finit pendant que tu regardes une autre page : un avis le dit. Sur l'accueil, la ligne le montre déjà.
 import { useEffect, useRef } from "react";
 import { useMagasin } from "./magasin";
-import { useToast } from "../ui/superpositions";
-import { typo } from "./format";
-import type { EtatTransfert } from "./types";
-
-const ACTIFS: EtatTransfert[] = ["attente", "conversion", "telechargement"];
+import { useToast } from "../pixel/superpositions";
 
 export function useAvisTransferts(): void {
   const { inst, section, aller } = useMagasin();
   const toast = useToast();
-  const vus = useRef<Map<string, EtatTransfert> | null>(null);
-  const transferts = inst?.transferts;
+  const vus = useRef<Map<string, string> | null>(null);
   useEffect(() => {
-    if (!transferts) return;
-    const premier = vus.current == null;
-    const avant = vus.current ?? new Map<string, EtatTransfert>();
-    const apres = new Map<string, EtatTransfert>();
-    for (const t of transferts) {
-      apres.set(t.id, t.etat);
+    const avant = vus.current;
+    vus.current = new Map(inst.transferts.map((t) => [t.id, t.etat]));
+    if (!avant || section === "accueil") return;
+    for (const t of inst.transferts) {
       const e = avant.get(t.id);
-      if (premier || !e || e === t.etat || !ACTIFS.includes(e) || section === "transferts") continue;
-      const nom = t.fichierAttendu ?? t.titre ?? undefined;
-      if (t.etat === "pret") toast({ etat: "ok", titre: "Transfert terminé", texte: nom && typo(nom), action: { libelle: "Voir", faire: () => aller("bibliotheque") } });
-      else if (t.etat === "erreur" && t.code !== "annule") toast({ etat: "erreur", titre: "Transfert interrompu", texte: typo(t.erreur ?? nom ?? ""), action: { libelle: "Transferts", faire: () => aller("transferts") } });
+      if (!e || e === t.etat || e === "pret" || e === "erreur") continue;
+      const nom = t.titre ?? t.fichierAttendu ?? undefined;
+      const action = { libelle: "Voir", faire: () => aller("accueil") };
+      if (t.etat === "pret") toast({ etat: "ok", titre: "Conversion finie", texte: nom, action });
+      else if (t.etat === "erreur" && t.code !== "annule") toast({ etat: "erreur", titre: "Conversion impossible", texte: t.erreur ?? nom, action });
     }
-    vus.current = apres;
-  }, [transferts]);
+  }, [inst.transferts, section, aller, toast]);
 }

@@ -16,7 +16,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -91,7 +91,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -166,7 +166,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -241,7 +241,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "attente",
         "sous": [],
         "fait": 0,
@@ -316,11 +316,11 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "enCours",
         "sous": [],
         "fait": 0,
-        "total": 1,
+        "total": 2,
         "dureeMs": null,
         "resume": null
       },
@@ -391,7 +391,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "enCours",
         "sous": [
           {
@@ -402,7 +402,7 @@
           }
         ],
         "fait": 0,
-        "total": 1,
+        "total": 2,
         "dureeMs": null,
         "resume": null
       },
@@ -473,7 +473,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "enCours",
         "sous": [
           {
@@ -484,7 +484,7 @@
           }
         ],
         "fait": 0,
-        "total": 1,
+        "total": 2,
         "dureeMs": null,
         "resume": null
       },
@@ -555,20 +555,26 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
-        "etat": "termine",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
+        "etat": "enCours",
         "sous": [
           {
             "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
           }
         ],
         "fait": 1,
-        "total": 1,
-        "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "total": 2,
+        "dureeMs": null,
+        "resume": null
       },
       {
         "cle": "desktop",
@@ -637,7 +643,95 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 2,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "desktop",
+        "titre": "AETHRYON Desktop",
+        "description": "Application, raccourci, démarrage avec Windows, Native Messaging.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "registre",
+        "titre": "Applications installées",
+        "description": "Entrée de désinstallation de Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "donnees",
+        "titre": "Données",
+        "description": "Préférences et bibliothèque ; médias selon votre choix.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 1,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "desinstaller",
+    "etapes": [
+      {
+        "cle": "fermeture",
+        "titre": "Fermeture",
+        "description": "AETHRYON Desktop est fermé s'il est ouvert.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "n'était pas ouvert",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON Desktop n'était pas ouvert."
+      },
+      {
+        "cle": "extension",
+        "titre": "Extension Premiere Pro",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -645,12 +739,106 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 2,
+        "total": 2,
+        "dureeMs": 0,
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+      },
+      {
+        "cle": "desktop",
+        "titre": "AETHRYON Desktop",
+        "description": "Application, raccourci, démarrage avec Windows, Native Messaging.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "registre",
+        "titre": "Applications installées",
+        "description": "Entrée de désinstallation de Windows.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      },
+      {
+        "cle": "donnees",
+        "titre": "Données",
+        "description": "Préférences et bibliothèque ; médias selon votre choix.",
+        "etat": "attente",
+        "sous": [],
+        "fait": 0,
+        "total": 0,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 1,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "desinstaller",
+    "etapes": [
+      {
+        "cle": "fermeture",
+        "titre": "Fermeture",
+        "description": "AETHRYON Desktop est fermé s'il est ouvert.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "n'était pas ouvert",
+            "dureeMs": 0
           }
         ],
         "fait": 1,
         "total": 1,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "AETHRYON Desktop n'était pas ouvert."
+      },
+      {
+        "cle": "extension",
+        "titre": "Extension Premiere Pro",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 2,
+        "total": 2,
+        "dureeMs": 0,
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -719,7 +907,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -727,12 +915,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -808,7 +1002,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -816,12 +1010,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -833,7 +1033,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           }
         ],
         "fait": 0,
@@ -870,7 +1070,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -897,7 +1097,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -905,12 +1105,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -922,7 +1128,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -965,7 +1171,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -992,7 +1198,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1000,12 +1206,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1017,7 +1229,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1060,7 +1272,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1087,7 +1299,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1095,12 +1307,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1112,7 +1330,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1161,7 +1379,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1188,7 +1406,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1196,12 +1414,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1213,7 +1437,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1262,7 +1486,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1289,7 +1513,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1297,12 +1521,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1314,7 +1544,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1369,7 +1599,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1396,7 +1626,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1404,12 +1634,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1421,7 +1657,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1476,7 +1712,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1503,7 +1739,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1511,12 +1747,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1528,7 +1770,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1551,7 +1793,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -1583,7 +1825,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1610,7 +1852,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1618,12 +1860,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1635,7 +1883,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1658,7 +1906,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -1690,7 +1938,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1717,7 +1965,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1725,12 +1973,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1742,7 +1996,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1765,7 +2019,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -1804,7 +2058,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1831,7 +2085,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1839,12 +2093,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1856,7 +2116,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1879,7 +2139,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -1918,7 +2178,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -1945,7 +2205,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -1953,12 +2213,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -1970,7 +2236,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -1993,7 +2259,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2032,7 +2298,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2059,7 +2325,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2067,12 +2333,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2084,7 +2356,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2107,7 +2379,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2135,7 +2407,7 @@
         "etat": "enCours",
         "sous": [],
         "fait": 0,
-        "total": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -2146,7 +2418,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2173,7 +2445,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2181,12 +2453,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2198,7 +2476,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2221,7 +2499,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2256,7 +2534,7 @@
           }
         ],
         "fait": 0,
-        "total": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -2267,7 +2545,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2294,7 +2572,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2302,12 +2580,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2319,7 +2603,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2342,7 +2626,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2377,7 +2661,7 @@
           }
         ],
         "fait": 0,
-        "total": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -2388,7 +2672,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2415,7 +2699,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2423,12 +2707,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2440,7 +2730,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2463,7 +2753,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2497,14 +2787,14 @@
             "dureeMs": 0
           },
           {
-            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
             "etat": "enCours",
             "detail": null,
             "dureeMs": null
           }
         ],
         "fait": 1,
-        "total": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -2515,7 +2805,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2542,7 +2832,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2550,12 +2840,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2567,7 +2863,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2590,7 +2886,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2624,14 +2920,14 @@
             "dureeMs": 0
           },
           {
-            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
             "etat": "termine",
-            "detail": null,
+            "detail": "absente",
             "dureeMs": 0
           }
         ],
         "fait": 1,
-        "total": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -2642,7 +2938,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2669,7 +2965,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2677,12 +2973,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2694,7 +2996,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2717,7 +3019,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -2751,20 +3053,20 @@
             "dureeMs": 0
           },
           {
-            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
             "etat": "termine",
-            "detail": null,
+            "detail": "absente",
             "dureeMs": 0
           },
           {
-            "libelle": "Médias",
+            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
             "etat": "enCours",
             "detail": null,
             "dureeMs": null
           }
         ],
         "fait": 2,
-        "total": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -2775,7 +3077,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -2802,7 +3104,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -2810,145 +3112,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
-          }
-        ],
-        "fait": 1,
-        "total": 1,
-        "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
-      },
-      {
-        "cle": "desktop",
-        "titre": "AETHRYON Desktop",
-        "description": "Application, raccourci, démarrage avec Windows, Native Messaging.",
-        "etat": "termine",
-        "sous": [
-          {
-            "libelle": "Application",
-            "etat": "termine",
-            "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
           },
           {
-            "libelle": "Raccourci du menu Démarrer",
+            "libelle": "AETHRYON SmartCut",
             "etat": "termine",
-            "detail": "retiré",
-            "dureeMs": 0
-          },
-          {
-            "libelle": "Démarrage avec Windows",
-            "etat": "termine",
-            "detail": "retiré",
-            "dureeMs": 0
-          },
-          {
-            "libelle": "Native Messaging (Chrome, Edge, Brave)",
-            "etat": "termine",
-            "detail": null,
-            "dureeMs": 0
-          }
-        ],
-        "fait": 4,
-        "total": 4,
-        "dureeMs": 2,
-        "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
-      },
-      {
-        "cle": "registre",
-        "titre": "Applications installées",
-        "description": "Entrée de désinstallation de Windows.",
-        "etat": "termine",
-        "sous": [
-          {
-            "libelle": "Entrée « Applications installées »",
-            "etat": "termine",
-            "detail": "retirée",
-            "dureeMs": 0
-          }
-        ],
-        "fait": 1,
-        "total": 1,
-        "dureeMs": 0,
-        "resume": "AETHRYON n'apparaît plus dans Paramètres › Applications."
-      },
-      {
-        "cle": "donnees",
-        "titre": "Données",
-        "description": "Préférences et bibliothèque ; médias selon votre choix.",
-        "etat": "enCours",
-        "sous": [
-          {
-            "libelle": "Préférences (%APPDATA%\\AETHRYON)",
-            "etat": "termine",
-            "detail": null,
-            "dureeMs": 0
-          },
-          {
-            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
-            "etat": "termine",
-            "detail": null,
-            "dureeMs": 0
-          },
-          {
-            "libelle": "Médias",
-            "etat": "termine",
-            "detail": "gardés : C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "absent",
             "dureeMs": 0
           }
         ],
         "fait": 2,
-        "total": 4,
-        "dureeMs": null,
-        "resume": null
-      }
-    ],
-    "courante": 4,
-    "termine": false,
-    "succes": false,
-    "annule": false,
-    "erreur": null,
-    "retourArriere": [],
-    "ecouleMs": 2,
-    "resultat": null
-  },
-  {
-    "operation": "desinstaller",
-    "etapes": [
-      {
-        "cle": "fermeture",
-        "titre": "Fermeture",
-        "description": "AETHRYON Desktop est fermé s'il est ouvert.",
-        "etat": "termine",
-        "sous": [
-          {
-            "libelle": "AETHRYON Desktop",
-            "etat": "termine",
-            "detail": "n'était pas ouvert",
-            "dureeMs": 0
-          }
-        ],
-        "fait": 1,
-        "total": 1,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "AETHRYON Desktop n'était pas ouvert."
-      },
-      {
-        "cle": "extension",
-        "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
-        "etat": "termine",
-        "sous": [
-          {
-            "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
-            "etat": "termine",
-            "detail": "retirée",
-            "dureeMs": 0
-          }
-        ],
-        "fait": 1,
-        "total": 1,
-        "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -2960,7 +3135,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -2983,7 +3158,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -3017,6 +3192,296 @@
             "dureeMs": 0
           },
           {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          }
+        ],
+        "fait": 2,
+        "total": 5,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 4,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "desinstaller",
+    "etapes": [
+      {
+        "cle": "fermeture",
+        "titre": "Fermeture",
+        "description": "AETHRYON Desktop est fermé s'il est ouvert.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "n'était pas ouvert",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON Desktop n'était pas ouvert."
+      },
+      {
+        "cle": "extension",
+        "titre": "Extension Premiere Pro",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 2,
+        "total": 2,
+        "dureeMs": 0,
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+      },
+      {
+        "cle": "desktop",
+        "titre": "AETHRYON Desktop",
+        "description": "Application, raccourci, démarrage avec Windows, Native Messaging.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Application",
+            "etat": "termine",
+            "detail": "2 fichier(s) retiré(s)",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Raccourci du menu Démarrer",
+            "etat": "termine",
+            "detail": "retiré",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Démarrage avec Windows",
+            "etat": "termine",
+            "detail": "retiré",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Native Messaging (Chrome, Edge, Brave)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          }
+        ],
+        "fait": 4,
+        "total": 4,
+        "dureeMs": 0,
+        "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
+      },
+      {
+        "cle": "registre",
+        "titre": "Applications installées",
+        "description": "Entrée de désinstallation de Windows.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Entrée « Applications installées »",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON n'apparaît plus dans Paramètres › Applications."
+      },
+      {
+        "cle": "donnees",
+        "titre": "Données",
+        "description": "Préférences et bibliothèque ; médias selon votre choix.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Préférences (%APPDATA%\\AETHRYON)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Médias",
+            "etat": "enCours",
+            "detail": null,
+            "dureeMs": null
+          }
+        ],
+        "fait": 3,
+        "total": 5,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 4,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "desinstaller",
+    "etapes": [
+      {
+        "cle": "fermeture",
+        "titre": "Fermeture",
+        "description": "AETHRYON Desktop est fermé s'il est ouvert.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "n'était pas ouvert",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON Desktop n'était pas ouvert."
+      },
+      {
+        "cle": "extension",
+        "titre": "Extension Premiere Pro",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 2,
+        "total": 2,
+        "dureeMs": 0,
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+      },
+      {
+        "cle": "desktop",
+        "titre": "AETHRYON Desktop",
+        "description": "Application, raccourci, démarrage avec Windows, Native Messaging.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Application",
+            "etat": "termine",
+            "detail": "2 fichier(s) retiré(s)",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Raccourci du menu Démarrer",
+            "etat": "termine",
+            "detail": "retiré",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Démarrage avec Windows",
+            "etat": "termine",
+            "detail": "retiré",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Native Messaging (Chrome, Edge, Brave)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          }
+        ],
+        "fait": 4,
+        "total": 4,
+        "dureeMs": 0,
+        "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
+      },
+      {
+        "cle": "registre",
+        "titre": "Applications installées",
+        "description": "Entrée de désinstallation de Windows.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Entrée « Applications installées »",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON n'apparaît plus dans Paramètres › Applications."
+      },
+      {
+        "cle": "donnees",
+        "titre": "Données",
+        "description": "Préférences et bibliothèque ; médias selon votre choix.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Préférences (%APPDATA%\\AETHRYON)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
             "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
             "etat": "termine",
             "detail": null,
@@ -3025,7 +3490,152 @@
           {
             "libelle": "Médias",
             "etat": "termine",
-            "detail": "gardés : C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "gardés : C:\\Users\\Élodie\\Downloads\\AETHRYON",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 3,
+        "total": 5,
+        "dureeMs": null,
+        "resume": null
+      }
+    ],
+    "courante": 4,
+    "termine": false,
+    "succes": false,
+    "annule": false,
+    "erreur": null,
+    "retourArriere": [],
+    "ecouleMs": 0,
+    "resultat": null
+  },
+  {
+    "operation": "desinstaller",
+    "etapes": [
+      {
+        "cle": "fermeture",
+        "titre": "Fermeture",
+        "description": "AETHRYON Desktop est fermé s'il est ouvert.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "AETHRYON Desktop",
+            "etat": "termine",
+            "detail": "n'était pas ouvert",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON Desktop n'était pas ouvert."
+      },
+      {
+        "cle": "extension",
+        "titre": "Extension Premiere Pro",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\fr.aethryon.premiere",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 2,
+        "total": 2,
+        "dureeMs": 0,
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+      },
+      {
+        "cle": "desktop",
+        "titre": "AETHRYON Desktop",
+        "description": "Application, raccourci, démarrage avec Windows, Native Messaging.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Application",
+            "etat": "termine",
+            "detail": "2 fichier(s) retiré(s)",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Raccourci du menu Démarrer",
+            "etat": "termine",
+            "detail": "retiré",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Démarrage avec Windows",
+            "etat": "termine",
+            "detail": "retiré",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Native Messaging (Chrome, Edge, Brave)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          }
+        ],
+        "fait": 4,
+        "total": 4,
+        "dureeMs": 0,
+        "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
+      },
+      {
+        "cle": "registre",
+        "titre": "Applications installées",
+        "description": "Entrée de désinstallation de Windows.",
+        "etat": "termine",
+        "sous": [
+          {
+            "libelle": "Entrée « Applications installées »",
+            "etat": "termine",
+            "detail": "retirée",
+            "dureeMs": 0
+          }
+        ],
+        "fait": 1,
+        "total": 1,
+        "dureeMs": 0,
+        "resume": "AETHRYON n'apparaît plus dans Paramètres › Applications."
+      },
+      {
+        "cle": "donnees",
+        "titre": "Données",
+        "description": "Préférences et bibliothèque ; médias selon votre choix.",
+        "etat": "enCours",
+        "sous": [
+          {
+            "libelle": "Préférences (%APPDATA%\\AETHRYON)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
+            "etat": "termine",
+            "detail": null,
+            "dureeMs": 0
+          },
+          {
+            "libelle": "Médias",
+            "etat": "termine",
+            "detail": "gardés : C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
@@ -3035,8 +3645,8 @@
             "dureeMs": null
           }
         ],
-        "fait": 3,
-        "total": 4,
+        "fait": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -3047,7 +3657,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 2,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -3074,7 +3684,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -3082,12 +3692,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -3099,7 +3715,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -3122,7 +3738,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -3156,6 +3772,12 @@
             "dureeMs": 0
           },
           {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
             "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
             "etat": "termine",
             "detail": null,
@@ -3164,18 +3786,18 @@
           {
             "libelle": "Médias",
             "etat": "termine",
-            "detail": "gardés : C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "gardés : C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
             "libelle": "Dossier d'installation",
             "etat": "termine",
             "detail": "C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 2
+            "dureeMs": 0
           }
         ],
-        "fait": 3,
-        "total": 4,
+        "fait": 4,
+        "total": 5,
         "dureeMs": null,
         "resume": null
       }
@@ -3186,7 +3808,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 4,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -3213,7 +3835,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -3221,12 +3843,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -3238,7 +3866,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -3261,7 +3889,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -3295,6 +3923,12 @@
             "dureeMs": 0
           },
           {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
             "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
             "etat": "termine",
             "detail": null,
@@ -3303,19 +3937,19 @@
           {
             "libelle": "Médias",
             "etat": "termine",
-            "detail": "gardés : C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "gardés : C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
             "libelle": "Dossier d'installation",
             "etat": "termine",
             "detail": "C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 2
+            "dureeMs": 0
           }
         ],
-        "fait": 4,
-        "total": 4,
-        "dureeMs": 2,
+        "fait": 5,
+        "total": 5,
+        "dureeMs": 0,
         "resume": "Préférences et bibliothèque retirées ; médias gardés, journal gardé."
       }
     ],
@@ -3325,7 +3959,7 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 4,
+    "ecouleMs": 0,
     "resultat": null
   },
   {
@@ -3352,7 +3986,7 @@
       {
         "cle": "extension",
         "titre": "Extension Premiere Pro",
-        "description": "Dossier de l'extension CEP de l'utilisateur.",
+        "description": "Dossiers des extensions CEP de l'utilisateur : AETHRYON, et AETHRYON SmartCut s'il est installé.",
         "etat": "termine",
         "sous": [
           {
@@ -3360,12 +3994,18 @@
             "etat": "termine",
             "detail": "retirée",
             "dureeMs": 0
+          },
+          {
+            "libelle": "AETHRYON SmartCut",
+            "etat": "termine",
+            "detail": "absent",
+            "dureeMs": 0
           }
         ],
-        "fait": 1,
-        "total": 1,
+        "fait": 2,
+        "total": 2,
         "dureeMs": 0,
-        "resume": "Plus rien dans AppData\\Roaming\\Adobe\\CEP\\extensions."
+        "resume": "Plus rien d'AETHRYON dans AppData\\Roaming\\Adobe\\CEP\\extensions."
       },
       {
         "cle": "desktop",
@@ -3377,7 +4017,7 @@
             "libelle": "Application",
             "etat": "termine",
             "detail": "2 fichier(s) retiré(s)",
-            "dureeMs": 2
+            "dureeMs": 0
           },
           {
             "libelle": "Raccourci du menu Démarrer",
@@ -3400,7 +4040,7 @@
         ],
         "fait": 4,
         "total": 4,
-        "dureeMs": 2,
+        "dureeMs": 0,
         "resume": "2 fichier(s), raccourci, démarrage avec Windows et Native Messaging retirés."
       },
       {
@@ -3434,6 +4074,12 @@
             "dureeMs": 0
           },
           {
+            "libelle": "Extension navigateur (%LOCALAPPDATA%\\AETHRYON\\extension)",
+            "etat": "termine",
+            "detail": "absente",
+            "dureeMs": 0
+          },
+          {
             "libelle": "Bibliothèque et échanges (%LOCALAPPDATA%\\AETHRYON, journaux gardés)",
             "etat": "termine",
             "detail": null,
@@ -3442,19 +4088,19 @@
           {
             "libelle": "Médias",
             "etat": "termine",
-            "detail": "gardés : C:\\Users\\Élodie\\Videos\\AETHRYON",
+            "detail": "gardés : C:\\Users\\Élodie\\Downloads\\AETHRYON",
             "dureeMs": 0
           },
           {
             "libelle": "Dossier d'installation",
             "etat": "termine",
             "detail": "C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON",
-            "dureeMs": 2
+            "dureeMs": 0
           }
         ],
-        "fait": 4,
-        "total": 4,
-        "dureeMs": 2,
+        "fait": 5,
+        "total": 5,
+        "dureeMs": 0,
         "resume": "Préférences et bibliothèque retirées ; médias gardés, journal gardé."
       }
     ],
@@ -3464,18 +4110,20 @@
     "annule": false,
     "erreur": null,
     "retourArriere": [],
-    "ecouleMs": 4,
+    "ecouleMs": 0,
     "resultat": {
-      "version": "2.0.0-beta.2",
+      "version": "3.0.0-beta.2",
       "versionDesktop": null,
       "versionExtension": null,
       "extensionRemplacant": false,
-      "dossierMedias": "C:\\Users\\Élodie\\Videos\\AETHRYON",
+      "dossierMedias": "C:\\Users\\Élodie\\Downloads\\AETHRYON",
       "dossierInstallation": "C:\\Users\\Élodie\\AppData\\Local\\Programs\\AETHRYON",
       "dossierExtension": null,
       "exeDesktop": null,
       "premiereOuvert": false,
       "ancienneBetaRemplacee": null,
+      "versionNavigateur": null,
+      "dossierNavigateur": null,
       "avertissements": []
     }
   }

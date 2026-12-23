@@ -535,10 +535,6 @@ impl Base {
         self.c.execute("UPDATE scans SET etat = 'interrompu', fin = ?1 WHERE etat = 'en-cours'", [horloge::maintenant().timestamp_millis()])
     }
 
-    pub fn etat_scan(&self, id: i64) -> Option<String> {
-        self.c.query_row("SELECT etat FROM scans WHERE id = ?1", [id], |r| r.get(0)).optional().ok().flatten()
-    }
-
     pub fn resume(&self, id: Option<i64>) -> Option<String> {
         let r = match id {
             Some(i) => self.c.query_row("SELECT resume FROM scans WHERE id = ?1", [i], |r| r.get::<_, Option<String>>(0)),

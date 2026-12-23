@@ -3,16 +3,20 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Cursor, Read};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+
+/// Outils d'AETHRYON Desktop (ffmpeg, ffprobe, qjs et leurs DLL), à côté de son exe : seul sous-dossier de la charge.
+pub const DOSSIER_OUTILS: &str = "outils";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FichierCharge {
     /// Chemin dans l'archive (`desktop/aethryon-desktop.exe`).
     pub source: String,
-    /// Nom dans le dossier d'installation (`aethryon-desktop.exe`).
+    /// Nom dans le dossier d'installation (`aethryon-desktop.exe`, `outils/ffmpeg.exe`).
     pub nom: String,
     pub sha256: String,
     pub taille: u64,
@@ -83,6 +87,18 @@ pub fn sha256_hex(d: &[u8]) -> String {
     h.iter().map(|b| format!("{b:02x}")).collect()
 }
 
+/// Nom d'installation accepté : un fichier à la racine, ou sous `outils/`. Ni remontée (`..`), ni lecteur, ni `\`.
+pub fn nom_sur(nom: &str) -> bool {
+    let morceaux: Vec<&str> = nom.split('/').collect();
+    (morceaux.len() == 1 || morceaux[0] == DOSSIER_OUTILS)
+        && morceaux.iter().all(|m| !m.is_empty() && !m.starts_with('.') && !m.ends_with(['.', ' ']) && !m.contains(|c: char| c.is_control() || "\\:*?\"<>|".contains(c)))
+}
+
+/// Chemin d'un nom de la charge sous `base`, élément par élément : `outils/ffmpeg.exe` devient `…\outils\ffmpeg.exe`.
+pub fn chemin(base: &Path, nom: &str) -> PathBuf {
+    nom.split('/').fold(base.to_path_buf(), |p, m| p.join(m))
+}
+
 impl Charge {
     pub fn ouvrir(octets: Vec<u8>) -> Result<Charge, String> {
         let taille = octets.len() as u64;
@@ -95,6 +111,12 @@ impl Charge {
         };
         if manifeste.schema != 1 || manifeste.produit != "AETHRYON" {
             return Err("Cette charge n'est pas une charge AETHRYON (schéma 1).".into());
+        }
+        let mut vus = BTreeSet::new();
+        for f in manifeste.desktop.iter().flat_map(|d| &d.fichiers) {
+            if !nom_sur(&f.nom) || !vus.insert(f.nom.to_lowercase()) {
+                return Err(format!("Nom de fichier refusé dans la charge : « {} ».", f.nom));
+            }
         }
         Ok(Charge { manifeste, archive: Mutex::new(archive), taille })
     }
@@ -161,4 +183,20 @@ pub fn construire(manifeste: &ManifesteCharge, fichiers: &[(&str, &[u8])]) -> Ve
         z.write_all(d).unwrap();
     }
     z.finish().unwrap().into_inner()
+}
+
+#[cfg(test)]
+mod essais {
+    use super::*;
+
+    #[test]
+    fn noms_acceptes_et_refuses() {
+        for n in ["aethryon-desktop.exe", "WebView2Loader.dll", "outils/ffmpeg.exe", "outils/licences/LISEZMOI FFmpeg.txt", "outils/libstdc++-6.dll"] {
+            assert!(nom_sur(n), "{n}");
+        }
+        for n in ["", "../evil.exe", "outils/../../evil.exe", "outils\\ffmpeg.exe", "C:/evil.exe", "/evil.exe", "outils/", "outils//x", "autre/x.exe", "outils/x.exe.", "outils/x.exe ", "outils/a:b", ".retour-arriere-1", "outils/\u{7}x"] {
+            assert!(!nom_sur(n), "{n:?}");
+        }
+        assert_eq!(chemin(Path::new("/a"), "outils/x/y.dll"), Path::new("/a").join("outils").join("x").join("y.dll"));
+    }
 }

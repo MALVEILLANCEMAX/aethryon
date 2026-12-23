@@ -339,6 +339,31 @@ describe("flux : fichiers et dossiers externes", () => {
     await flux.arreter();
   });
 
+  it("fichier venu de Windows, écran de dépôt pas encore dessiné : la fenêtre entière le reçoit", async () => {
+    const b = banc();
+    b.reponses.flux_classer = (x) => classement(x.chemins as string[]);
+    b.reponses.importer_fichiers = () => new Promise(() => {});
+    b.reponses.glisser_medias = (x) => ({ jeton: "g1", chemins: (x.ids as string[]).map(() => CLIP) });
+    const flux = creerFlux({ dependances: b.deps, zoneFenetre: "bibliotheque" });
+    await flux.demarrer();
+    b.emettre(EVENEMENTS.entree, { paths: [NOTES], position: phys(900, 900) });
+    await vider();
+    expect(flux.etat().survol).toMatchObject({ zone: "bibliotheque", verdict: { acceptable: false } });
+    b.emettre(EVENEMENTS.sortie, null);
+    b.emettre(EVENEMENTS.depot, { paths: [CLIP], position: phys(900, 900) });
+    await vider();
+    expect(b.appelsDe("importer_fichiers")).toHaveLength(1);
+    // Un média qui part d'AETHRYON et revient sur la fenêtre : rien à dire, rien à copier.
+    await flux.glisserMedias(["m1"]);
+    b.emettre(EVENEMENTS.entree, { paths: [CLIP], position: phys(900, 900) });
+    expect(flux.etat().survol).toMatchObject({ provenance: "aethryon", zone: null });
+    b.emettre(EVENEMENTS.depot, { paths: [CLIP], position: phys(900, 900) });
+    await vider();
+    expect(b.appelsDe("importer_fichiers")).toHaveLength(1);
+    expect(flux.etat().operations.filter((o) => o.type === "refus")).toHaveLength(0);
+    await flux.arreter();
+  });
+
   it("classement arrivé après la sortie du curseur : ignoré", async () => {
     const b = banc();
     let finClasser: () => void = () => {};

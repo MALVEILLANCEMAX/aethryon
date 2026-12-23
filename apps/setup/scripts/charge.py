@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Compose charge.zip (la charge embarquée dans AETHRYON-Setup.exe) et son charge.json.
 
-  python3 -I charge.py --sortie charge.zip --version 2.0.0-beta.1 \
+  python3 -I charge.py --sortie charge.zip --version 3.0.0-beta.1 \
       --zxp fr.aethryon.premiere.zxp [--remplacant] [--signature-json sig.json] \
-      --desktop-exe aethryon-desktop.exe --desktop-dll WebView2Loader.dll --desktop-version 1.0.0-beta.3 \
-      --ui-exe aethryon-setup-ui.exe --ui-dll WebView2Loader.dll \
+      --desktop-exe aethryon-desktop.exe --desktop-dll WebView2Loader.dll --desktop-version 3.0.0-beta.1 \
+      [--outils dossier] --ui-exe aethryon-setup-ui.exe --ui-dll WebView2Loader.dll \
       [--navigateur-zip aethryon-extension-3.6.1.zip]
+
+--outils : dossier des outils du Desktop (ffmpeg.exe, ffprobe.exe, qjs.exe, DLL, licences), posé tel quel dans
+« outils\ » à côté de aethryon-desktop.exe ; chaque fichier est vérifié par SHA-256 comme les autres.
 
 --navigateur-zip : archive de PRODUCTION de l'extension navigateur (identique octet pour octet à celle publiée, avec
 son latest.json) ; posée par le setup dans %LOCALAPPDATA%\AETHRYON\extension. Sa version et son identifiant sont lus
@@ -20,6 +23,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET
 import base64
@@ -49,6 +53,24 @@ def fichier(source, nom, chemin):
     return {"source": source, "nom": nom, "sha256": hashlib.sha256(d).hexdigest(), "taille": len(d)}, d
 
 
+def outils(dossier):
+    """Fichiers du dossier des outils (sous-dossiers compris), en ordre fixe ; noms admis par charge.rs (nom_sur)."""
+    r = []
+    for racine, dossiers, noms in os.walk(dossier):
+        dossiers.sort()
+        for n in dossiers + sorted(noms):
+            chemin = os.path.join(racine, n)
+            nom = os.path.relpath(chemin, dossier).replace(os.sep, "/")
+            if os.path.islink(chemin) or n.startswith(".") or n[-1] in ". " or re.search(r'[\x00-\x1f\\:*?"<>|]', n):
+                sys.exit("outils : entrée refusée %r" % nom)
+            if n in noms:
+                r.append(fichier("desktop/outils/" + nom, "outils/" + nom, chemin))
+    manquants = {"ffmpeg.exe", "ffprobe.exe", "qjs.exe"} - {f["nom"].split("/", 1)[1] for f, _ in r}
+    if manquants:
+        sys.exit("outils : absents de %s : %s" % (dossier, ", ".join(sorted(manquants))))
+    return r
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--sortie", required=True)
@@ -59,6 +81,7 @@ def main():
     ap.add_argument("--desktop-exe")
     ap.add_argument("--desktop-dll")
     ap.add_argument("--desktop-version")
+    ap.add_argument("--outils")
     ap.add_argument("--ui-exe", required=True)
     ap.add_argument("--ui-dll", required=True)
     ap.add_argument("--navigateur-zip")
@@ -91,8 +114,9 @@ def main():
     if a.desktop_exe:
         f1, d1 = fichier("desktop/aethryon-desktop.exe", "aethryon-desktop.exe", a.desktop_exe)
         f2, d2 = fichier("desktop/WebView2Loader.dll", "WebView2Loader.dll", a.desktop_dll)
-        entrees += [(f1["source"], d1), (f2["source"], d2)]
-        desktop = {"version": a.desktop_version, "exe": "aethryon-desktop.exe", "fichiers": [f1, f2]}
+        fichiers = [(f1, d1), (f2, d2)] + (outils(a.outils) if a.outils else [])
+        entrees += [(f["source"], d) for f, d in fichiers]
+        desktop = {"version": a.desktop_version, "exe": "aethryon-desktop.exe", "fichiers": [f for f, _ in fichiers]}
     nav = None
     if a.navigateur_zip:
         v_nav, id_nav = navigateur(a.navigateur_zip)
@@ -123,8 +147,9 @@ def main():
         for nom, d in entrees:
             ecrire(nom, d)
     os.replace(a.sortie + ".tmp", a.sortie)
-    print("charge : %s (%d octets) — extension %s %s, Premiere %s, Desktop %s, extension navigateur %s" % (
-        a.sortie, os.path.getsize(a.sortie), ident, version_ext, hote, desktop["version"] if desktop else "absent", nav["version"] if nav else "absente"))
+    print("charge : %s (%d octets) — extension %s %s, Premiere %s, Desktop %s (%d fichiers), extension navigateur %s" % (
+        a.sortie, os.path.getsize(a.sortie), ident, version_ext, hote, desktop["version"] if desktop else "absent",
+        len(desktop["fichiers"]) if desktop else 0, nav["version"] if nav else "absente"))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,7 @@
 # AETHRYON Desktop — Flux (glisser-déposer) : le socle technique
 
-> Branche `feat/flow-natif` (2026-10-23). Socle SANS visuel : l'agent d'interface branche ses zones, ses cartes et ses
-> animations dessus. **Le glisser natif vers Premiere Pro et l'Explorateur est NON DÉMONTRÉ** : il n'existe que sous
-> Windows et n'a jamais tourné sur un vrai PC (procédure : `TESTS-MANUELS.md`, section F).
+> Le code sans l'écran ; l'écran est `src/depot/CoucheDepot.tsx`. **Le glisser natif vers Premiere Pro et l'Explorateur est
+> NON DÉMONTRÉ** : il n'existe que sous Windows (points « Glisser » de `TESTS-MANUELS.md`).
 
 ## 1. Ce que fait le socle
 
@@ -29,6 +28,8 @@ let dernier: Instantane | null = null; // tenu à jour par le magasin à chaque 
 export const flux = creerFlux({
   // Facultatif : ce que l'interface sait déjà (refus immédiat si Premiere n'est pas relié, média « en cours »…).
   contexte: () => ({ premiereConnecte: dernier?.liaison.connecte ?? null, medias: dernier?.index.medias, chutier: dernier?.config.chutierParDefaut }),
+  // Les fichiers venus de Windows sont reçus par toute la fenêtre, même avant que l'écran de dépôt soit dessiné.
+  zoneFenetre: "bibliotheque",
 });
 
 // UNE fois, au niveau de l'application (fournisseur du magasin) :
@@ -98,7 +99,7 @@ Options : `contexte()` (voir ci-dessus), `marquerZones` (défaut `true`), `depen
 |---|---|
 | `envoyerVersPremiere(ids, chutier?) → SuiviEnvoi` | `etat()`, `abonner(f)`, `fin` (promesse de l'état final), `arreter()` |
 | `importerFichiers(chemins, { lot?, surProgression? }) → Promise<BilanImport>` | import de chemins remis par le système (dépôt, sélecteur) |
-| `annulerImport(lot)`, `glisserMedias(ids)`, `annulerGlisser()`, `classer(chemins)` | appels directs au cœur |
+| `annulerImport(lot)`, `glisserMedias(ids)` | appels directs au cœur |
 | `verdictPour(zone, classement, contexte, provenance, regle?)`, `versCss(point, ratio)`, `normaliser`, `memesChemins` | fonctions pures (testées) |
 
 Le bouton « Ajouter des fichiers… » peut passer par le même import : `api.choisirFichiers()` note les chemins choisis

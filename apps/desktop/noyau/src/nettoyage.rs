@@ -1,11 +1,14 @@
 //! Nettoyage au démarrage (contrat §7) : fichiers `.tmp` orphelins de plus d'une minute dans `R`, commandes traitées
-//! de plus de 7 jours, miniatures sans média, journaux de plus de 14 jours. Ne touche JAMAIS aux dossiers de médias.
+//! de plus de 7 jours, miniatures sans média ou sans transfert, journaux de plus de 14 jours, dossiers de travail des
+//! conversions coupées par un arrêt brutal (3.0 : aucune n'est en cours au démarrage). Ne touche JAMAIS aux dossiers de
+//! médias.
 
 use crate::atomique;
 use crate::bibliotheque::Index;
 use crate::chemins::Emplacements;
 use crate::horloge::Instant;
 use crate::journal;
+use crate::smartcut::bascule;
 use std::path::Path;
 use std::time::{Duration, SystemTime};
 
@@ -15,6 +18,7 @@ pub struct Bilan {
     pub traitees: usize,
     pub miniatures: usize,
     pub journaux: usize,
+    pub travail: usize,
 }
 
 fn plus_vieux_que(p: &Path, limite: SystemTime) -> bool {
@@ -51,6 +55,13 @@ pub fn nettoyer(emp: &Emplacements, index: &Index, t: Instant) -> Bilan {
             }
         }
     }
+    for e in std::fs::read_dir(emp.transferts()).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.extension().is_some_and(|x| x == "jpg") && !p.with_extension("json").exists() && std::fs::remove_file(&p).is_ok() {
+            b.miniatures += 1;
+        }
+    }
+    b.travail = std::fs::read_dir(emp.travail()).into_iter().flatten().flatten().filter(|e| bascule::retirer(&e.path()).is_ok()).count();
     if let Ok(l) = std::fs::read_dir(emp.journaux()) {
         let limite = maintenant - Duration::from_secs(journal::GARDE_JOURS as u64 * 86_400);
         for e in l.flatten() {
@@ -80,6 +91,12 @@ mod tests {
         std::fs::write(&recent, b"{").unwrap();
         let orpheline = emp.miniature(&"c".repeat(40));
         std::fs::write(&orpheline, b"jpg").unwrap();
+        let transfert = emp.transferts().join("desk-1.json");
+        for f in [&transfert, &emp.miniature_transfert("desk-1"), &emp.miniature_transfert("desk-2")] {
+            std::fs::write(f, b"x").unwrap();
+        }
+        std::fs::create_dir_all(emp.travail().join("desk-2")).unwrap();
+        std::fs::write(emp.travail().join("desk-2").join("media.mp4.part"), b"x").unwrap();
         let traitee = emp.traitees().join("20260901T000000000Z-x.json");
         std::fs::write(&traitee, b"{}").unwrap();
         vieillir(&traitee);
@@ -93,7 +110,7 @@ mod tests {
         std::fs::write(&m, b"x").unwrap();
         vieillir(&m);
         let b = nettoyer(&emp, &Index::default(), chrono::Utc::now());
-        assert_eq!(b, Bilan { temporaires: 1, traitees: 1, miniatures: 1, journaux: 1 });
-        assert!(recent.exists() && m.exists());
+        assert_eq!(b, Bilan { temporaires: 1, traitees: 1, miniatures: 2, journaux: 1, travail: 1 });
+        assert!(recent.exists() && m.exists() && emp.miniature_transfert("desk-1").exists() && !emp.travail().join("desk-2").exists());
     }
 }

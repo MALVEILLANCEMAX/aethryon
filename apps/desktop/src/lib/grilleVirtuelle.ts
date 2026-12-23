@@ -33,11 +33,6 @@ export function disposer(largeur: number, r: ReglesGrille): Disposition {
   return { colonnes, largeurCarte, hauteurCarte, pas: hauteurCarte + r.ecartY, ecartX: r.ecartX };
 }
 
-/** Disposition en liste : une colonne, lignes de hauteur fixe. */
-export function disposerListe(largeur: number, hauteurLigne: number): Disposition {
-  return { colonnes: 1, largeurCarte: Math.max(1, largeur), hauteurCarte: hauteurLigne, pas: hauteurLigne, ecartX: 0 };
-}
-
 export function hauteurTotale(d: Disposition, total: number): number {
   if (total <= 0) return 0;
   const lignes = Math.ceil(total / d.colonnes);

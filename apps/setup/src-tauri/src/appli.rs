@@ -1,37 +1,52 @@
-//! Fenêtre du setup (Tauri 2, WebView2) : 960 × 640, sans cadre, fond obsidienne dès le premier pixel, montrée
-//! seulement après le premier rendu de l'interface. Instance unique. Les opérations longues tournent hors du fil
-//! de l'interface et envoient leur avancement réel (événement « avancement »). NON TESTÉ SOUS WINDOWS.
+//! Fenêtre du setup (Tauri 2, WebView2) : 360 × 440 pour tous les modes, sans cadre, fond obsidienne dès le premier
+//! pixel, montrée seulement après le premier rendu de l'interface. Instance unique. Les opérations longues tournent
+//! hors du fil de l'interface (pilote.rs) et envoient leur avancement réel (événement « avancement »).
+//! NON TESTÉ SOUS WINDOWS.
 
 use crate::{charger, dwm, environnement, Arguments};
+use aethryon_setup_moteur::automatique::{self, Suite};
 use aethryon_setup_moteur::charge::Charge;
 use aethryon_setup_moteur::desinstallation;
 use aethryon_setup_moteur::detection::{self, Detection};
 use aethryon_setup_moteur::journal::Journal;
-use aethryon_setup_moteur::operations::{executer, Avancement, Demande, Operation};
+use aethryon_setup_moteur::operations::{Avancement, Operation};
 use aethryon_setup_moteur::plateforme::Environnement;
 use aethryon_setup_moteur::session::{self, EtatInitial};
-use aethryon_setup_moteur::{dossier_installation, Options};
+use aethryon_setup_moteur::Options;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Duration;
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Clone)]
 pub struct Etat {
-    env: Environnement,
+    pub env: Environnement,
     charge: Arc<Result<Charge, String>>,
-    amorce: Option<PathBuf>,
-    demande: String,
-    journal: Journal,
-    annuler: Arc<AtomicBool>,
-    occupe: Arc<AtomicBool>,
+    pub amorce: Option<PathBuf>,
+    pub demande: String,
+    /// Processus d'AETHRYON Desktop qui se ferme (`--attendre`).
+    pub attendre: Option<u32>,
+    pub journal: Journal,
+    pub annuler: Arc<AtomicBool>,
+    pub occupe: Arc<AtomicBool>,
     manuel: Arc<Mutex<Option<PathBuf>>>,
     montree: Arc<AtomicBool>,
+    /// L'application, une fois démarrée (les opérations peuvent commencer avant elle).
+    pub app: Arc<OnceLock<AppHandle>>,
+    /// La page a fait son premier rendu : elle montre l'avancement et les échecs.
+    pub page: Arc<AtomicBool>,
+    pub avancement: Arc<Mutex<Option<Avancement>>>,
+    /// AETHRYON Desktop était ouvert : à rouvrir avant de se fermer.
+    pub rouvrir: Arc<AtomicBool>,
+    /// Le setup est déjà en train de se fermer.
+    pub depart: Arc<AtomicBool>,
 }
 
 impl Etat {
-    fn charge(&self) -> Result<&Charge, String> {
+    pub fn charge(&self) -> Result<&Charge, String> {
         self.charge.as_ref().as_ref().map_err(|e| e.clone())
     }
 }
@@ -49,11 +64,26 @@ fn montrer(w: &WebviewWindow, e: &Etat) {
     let _ = w.set_focus();
 }
 
+/// Montre la fenêtre dans `delai`, si la page ne l'a pas fait elle-même (`pret`).
+fn filet(w: &WebviewWindow, e: &Etat, delai: Duration) {
+    let (w, e) = (w.clone(), e.clone());
+    std::thread::spawn(move || {
+        std::thread::sleep(delai);
+        if !e.montree.load(Ordering::SeqCst) {
+            e.journal.avert("Premier rendu de la page non signalé : fenêtre montrée quand même");
+            let w2 = w.clone();
+            let _ = w.run_on_main_thread(move || montrer(&w2, &e));
+        }
+    });
+}
+
 #[tauri::command]
 fn etat_initial(e: State<'_, Etat>) -> Result<EtatInitial, String> {
     let c = e.charge()?;
     let manuel = e.manuel.lock().map(|m| m.clone()).unwrap_or(None);
-    Ok(session::etat_initial(&e.env, c, &e.demande, manuel.as_deref(), e.journal.chemin().map(|p| p.display().to_string())))
+    let mut etat = session::etat_initial(&e.env, c, &e.demande, manuel.as_deref(), e.journal.chemin().map(|p| p.display().to_string()));
+    etat.avancement = e.avancement.lock().ok().and_then(|a| a.clone());
+    Ok(etat)
 }
 
 #[tauri::command]
@@ -101,29 +131,14 @@ fn espace_libre(e: State<'_, Etat>, chemin: String) -> Option<u64> {
 }
 
 #[tauri::command]
-async fn lancer(app: AppHandle, e: State<'_, Etat>, operation: String, options: Options) -> Result<Avancement, String> {
+async fn lancer(e: State<'_, Etat>, operation: String, options: Options) -> Result<Avancement, String> {
     let e = e.inner().clone();
-    if e.occupe.swap(true, Ordering::SeqCst) {
-        return Err("Une opération est déjà en cours.".into());
-    }
-    e.annuler.store(false, Ordering::SeqCst);
     let op = match operation.as_str() {
         "reparer" => Operation::Reparer,
         "mettreAJour" => Operation::MettreAJour,
         _ => Operation::Installer,
     };
-    let r = tauri::async_runtime::spawn_blocking(move || {
-        let c = e.charge()?;
-        let d = Demande { operation: op, options, amorce: e.amorce.clone(), annuler: e.annuler.clone() };
-        let av = executer(&e.env, c, &d, &e.journal, &mut |a| {
-            let _ = app.emit("avancement", a);
-        });
-        e.occupe.store(false, Ordering::SeqCst);
-        Ok(av)
-    })
-    .await
-    .map_err(|x| x.to_string())?;
-    r
+    tauri::async_runtime::spawn_blocking(move || e.mener(op, options)).await.map_err(|x| x.to_string())?
 }
 
 #[tauri::command]
@@ -143,6 +158,7 @@ async fn desinstaller(app: AppHandle, e: State<'_, Etat>, garder_medias: bool, g
     if e.occupe.swap(true, Ordering::SeqCst) {
         return Err("Une opération est déjà en cours.".into());
     }
+    e.rouvrir.store(false, Ordering::SeqCst); // Même s'il en reste quelque chose, on ne rouvre pas ce qui est retiré.
     tauri::async_runtime::spawn_blocking(move || {
         let av = desinstallation::desinstaller(&e.env, garder_medias, garder_navigateur, &e.journal, &mut |a| {
             let _ = app.emit("avancement", a);
@@ -155,7 +171,7 @@ async fn desinstaller(app: AppHandle, e: State<'_, Etat>, garder_medias: bool, g
 }
 
 #[tauri::command]
-fn ouvrir(e: State<'_, Etat>, quoi: String) -> Result<(), String> {
+async fn ouvrir(e: State<'_, Etat>, quoi: String) -> Result<(), String> {
     let explorer = |p: &Path| e.env.systeme.lancer(Path::new("explorer.exe"), &[p.display().to_string()]);
     match quoi.as_str() {
         "premiere" => {
@@ -164,13 +180,8 @@ fn ouvrir(e: State<'_, Etat>, quoi: String) -> Result<(), String> {
             let p = d.principale.ok_or("Premiere Pro n'a pas été trouvé.")?;
             e.env.systeme.lancer(Path::new(&p.exe), &[])
         }
-        "aethryon" => {
-            let exe = dossier_installation(&e.env).join(detection::DESKTOP_EXE);
-            if !exe.is_file() {
-                return Err("AETHRYON Desktop n'est pas installé.".into());
-            }
-            e.env.systeme.lancer(&exe, &[])
-        }
+        // Le setup se ferme ensuite, quand la fenêtre d'AETHRYON est là.
+        "aethryon" => e.ouvrir_aethryon(None),
         "journal" => {
             let j = e.journal.chemin().cloned().unwrap_or_else(|| e.env.emplacements.journaux());
             e.env.systeme.lancer(Path::new("notepad.exe"), &[j.display().to_string()])
@@ -197,11 +208,7 @@ fn fenetre(w: WebviewWindow, e: State<'_, Etat>, action: String) {
         "reduire" => {
             let _ = w.minimize();
         }
-        // Pendant une opération, la fermeture passe par l'interface (« Arrêter et tout remettre en l'état »).
-        "fermer" if !e.occupe.load(Ordering::SeqCst) => {
-            e.journal.info("Fermeture du setup");
-            w.app_handle().exit(0);
-        }
+        "fermer" => e.fermer(),
         _ => {}
     }
 }
@@ -209,6 +216,30 @@ fn fenetre(w: WebviewWindow, e: State<'_, Etat>, action: String) {
 #[tauri::command]
 fn pret(w: WebviewWindow, e: State<'_, Etat>) {
     montrer(&w, e.inner());
+    e.page.store(true, Ordering::SeqCst);
+}
+
+/// Crée la fenêtre (cachée) et la place : au même endroit que la petite fenêtre d'AETHRYON Desktop (`--position`),
+/// sinon au centre.
+fn creer_fenetre(app: &tauri::App, args: &Arguments, e: &Etat) -> Result<WebviewWindow, String> {
+    tauri::webview_version().map_err(|e| format!("WebView2 absent ({e})"))?;
+    let config = app.config().app.windows.first().ok_or("fenêtre absente de la configuration")?;
+    // Page chargée : elle annonce son premier rendu, sauf si le moteur web suspend les images d'une fenêtre cachée.
+    let etat = e.clone();
+    let chargee = move |w: WebviewWindow, page: PageLoadPayload<'_>| {
+        if page.event() == PageLoadEvent::Finished {
+            filet(&w, &etat, Duration::from_millis(300));
+        }
+    };
+    let w = WebviewWindowBuilder::from_config(app.handle(), config).and_then(|b| b.on_page_load(chargee).build()).map_err(|e| e.to_string())?;
+    let ecrans: Vec<_> = w.available_monitors().unwrap_or_default().iter().map(|m| (m.position().x, m.position().y, m.size().width, m.size().height)).collect();
+    if let Some((x, y)) = args.valeur("--position").and_then(|p| automatique::position(&p, &ecrans)) {
+        let _ = w.set_position(PhysicalPosition::new(x, y));
+    }
+    if args.a("--animations-reduites") {
+        let _ = w.eval("document.documentElement.dataset.motion='reduced'");
+    }
+    Ok(w)
 }
 
 pub fn demarrer(args: Arguments) {
@@ -224,18 +255,35 @@ pub fn demarrer(args: Arguments) {
         let j = journal.clone();
         std::panic::set_hook(Box::new(move |p| j.erreur(&format!("Arrêt inattendu : {p}"))));
     }
+    let suite = charge.as_ref().map(|c| automatique::suite(&env, &c.manifeste.version)).unwrap_or(Suite::Accueil);
     let etat = Etat {
+        rouvrir: Arc::new(AtomicBool::new(demande == "mettreAJour" || args.a("--relancer"))),
         env,
         charge: Arc::new(charge),
         amorce: args.valeur("--amorce").map(PathBuf::from),
         demande: demande.into(),
+        attendre: args.attendre(),
         journal,
-        annuler: Arc::new(AtomicBool::new(false)),
-        occupe: Arc::new(AtomicBool::new(false)),
-        manuel: Arc::new(Mutex::new(None)),
-        montree: Arc::new(AtomicBool::new(false)),
+        annuler: Arc::default(),
+        occupe: Arc::default(),
+        manuel: Arc::default(),
+        montree: Arc::default(),
+        app: Arc::default(),
+        page: Arc::default(),
+        avancement: Arc::default(),
+        depart: Arc::default(),
     };
-    let reduit = args.a("--animations-reduites");
+    // `--mettre-a-jour` ne dépend pas de l'interface : l'opération est lancée d'ici, avant elle.
+    let seul = demande == "mettreAJour" && suite != Suite::Accueil;
+    match suite {
+        Suite::Faire(operation) if seul => etat.mener_automatiquement(operation),
+        Suite::Rouvrir if seul => {
+            etat.journal.info("Version en place plus récente que ce setup : rien n'est remplacé.");
+            etat.partir(0);
+        }
+        _ => {}
+    }
+    let e = etat.clone();
     let resultat = tauri::Builder::default()
         // Instance unique (premier greffon) : un second lancement ramène la fenêtre ouverte au premier plan.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
@@ -248,23 +296,27 @@ pub fn demarrer(args: Arguments) {
         .plugin(tauri_plugin_dialog::init())
         .manage(etat.clone())
         .setup(move |app| {
-            if let Some(w) = app.get_webview_window("main") {
-                if reduit {
-                    let _ = w.eval("document.documentElement.dataset.motion='reduced'");
+            let _ = e.app.set(app.handle().clone());
+            let w = match creer_fenetre(app, &args, &e) {
+                Ok(w) => w,
+                Err(x) if seul => {
+                    e.journal.avert(&format!("Mise à jour sans fenêtre : {x}"));
+                    return Ok(());
                 }
-                // Filet de sécurité : si l'interface ne signale pas son premier rendu, la fenêtre apparaît quand même.
-                let w2 = w.clone();
-                let e2 = etat.clone();
-                std::thread::spawn(move || {
-                    std::thread::sleep(std::time::Duration::from_secs(4));
-                    if !e2.montree.load(Ordering::SeqCst) {
-                        e2.journal.avert("Interface lente à s'afficher : fenêtre montrée par le filet de sécurité");
-                        let w3 = w2.clone();
-                        let _ = w2.run_on_main_thread(move || montrer(&w3, &e2));
-                    }
-                });
-            }
+                Err(x) => {
+                    e.journal.erreur(&format!("Interface impossible à ouvrir ({x})."));
+                    std::process::exit(4);
+                }
+            };
+            filet(&w, &e, Duration::from_secs(4)); // Page jamais chargée.
             Ok(())
+        })
+        // Alt+F4 : même chemin que la croix dessinée par la page.
+        .on_window_event(|w, evenement| {
+            if let WindowEvent::CloseRequested { api, .. } = evenement {
+                api.prevent_close();
+                w.state::<Etat>().fermer();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             etat_initial,
@@ -282,8 +334,10 @@ pub fn demarrer(args: Arguments) {
         ])
         .run(tauri::generate_context!());
     if let Err(e) = resultat {
-        let env = environnement();
-        Journal::fichier(env.fs.clone(), env.emplacements.journaux()).erreur(&format!("Interface impossible à ouvrir ({e}). WebView2 est-il installé ?"));
+        etat.journal.erreur(&format!("Interface impossible à ouvrir ({e})."));
+        while seul {
+            std::thread::park(); // La mise à jour continue sans fenêtre ; elle ferme le processus elle-même.
+        }
         std::process::exit(4);
     }
 }

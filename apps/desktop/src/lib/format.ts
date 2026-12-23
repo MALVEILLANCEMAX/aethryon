@@ -71,9 +71,6 @@ export function cadence(ips: number | null | undefined): string | null {
 export function definition(l: number | null, h: number | null): string | null {
   return l && h ? `${l}${NBSP}×${NBSP}${h}` : null;
 }
-
-const JOURS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
-const MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
 const MOIS_COURTS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
 
 function heure(d: Date): string {
@@ -82,12 +79,6 @@ function heure(d: Date): string {
 
 function memeJour(a: Date, b: Date): boolean {
   return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-}
-
-/** « Samedi 18 octobre » */
-export function dateLongue(d: Date): string {
-  const j = JOURS[d.getDay()];
-  return `${j[0].toUpperCase()}${j.slice(1)} ${d.getDate()}${NBSP}${MOIS[d.getMonth()]}`;
 }
 
 /** « Aujourd'hui, 01:12 » · « Hier, 22:40 » · « 12 oct., 09:05 ». */
@@ -102,28 +93,9 @@ export function quand(iso: string, maintenant = new Date()): string {
   return `${d.getDate()}${NBSP}${MOIS_COURTS[d.getMonth()]}${annee}, ${heure(d)}`;
 }
 
-/** « aujourd'hui à 01:12 » (phrase). */
-export function quandPhrase(iso: string, maintenant = new Date()): string {
-  const q = quand(iso, maintenant);
-  if (q.startsWith("Aujourd'hui")) return `aujourd'hui à ${q.slice(13)}`;
-  if (q.startsWith("Hier")) return `hier à ${q.slice(6)}`;
-  return `le ${q.replace(", ", " à ")}`;
-}
-
 export function heureCourte(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? "" : heure(d);
-}
-
-export function estAujourdhui(iso: string, maintenant = new Date()): boolean {
-  const d = new Date(iso);
-  return !Number.isNaN(d.getTime()) && memeJour(d, maintenant);
-}
-
-/** « 18 oct. 2026 » */
-export function dateCourte(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "—" : `${d.getDate()}${NBSP}${MOIS_COURTS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
 const DOSSIERS_CONNUS: Record<string, string> = {
@@ -135,13 +107,21 @@ const DOSSIERS_CONNUS: Record<string, string> = {
   documents: "Documents",
 };
 
+const nomDossier = (p: string): string => (/^[a-z]:$/i.test(p) ? `Disque ${p[0].toUpperCase()}` : DOSSIERS_CONNUS[p.toLowerCase()] ?? p);
+
 /** « C:\Users\Élodie\Videos\AETHRYON » → « Vidéos › AETHRYON ». */
 export function dossierAmical(chemin: string): string {
   const parties = chemin.split(/[\\/]+/).filter(Boolean);
   if (parties.length === 0) return chemin;
-  const nom = (p: string) => DOSSIERS_CONNUS[p.toLowerCase()] ?? p;
-  if (parties.length === 1) return nom(parties[0]);
-  return `${nom(parties[parties.length - 2])} › ${nom(parties[parties.length - 1])}`;
+  if (parties.length === 1) return nomDossier(parties[0]);
+  return `${nomDossier(parties[parties.length - 2])} › ${nomDossier(parties[parties.length - 1])}`;
+}
+
+/** Le même en un mot, pour l'accueil : le sous-dossier « AETHRYON » n'apprend rien. « …\Downloads\AETHRYON » →
+ *  « Téléchargements », « D:\AETHRYON » → « Disque D », « D:\Montage\Rushes » → « Rushes ». */
+export function dossierCourt(chemin: string): string {
+  const parties = chemin.split(/[\\/]+/).filter(Boolean), dernier = parties[parties.length - 1] ?? chemin;
+  return nomDossier(parties.length > 1 && dernier.toLowerCase() === "aethryon" ? parties[parties.length - 2] : dernier);
 }
 
 /** Libellé d'un codec pour l'inspecteur. */
@@ -156,11 +136,4 @@ export function codec(c: string | null | undefined): string | null {
 
 export function pluriel(n: number, un: string, plusieurs: string): string {
   return `${n}${NBSP}${n > 1 ? plusieurs : un}`;
-}
-
-/** Date d'une carte : « 23 oct. » (cette année) ou « 23 oct. 2025 ». */
-export function dateCarte(iso: string, maintenant = new Date()): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return `${d.getDate()}${NBSP}${MOIS_COURTS[d.getMonth()]}${d.getFullYear() !== maintenant.getFullYear() ? ` ${d.getFullYear()}` : ""}`;
 }

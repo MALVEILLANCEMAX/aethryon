@@ -68,10 +68,22 @@ fn charge(version: &str, ext_version: &str, desktop_version: &str) -> Charge {
     charge_nav(version, ext_version, desktop_version, Some(zip_navigateur("3.6.1", &[])), "3.6.1")
 }
 
+/// Charge dont le Desktop a aussi des outils (`outils/ffmpeg.exe`…).
+fn charge_outils(version: &str, outils: &[(&str, &[u8])]) -> Charge {
+    composer(version, "2.1.0", version, Some(zip_navigateur("3.6.1", &[])), "3.6.1", outils)
+}
+
 fn charge_nav(version: &str, ext_version: &str, desktop_version: &str, nav: Option<Vec<u8>>, nav_version: &str) -> Charge {
+    composer(version, ext_version, desktop_version, nav, nav_version, &[])
+}
+
+fn composer(version: &str, ext_version: &str, desktop_version: &str, nav: Option<Vec<u8>>, nav_version: &str, outils: &[(&str, &[u8])]) -> Charge {
     let z = zxp(ext_version);
     let exe = format!("MZ AETHRYON Desktop {desktop_version}").into_bytes().repeat(40_000);
     let dll = b"MZ WebView2Loader".to_vec();
+    let sources: Vec<String> = outils.iter().map(|(n, _)| format!("desktop/{n}")).collect();
+    let mut du_desktop = vec![fc("desktop/aethryon-desktop.exe", "aethryon-desktop.exe", &exe), fc("desktop/WebView2Loader.dll", "WebView2Loader.dll", &dll)];
+    du_desktop.extend(outils.iter().zip(&sources).map(|((n, d), s)| fc(s, n, d)));
     let m = ManifesteCharge {
         schema: 1,
         produit: "AETHRYON".into(),
@@ -89,7 +101,7 @@ fn charge_nav(version: &str, ext_version: &str, desktop_version: &str, nav: Opti
         desktop: Some(ComposantDesktop {
             version: desktop_version.into(),
             exe: "aethryon-desktop.exe".into(),
-            fichiers: vec![fc("desktop/aethryon-desktop.exe", "aethryon-desktop.exe", &exe), fc("desktop/WebView2Loader.dll", "WebView2Loader.dll", &dll)],
+            fichiers: du_desktop,
         }),
         navigateur: nav.as_ref().map(|n| ComposantNavigateur { id: navigateur::ID_PRODUCTION.into(), version: nav_version.into(), fichier: fc("navigateur/aethryon-extension.zip", "aethryon-extension.zip", n) }),
         interface: vec![],
@@ -98,6 +110,7 @@ fn charge_nav(version: &str, ext_version: &str, desktop_version: &str, nav: Opti
     if let Some(n) = &nav {
         fichiers.push(("navigateur/aethryon-extension.zip", n));
     }
+    fichiers.extend(outils.iter().zip(&sources).map(|((_, d), s)| (s.as_str(), *d)));
     let octets = charge::construire(&m, &fichiers);
     Charge::ouvrir(octets).unwrap()
 }
@@ -111,7 +124,7 @@ fn banc() -> Banc {
 }
 
 fn demande(b: &Banc, op: Operation) -> Demande {
-    Demande { operation: op, options: Options::par_defaut(&b.env), amorce: Some(PathBuf::from(AMORCE)), annuler: Arc::new(AtomicBool::new(false)) }
+    Demande { operation: op, options: Options::par_defaut(&b.env), amorce: Some(PathBuf::from(AMORCE)), attendre: None, annuler: Arc::new(AtomicBool::new(false)) }
 }
 
 fn lancer(b: &Banc, c: &Charge, d: &Demande) -> (Avancement, Vec<Avancement>) {
@@ -184,9 +197,9 @@ fn installation_complete() {
     assert!(!b.registre.toutes_les_cles_hkcu().iter().any(|k| k.contains("csxs")));
     // Raccourci, préférences, médias
     assert_eq!(b.systeme.raccourcis.lock().unwrap().len(), 1);
-    assert!(b.fs.est_dossier(Path::new("C:\\Users\\Élodie\\Videos\\AETHRYON")));
+    assert!(b.fs.est_dossier(Path::new("C:\\Users\\Élodie\\Downloads\\AETHRYON")));
     let conf: serde_json::Value = serde_json::from_slice(&b.fs.lire(Path::new("C:\\Users\\Élodie\\AppData\\Roaming\\AETHRYON\\config.json")).unwrap()).unwrap();
-    assert_eq!(w(conf["dossierMedias"].as_str().unwrap()), "C:\\Users\\Élodie\\Videos\\AETHRYON");
+    assert_eq!(w(conf["dossierMedias"].as_str().unwrap()), "C:\\Users\\Élodie\\Downloads\\AETHRYON");
     assert_eq!(conf["demarrageAuto"], true);
     let r = av.resultat.unwrap();
     assert_eq!((r.version_desktop.as_deref(), r.version_extension.as_deref()), (Some("1.0.0-beta.3"), Some("1.0.0")));
@@ -222,6 +235,18 @@ fn maintenance_detectee_puis_reparation() {
     assert_eq!(b.fs.lire(&ext.join("client").join("index.html")).unwrap(), b"<p>AETHRYON 1.0.0</p>");
     assert!(!b.fs.existe(&ext.join("parasite.js")));
     assert!(hkcu(&b, CLE_RUN, VALEUR_RUN).is_some());
+    // « Installer le panneau » (Desktop) : panneau retiré, setup de la même version lancé avec --mettre-a-jour.
+    let avant = photo(&b);
+    b.fs.supprimer_arbre(&ext).unwrap();
+    let e = session::etat_initial(&b.env, &c, "mettreAJour", None, None);
+    assert_eq!((e.automatique, e.operation), (true, Some(Operation::Reparer)));
+    let (av, _) = lancer(&b, &c, &Demande { options: e.options, ..demande(&b, Operation::Reparer) });
+    assert!(av.succes, "{:?}", av.erreur);
+    assert_eq!(photo(&b), avant, "panneau reposé, rien d'autre ne change");
+    // Setup plus récent : la même demande met à jour. Écran de maintenance : la page choisit.
+    let c2 = charge("2.0.0-beta.2", "1.0.0", "1.0.0-beta.4");
+    assert_eq!(session::etat_initial(&b.env, &c2, "mettreAJour", None, None).operation, Some(Operation::MettreAJour));
+    assert_eq!(session::etat_initial(&b.env, &c, "maintenance", None, None).operation, None);
 }
 
 #[test]
@@ -351,12 +376,12 @@ fn desinstallation_en_gardant_les_medias() {
     let c = charge("2.0.0-beta.1", "1.0.0", "1.0.0-beta.3");
     assert!(lancer(&b, &c, &demande(&b, Operation::Installer)).0.succes);
     // Ce que le Desktop crée ensuite à l'usage : médias, bibliothèque, clés Native Messaging.
-    b.fs.poser("C:\\Users\\Élodie\\Videos\\AETHRYON\\clip.mp4", &[1u8; 5000]);
+    b.fs.poser("C:\\Users\\Élodie\\Downloads\\AETHRYON\\clip.mp4", &[1u8; 5000]);
     b.fs.poser("C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\bibliotheque\\index.json", b"{}");
     for k in CLES_NM {
         b.registre.ecrire(k, "", &Valeur::Chaine("x".into())).unwrap();
     }
-    assert_eq!(inventaire_medias(b.fs.as_ref(), Path::new("C:\\Users\\Élodie\\Videos\\AETHRYON")), (1, 5000));
+    assert_eq!(inventaire_medias(b.fs.as_ref(), Path::new("C:\\Users\\Élodie\\Downloads\\AETHRYON")), (1, 5000));
     let j = Journal::fichier(b.fs.clone(), b.env.emplacements.journaux());
     let av = desinstaller(&b.env, true, true, &j, &mut |_| {});
     assert!(av.succes && av.erreur.is_none(), "{:?}", av.erreur);
@@ -365,7 +390,7 @@ fn desinstallation_en_gardant_les_medias() {
     assert!(!b.fs.existe(&b.env.emplacements.raccourci()));
     assert!(!b.fs.existe(&b.env.emplacements.donnees_itinerantes()));
     assert!(!b.fs.existe(Path::new("C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\bibliotheque")));
-    assert!(b.fs.est_fichier(Path::new("C:\\Users\\Élodie\\Videos\\AETHRYON\\clip.mp4")), "médias gardés");
+    assert!(b.fs.est_fichier(Path::new("C:\\Users\\Élodie\\Downloads\\AETHRYON\\clip.mp4")), "médias gardés");
     assert!(!b.fs.fichiers_sous(b.env.emplacements.journaux()).is_empty(), "journal gardé");
     assert!(installation_existante(&b.env).is_none());
     let cles = b.registre.toutes_les_cles_hkcu();
@@ -390,6 +415,36 @@ fn desinstallation_en_supprimant_les_medias_et_extension_etrangere_intacte() {
     assert!(!b.fs.existe(Path::new("D:\\Rushes\\AETHRYON")));
     assert!(b.fs.est_fichier(Path::new("D:\\Rushes\\autre.mp4")));
     assert!(b.fs.existe(Path::new("C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\extensions\\com.autre\\CSXS\\manifest.xml")));
+}
+
+#[test]
+fn desinstallation_retire_aussi_smartcut_et_laisse_un_dossier_etranger() {
+    let b = banc();
+    let c = charge("2.0.0-beta.11", "1.0.0", "1.5.0-beta.1");
+    assert!(lancer(&b, &c, &demande(&b, Operation::Installer)).0.succes);
+    // SmartCut posé par AETHRYON Desktop 1.5.0 : panneau, moteur, cache, réglages, et une préparation laissée par une coupure.
+    let sc = b.env.emplacements.dossier_extensions_cep().join("fr.aethryon.smartcut");
+    b.fs.poser(&w(format!("{}\\CSXS\\manifest.xml", sc.display())), br#"<ExtensionManifest ExtensionBundleId="fr.aethryon.smartcut" ExtensionBundleVersion="0.2.0"/>"#);
+    b.fs.poser(&w(format!("{}\\client\\index.html", sc.display())), b"<p>SmartCut</p>");
+    b.fs.poser("C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\SmartCut-preparation-4242\\CSXS\\manifest.xml", b"x");
+    b.fs.poser("C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\SmartCut\\moteur\\python\\python.exe", b"MZ");
+    b.fs.poser("C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\SmartCut\\cache\\a.bin", b"cache");
+    b.fs.poser("C:\\Users\\Élodie\\AppData\\Roaming\\AETHRYON\\SmartCut\\reglages.json", b"{}");
+    let mut vus = vec![];
+    let av = desinstaller(&b.env, true, true, &Journal::memoire(), &mut |a| vus.push(a.clone()));
+    assert!(av.succes && av.erreur.is_none(), "{:?}", av.erreur);
+    for x in [sc.display().to_string(), "C:\\Users\\Élodie\\AppData\\Roaming\\Adobe\\CEP\\SmartCut-preparation-4242".into(), "C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\SmartCut".into(), "C:\\Users\\Élodie\\AppData\\Roaming\\AETHRYON\\SmartCut".into()] {
+        assert!(!b.fs.existe(Path::new(&w(&x))), "{x} reste");
+    }
+    let texte = format!("{:?}", vus.last().unwrap());
+    assert!(texte.contains("AETHRYON SmartCut") && texte.contains("panneau retiré"), "{texte}");
+    // Un dossier fr.aethryon.smartcut qui n'est pas SmartCut : laissé intact.
+    let b = banc();
+    assert!(lancer(&b, &c, &demande(&b, Operation::Installer)).0.succes);
+    let sc = b.env.emplacements.dossier_extensions_cep().join("fr.aethryon.smartcut");
+    b.fs.poser(&w(format!("{}\\CSXS\\manifest.xml", sc.display())), br#"<ExtensionManifest ExtensionBundleId="com.exemple.autre" ExtensionBundleVersion="1.0.0"/>"#);
+    assert!(desinstaller(&b.env, true, true, &Journal::memoire(), &mut |_| {}).succes);
+    assert!(b.fs.existe(Path::new(&w(format!("{}\\CSXS\\manifest.xml", sc.display())))));
 }
 
 #[test]
@@ -558,7 +613,7 @@ fn maintenance_garde_les_reglages_changes_dans_desktop() {
     for op in [Operation::MettreAJour, Operation::Reparer] {
         let e = session::etat_initial(&b.env, &c, "normal", None, None);
         assert_eq!((e.options.dossier_medias.as_str(), e.options.surveillance, e.options.demarrage_auto), (autre, false, false), "{op:?} : options proposées");
-        let d = Demande { operation: op, options: e.options, amorce: Some(PathBuf::from(AMORCE)), annuler: Arc::new(AtomicBool::new(false)) };
+        let d = Demande { operation: op, options: e.options, amorce: Some(PathBuf::from(AMORCE)), attendre: None, annuler: Arc::new(AtomicBool::new(false)) };
         let (av, _) = lancer(&b, &c, &d);
         assert!(av.succes, "{op:?} : {:?}", av.erreur);
         let v: serde_json::Value = serde_json::from_slice(&b.fs.lire(&conf).unwrap()).unwrap();
@@ -572,4 +627,209 @@ fn maintenance_garde_les_reglages_changes_dans_desktop() {
         assert_eq!(w["premiereExeManuel"], "E:\\Adobe\\Adobe Premiere Pro.exe", "{op:?}");
         assert_eq!(lire_inventaire(&b.env, &install_dir(&b)).unwrap().options.dossier_medias, autre, "{op:?} : inventaire");
     }
+}
+
+/// Ce que le retour arrière n'a pas pu refaire.
+fn echecs(av: &Avancement) -> Vec<&String> {
+    av.retour_arriere.iter().filter(|x| x.starts_with("ÉCHEC")).collect()
+}
+
+fn inventaire(b: &Banc) -> Vec<String> {
+    lire_inventaire(&b.env, &install_dir(b)).unwrap().fichiers.iter().map(|f| w(&f.chemin).rsplit("\\AETHRYON\\").next().unwrap().to_string()).collect()
+}
+
+#[test]
+fn outils_du_desktop_poses_remplaces_et_retires() {
+    let b = banc();
+    let v1 = charge_outils("3.0.0-beta.1", &[("outils/ffmpeg.exe", b"MZ ffmpeg 1"), ("outils/avcodec-62.dll", b"MZ avcodec 1"), ("outils/qjs.exe", b"MZ qjs")]);
+    assert!(lancer(&b, &v1, &demande(&b, Operation::Installer)).0.succes);
+    let o = install_dir(&b).join("outils");
+    assert_eq!(b.fs.lister(&o).unwrap(), ["avcodec-62.dll", "ffmpeg.exe", "qjs.exe"]);
+    assert_eq!(inventaire(&b), ["aethryon-desktop.exe", "WebView2Loader.dll", "outils\\ffmpeg.exe", "outils\\avcodec-62.dll", "outils\\qjs.exe", "AETHRYON-Setup.exe"]);
+    // Version suivante : ffmpeg remplacé, avcodec disparu, qjs identique (pas touché : toute écriture sur lui échouerait).
+    *b.fs.panne.lock().unwrap() = Some("qjs.exe".into());
+    let v2 = charge_outils("3.0.0-beta.2", &[("outils/ffmpeg.exe", b"MZ ffmpeg 2"), ("outils/qjs.exe", b"MZ qjs")]);
+    let (av, _) = lancer(&b, &v2, &demande(&b, Operation::MettreAJour));
+    assert!(av.succes, "{:?}", av.erreur);
+    *b.fs.panne.lock().unwrap() = None;
+    assert_eq!(b.fs.lister(&o).unwrap(), ["ffmpeg.exe", "qjs.exe"]);
+    assert_eq!(b.fs.lire(&o.join("ffmpeg.exe")).unwrap(), b"MZ ffmpeg 2");
+    assert!(!b.fs.lister(&install_dir(&b)).unwrap().iter().any(|n| n.starts_with(".retour")));
+    // Désinstallation : le dossier part avec le reste ; seuls les processus lancés depuis `outils\` sont fermés.
+    let av = desinstaller(&b.env, true, false, &Journal::memoire(), &mut |_| {});
+    assert!(av.succes && av.erreur.is_none(), "{:?}", av.erreur);
+    assert!(!b.fs.existe(&install_dir(&b)));
+    assert_eq!(b.systeme.fermes.lock().unwrap().iter().map(w).collect::<Vec<_>>(), [w(format!("{}\\*", o.display()))]);
+}
+
+#[test]
+fn outil_verrouille_rien_ne_reste_de_l_essai() {
+    let b = banc();
+    assert!(lancer(&b, &charge_outils("3.0.0-beta.1", &[("outils/ffmpeg.exe", b"MZ ffmpeg 1")]), &demande(&b, Operation::Installer)).0.succes);
+    let avant = photo(&b);
+    let v2 = charge_outils("3.0.0-beta.2", &[("outils/ffmpeg.exe", b"MZ ffmpeg 2")]);
+    *b.fs.verrouille.lock().unwrap() = Some("outils\\ffmpeg.exe".into());
+    let (av, _) = lancer(&b, &v2, &demande(&b, Operation::MettreAJour));
+    *b.fs.verrouille.lock().unwrap() = None;
+    assert!(!av.succes && av.erreur.as_deref().unwrap().contains("verrouillé"), "{:?}", av.erreur);
+    assert_eq!(photo(&b), avant, "ni ffmpeg.exe.nouveau, ni nouvelle version à moitié posée");
+    assert!(lancer(&b, &v2, &demande(&b, Operation::MettreAJour)).0.succes);
+}
+
+#[test]
+fn outils_disparus_puis_panne_retour_arriere_complet() {
+    let b = banc();
+    // Même nom à la racine et dans `outils\` : les sauvegardes ne se mélangent pas.
+    let v1 = charge_outils("3.0.0-beta.1", &[("libz.dll", b"racine 1"), ("outils/libz.dll", b"outils 1"), ("outils/licences/FFmpeg.txt", b"LGPL")]);
+    assert!(lancer(&b, &v1, &demande(&b, Operation::Installer)).0.succes);
+    let avant = photo(&b);
+    let v2 = charge_outils("3.0.0-beta.2", &[("libz.dll", b"racine 2"), ("outils/libz.dll", b"outils 2"), ("outils/nouveau/qjs.exe", b"MZ qjs")]);
+    *b.fs.panne.lock().unwrap() = Some("config.json".into());
+    let (av, _) = lancer(&b, &v2, &demande(&b, Operation::MettreAJour));
+    assert!(!av.succes && echecs(&av).is_empty(), "{:?}", echecs(&av));
+    *b.fs.panne.lock().unwrap() = None;
+    assert_eq!(photo(&b), avant, "outils de la 3.0.0-beta.1 remis en place");
+    assert!(!b.fs.existe(&install_dir(&b).join("outils").join("nouveau")));
+    // Sans panne : la version sans outils retire aussi leurs dossiers, vides.
+    let (av, _) = lancer(&b, &charge_outils("3.0.0-beta.2", &[]), &demande(&b, Operation::MettreAJour));
+    assert!(av.succes, "{:?}", av.erreur);
+    let reste: Vec<String> = b.fs.lister(&install_dir(&b)).unwrap();
+    assert!(!reste.contains(&"libz.dll".to_string()) && !b.fs.est_fichier(&install_dir(&b).join("outils").join("libz.dll")), "{reste:?}");
+    assert!(!b.fs.existe(&install_dir(&b).join("outils")), "{reste:?}");
+}
+
+#[test]
+fn inventaire_modifie_jamais_suivi_hors_du_dossier() {
+    let b = banc();
+    assert!(lancer(&b, &charge_outils("3.0.0-beta.1", &[]), &demande(&b, Operation::Installer)).0.succes);
+    let p = install_dir(&b).join(NOM_INVENTAIRE);
+    let mut inv = lire_inventaire(&b.env, &install_dir(&b)).unwrap();
+    let hors = ["C:\\Users\\Élodie\\Documents\\these.docx".to_string(), w(format!("{}\\..\\Autre\\x.exe", install_dir(&b).display())), w(format!("{}\\notes.txt", install_dir(&b).display()))];
+    for h in &hors {
+        b.fs.poser(h, b"a moi");
+        inv.fichiers.push(FichierInstalle { chemin: h.clone(), sha256: String::new(), taille: 5 });
+    }
+    b.fs.poser(&p, &serde_json::to_vec(&inv).unwrap());
+    assert!(lancer(&b, &charge_outils("3.0.0-beta.2", &[]), &demande(&b, Operation::MettreAJour)).0.succes);
+    assert!(b.fs.est_fichier(Path::new(&hors[0])) && b.fs.est_fichier(Path::new(&hors[1])), "hors du dossier d'installation : jamais touchés");
+    assert!(!b.fs.existe(Path::new(&hors[2])), "dans le dossier et déclaré par l'ancienne version : retiré");
+}
+
+/// config.json tenu par un autre programme (antivirus) pendant la mise à jour : jamais pris pour absent, les réglages de
+/// l'utilisateur ne sont pas perdus.
+#[test]
+fn reglages_tenus_par_un_autre_programme_jamais_perdus() {
+    let b = banc();
+    assert!(lancer(&b, &charge("2.0.0", "1.0.0", "1.5.0"), &demande(&b, Operation::Installer)).0.succes);
+    let conf = b.env.emplacements.donnees_itinerantes().join("config.json");
+    let mut v: serde_json::Value = serde_json::from_slice(&b.fs.lire(&conf).unwrap()).unwrap();
+    v["theme"] = "sombre".into();
+    b.fs.poser(&conf, &serde_json::to_vec(&v).unwrap());
+    let (avant, contenu) = (photo(&b), b.fs.lire(&conf).unwrap());
+    let v3 = charge("3.0.0", "1.0.0", "3.0.0");
+    // Tenu jusqu'au bout : la mise à jour s'arrête, tout est comme avant.
+    *b.fs.verrouille.lock().unwrap() = Some("config.json".into());
+    let (av, _) = lancer(&b, &v3, &demande(&b, Operation::MettreAJour));
+    *b.fs.verrouille.lock().unwrap() = None;
+    assert!(!av.succes && av.erreur.as_deref().unwrap().starts_with("Lecture de "), "{:?}", av.erreur);
+    assert!(echecs(&av).is_empty(), "{:?}", echecs(&av));
+    assert_eq!((photo(&b), b.fs.lire(&conf).unwrap()), (avant, contenu));
+    // Tenu un instant : relu, puis complété.
+    *b.fs.verrouille.lock().unwrap() = Some("config.json".into());
+    let fs = b.fs.clone();
+    let libere = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        *fs.verrouille.lock().unwrap() = None;
+    });
+    let (av, _) = lancer(&b, &v3, &demande(&b, Operation::MettreAJour));
+    libere.join().unwrap();
+    assert!(av.succes, "{:?}", av.erreur);
+    assert_eq!(serde_json::from_slice::<serde_json::Value>(&b.fs.lire(&conf).unwrap()).unwrap()["theme"], "sombre");
+}
+
+/// Le nouvel exe tourne déjà (Chrome a relancé l'hôte Native Messaging) quand la mise à jour échoue : il ne se supprime
+/// pas, mais l'ancienne version revient quand même à sa place.
+#[test]
+fn retour_arriere_malgre_un_exe_utilise() {
+    let b = banc();
+    assert!(lancer(&b, &charge("2.0.0", "1.0.0", "1.5.0"), &demande(&b, Operation::Installer)).0.succes);
+    let exe = install_dir(&b).join("aethryon-desktop.exe");
+    *b.fs.panne.lock().unwrap() = Some("config.json".into());
+    *b.fs.utilise.lock().unwrap() = Some("aethryon-desktop.exe".into());
+    let (av, _) = lancer(&b, &charge("3.0.0", "1.0.0", "3.0.0"), &demande(&b, Operation::MettreAJour));
+    assert!(!av.succes && echecs(&av).is_empty(), "{:?}", echecs(&av));
+    assert!(String::from_utf8_lossy(&b.fs.lire(&exe).unwrap()[..40]).contains("1.5.0"));
+    let ecartes = || b.fs.lister(&install_dir(&b)).unwrap().into_iter().filter(|n| n.starts_with(".retour")).count();
+    assert_eq!(ecartes(), 1, "nouvel exe écarté, effacé plus tard");
+    *b.fs.panne.lock().unwrap() = None;
+    *b.fs.utilise.lock().unwrap() = None;
+    assert!(lancer(&b, &charge("3.0.0", "1.0.0", "3.0.0"), &demande(&b, Operation::MettreAJour)).0.succes);
+    assert_eq!(ecartes(), 0);
+}
+
+/// Une sauvegarde qui n'a pas pu être remise en place n'est jamais effacée : c'est la seule copie de l'application.
+#[test]
+fn sauvegarde_non_remise_en_place_gardee() {
+    let b = banc();
+    assert!(lancer(&b, &charge("2.0.0", "1.0.0", "1.5.0"), &demande(&b, Operation::Installer)).0.succes);
+    let d = install_dir(&b);
+    let (c, dem) = (charge("3.0.0", "1.0.0", "3.0.0"), demande(&b, Operation::MettreAJour));
+    let av = executer(&b.env, &c, &dem, &Journal::memoire(), &mut |a| {
+        if a.courante == 2 {
+            // À partir de l'enregistrement, plus rien ne peut toucher à l'exe : la remise en place échoue.
+            *b.fs.panne.lock().unwrap() = Some("aethryon-desktop.exe".into());
+            *b.registre.panne.lock().unwrap() = Some("EstimatedSize".into());
+        }
+    });
+    assert!(!av.succes && av.retour_arriere.iter().any(|x| x.starts_with("ÉCHEC")));
+    let sauvegarde = b.fs.lister(&d).unwrap().into_iter().find(|n| n.starts_with(".retour")).expect("dossier de sauvegarde");
+    assert!(String::from_utf8_lossy(&b.fs.lire(&d.join(sauvegarde).join("aethryon-desktop.exe")).unwrap()[..40]).contains("1.5.0"));
+}
+
+#[test]
+fn desktop_attendu_avant_la_copie() {
+    let b = banc();
+    assert!(lancer(&b, &charge("2.0.0", "1.0.0", "1.5.0"), &demande(&b, Operation::Installer)).0.succes);
+    let ouvert = || { b.systeme.processus.lock().unwrap().insert("aethryon-desktop.exe".into()); };
+    // Il se ferme tout seul (quatrième regard) : le setup attend, et n'a personne à fermer.
+    ouvert();
+    *b.systeme.se_ferme_apres.lock().unwrap() = 3;
+    let mut dem = demande(&b, Operation::MettreAJour);
+    dem.attendre = Some(4242);
+    let (av, vus) = lancer(&b, &charge("3.0.0", "1.0.0", "3.0.0"), &dem);
+    assert!(av.succes, "{:?}", av.erreur);
+    assert_eq!(b.systeme.attendus.lock().unwrap().as_slice(), [4242; 4]);
+    assert!(b.systeme.fermes.lock().unwrap().is_empty());
+    assert!(vus.iter().any(|a| a.courante == 0 && a.etapes[0].sous.last().is_some_and(|s| s.libelle.contains("AETHRYON Desktop"))));
+    // Annulé pendant l'attente : rien n'est touché.
+    let avant = photo(&b);
+    ouvert();
+    *b.systeme.se_ferme_apres.lock().unwrap() = usize::MAX;
+    dem.annuler.store(true, Ordering::SeqCst);
+    let (av, _) = lancer(&b, &charge("3.0.1", "1.0.0", "3.0.1"), &dem);
+    assert!(av.annule && !av.succes);
+    assert_eq!(photo(&b), avant);
+}
+
+/// Dossier des médias devenu inutilisable (disque débranché, Vidéos protégé par Microsoft Defender) : l'application se
+/// met quand même à jour et le choix reste ; une installation neuve, elle, est refusée.
+#[test]
+fn dossier_des_medias_indisponible() {
+    let b = banc();
+    *b.fs.panne.lock().unwrap() = Some("Downloads\\AETHRYON".into());
+    let (av, _) = lancer(&b, &charge("2.0.0", "1.0.0", "1.5.0"), &demande(&b, Operation::Installer));
+    assert!(!av.succes && av.erreur.unwrap().contains("Downloads"));
+    *b.fs.panne.lock().unwrap() = None;
+    let mut dem = demande(&b, Operation::Installer);
+    dem.options.dossier_medias = "C:\\Users\\Élodie\\Videos\\AETHRYON".into();
+    assert!(lancer(&b, &charge("2.0.0", "1.0.0", "1.5.0"), &dem).0.succes);
+    *b.fs.panne.lock().unwrap() = Some("Videos\\AETHRYON".into());
+    let c = charge("3.0.0", "1.0.0", "3.0.0");
+    let mut dem = demande(&b, Operation::MettreAJour);
+    dem.options = session::etat_initial(&b.env, &c, "mettreAJour", None, None).options;
+    assert_eq!(w(&dem.options.dossier_medias), "C:\\Users\\Élodie\\Videos\\AETHRYON", "choix de l'utilisateur gardé");
+    let (av, _) = lancer(&b, &c, &dem);
+    assert!(av.succes, "{:?}", av.erreur);
+    assert!(av.resultat.unwrap().avertissements.iter().any(|a| a.contains("Dossier des médias indisponible")));
+    assert_eq!(config_desktop::dossier_medias_actuel(&b.env).as_deref().map(w).as_deref(), Some("C:\\Users\\Élodie\\Videos\\AETHRYON"));
 }

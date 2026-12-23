@@ -1,6 +1,6 @@
 //! Intégration avec le système. Le trait [`Plateforme`] isole tout ce qui touche à Windows (registre HKCU,
 //! Explorateur, processus, informations de version d'un exe, Known Folders). La logique qui s'en sert (Native
-//! Messaging, démarrage automatique, UPIA, détection de Premiere) est écrite ici, de façon portable, et testée sous
+//! Messaging, démarrage automatique, détection de Premiere) est écrite ici, de façon portable, et testée sous
 //! Linux avec une plateforme factice qui enregistre chaque opération.
 //!
 //! - `windows.rs` : implémentation réelle (`cfg(windows)`) — **NON TESTÉE SOUS WINDOWS** à ce stade ;
@@ -8,7 +8,6 @@
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 #[cfg(windows)]
 mod windows;
@@ -31,8 +30,6 @@ pub fn systeme() -> Box<dyn Plateforme> {
 
 // ---- Faits fixes (audit §4) ----------------------------------------------------------------------------------------
 
-/// Chemin d'UPIA relatif à `%CommonProgramFiles%` (doc Adobe, « Install plugins »).
-pub const UPIA_REL: &str = "Adobe\\Adobe Desktop Common\\RemoteComponents\\UPI\\UnifiedPluginInstallerAgent\\UnifiedPluginInstallerAgent.exe";
 /// Nom de l'exécutable de Premiere Pro.
 pub const PREMIERE_EXE: &str = "Adobe Premiere Pro.exe";
 /// Clés Native Messaging par utilisateur (HKCU) : Chrome, Edge, Brave.
@@ -44,8 +41,6 @@ pub const NAVIGATEURS_NM: [(&str, &str); 3] = [
 /// Démarrage automatique (HKCU) et nom de la valeur.
 pub const CLE_RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 pub const VALEUR_RUN: &str = "AETHRYON Desktop";
-/// Entrée « Applications installées » écrite par l'installateur NSIS.
-pub const CLE_DESINSTALLATION: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\AETHRYON-Desktop";
 
 // ---- Types -----------------------------------------------------------------------------------------------------------
 
@@ -76,14 +71,6 @@ pub struct DetectionPremiere {
     pub en_cours: Option<bool>,
 }
 
-#[derive(Serialize, Clone, Debug, PartialEq, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct CreativeCloud {
-    /// `UnifiedPluginInstallerAgent.exe` : sa présence vaut « Creative Cloud Desktop présent » (audit §4.1).
-    pub upia: Option<String>,
-    pub application: Option<String>,
-}
-
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct SortieProcessus {
     pub code: Option<i32>,
@@ -101,28 +88,39 @@ pub trait Plateforme: Send + Sync {
     fn existe(&self, chemin: &Path) -> bool {
         chemin.exists()
     }
-    /// `UnifiedPluginInstallerAgent.exe` et `Creative Cloud.exe`.
-    fn creative_cloud(&self) -> CreativeCloud;
     /// Un processus portant ce nom d'exe tourne-t-il ? `None` si on ne sait pas le dire.
     fn processus_present(&self, nom_exe: &str) -> Option<bool>;
-    /// Lance un programme sans fenêtre de console et attend sa fin (délai maximal).
-    fn executer(&self, exe: &Path, args: &[String], delai: Duration) -> Result<SortieProcessus, String>;
-    /// Ouvre un fichier avec l'application associée (`.ccx` → Creative Cloud ; média → lecteur par défaut).
+    /// Ouvre un fichier avec l'application associée (média → lecteur par défaut).
     fn ouvrir(&self, chemin: &Path) -> Result<(), String>;
     /// Explorateur positionné sur le fichier.
     fn afficher_dans_explorateur(&self, chemin: &Path) -> Result<(), String>;
-    /// Lance un programme détaché (Premiere Pro, désinstalleur).
+    /// Lance un programme détaché (Premiere Pro, AETHRYON Setup).
     fn lancer(&self, exe: &Path, args: &[String]) -> Result<(), String>;
     // Registre HKCU (chaînes seulement).
     fn reg_lire(&self, cle: &str, valeur: Option<&str>) -> Option<String>;
     fn reg_ecrire(&self, cle: &str, valeur: Option<&str>, donnee: &str) -> Result<(), String>;
     fn reg_supprimer_valeur(&self, cle: &str, valeur: &str) -> Result<(), String>;
-    fn reg_supprimer_cle(&self, cle: &str) -> Result<(), String>;
     fn espace_libre(&self, chemin: &Path) -> Option<u64>;
     /// Dossier Téléchargements de l'utilisateur (Known Folder, même s'il a été déplacé).
     fn dossier_telechargements(&self) -> Option<PathBuf>;
-    /// Termine les autres processus du même exécutable (désinstallation). Renvoie leur nombre.
-    fn terminer_autres_instances(&self) -> usize;
+    /// Dossiers Vidéos et Bureau de l'utilisateur (Known Folder) : proposés pour ranger les fichiers.
+    fn dossier_videos(&self) -> Option<PathBuf>;
+    fn dossier_bureau(&self) -> Option<PathBuf>;
+    /// Texte du presse-papiers (vide s'il contient autre chose). Lu seulement quand l'utilisateur clique sur « Coller ».
+    fn presse_papiers(&self) -> Result<String, String>;
+    /// Dossiers de secours, dans l'ordre, quand le dossier des médias choisi est inutilisable (`crate::dossier`) :
+    /// Téléchargements (celui de Windows, puis celui du profil s'il a été déplacé), puis le profil lui-même.
+    fn dossiers_secours(&self) -> Vec<PathBuf> {
+        let profil = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+        let mut l: Vec<PathBuf> = Vec::new();
+        for d in [self.dossier_telechargements(), profil.as_ref().map(|p| p.join("Downloads")), profil].into_iter().flatten() {
+            let d = d.join("AETHRYON");
+            if d.is_absolute() && !l.contains(&d) {
+                l.push(d);
+            }
+        }
+        l
+    }
 }
 
 // ---- Versions --------------------------------------------------------------------------------------------------------
@@ -180,22 +178,9 @@ pub fn detecter_premiere(p: &dyn Plateforme, exe_manuel: Option<&Path>) -> Detec
     d
 }
 
-// ---- UPIA ------------------------------------------------------------------------------------------------------------
+// ---- Programmes lancés ---------------------------------------------------------------------------------------------
 
-/// Arguments exacts (audit §4.2) : `/install <chemin du .ccx>`.
-pub fn args_upia_installer(ccx: &Path) -> Vec<String> {
-    vec!["/install".into(), ccx.to_string_lossy().into_owned()]
-}
-/// `/list all`.
-pub fn args_upia_lister() -> Vec<String> {
-    vec!["/list".into(), "all".into()]
-}
-/// `/remove <nom ou chemin>` (la doc écrit un chemin, son exemple passe un nom : on essaie le nom, l'id, puis le chemin).
-pub fn args_upia_retirer(cible: &str) -> Vec<String> {
-    vec!["/remove".into(), cible.into()]
-}
-
-/// Sortie d'UPIA décodée : UTF-16 petit-boutiste si elle en a l'air, sinon UTF-8 (avec remplacement).
+/// Sortie d'un programme décodée : UTF-16 petit-boutiste si elle en a l'air, sinon UTF-8 (avec remplacement).
 pub fn decoder_sortie(octets: &[u8]) -> String {
     let zeros = octets.iter().skip(1).step_by(2).filter(|&&b| b == 0).count();
     if octets.len() >= 4 && zeros * 2 >= octets.len() / 2 {
@@ -207,103 +192,6 @@ pub fn decoder_sortie(octets: &[u8]) -> String {
     } else {
         String::from_utf8_lossy(crate::atomique::sans_bom(octets)).into_owned()
     }
-}
-
-/// La sortie de `/list all` mentionne-t-elle le panneau ? (format exact de la sortie : non documenté, on cherche l'id
-/// `fr.aethryon.premiere`, sinon une ligne qui contient le nom « AETHRYON » comme mot entier).
-pub fn liste_contient_panneau(sortie: &str) -> bool {
-    let s = sortie.to_lowercase();
-    if s.contains(crate::ID_PANNEAU) {
-        return true;
-    }
-    s.lines().any(|l| {
-        l.split(|c: char| !c.is_alphanumeric()).any(|mot| mot == "aethryon")
-            && !l.contains("not installed")
-            && !l.contains("non install")
-    })
-}
-
-/// Version que `/list all` affiche pour le panneau (premier nombre `a.b.c` de la ligne qui le mentionne), si la sortie
-/// en donne une. Sert à repérer une ancienne version encore listée après une mise à jour (0.9.1 au lieu de 0.9.2).
-pub fn version_listee(sortie: &str) -> Option<String> {
-    let ligne = sortie.lines().find(|l| {
-        let b = l.to_lowercase();
-        b.contains(crate::ID_PANNEAU) || b.split(|c: char| !c.is_alphanumeric()).any(|mot| mot == "aethryon")
-    })?;
-    ligne
-        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
-        .map(|t| t.trim_matches('.'))
-        .find(|t| t.split('.').count() == 3 && t.split('.').all(|n| !n.is_empty() && n.len() <= 4))
-        .map(String::from)
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ResultatUpia {
-    pub ok: bool,
-    pub code: Option<i32>,
-    pub message: String,
-    pub sortie: String,
-}
-
-fn upia(cc: &CreativeCloud) -> Result<PathBuf, String> {
-    cc.upia.as_ref().map(PathBuf::from).ok_or_else(|| {
-        "L'outil d'installation d'Adobe (UnifiedPluginInstallerAgent) est introuvable : Creative Cloud Desktop n'est pas installé.".into()
-    })
-}
-
-pub fn upia_installer(p: &dyn Plateforme, cc: &CreativeCloud, ccx: &Path) -> ResultatUpia {
-    let exe = match upia(cc) {
-        Ok(e) => e,
-        Err(m) => return ResultatUpia { ok: false, code: None, message: m, sortie: String::new() },
-    };
-    match p.executer(&exe, &args_upia_installer(ccx), Duration::from_secs(180)) {
-        Ok(s) => ResultatUpia {
-            ok: s.code == Some(0),
-            code: s.code,
-            message: if s.code == Some(0) {
-                "Creative Cloud a installé le panneau.".into()
-            } else {
-                format!("L'outil d'Adobe a répondu {} : installation non confirmée.", s.code.map(|c| c.to_string()).unwrap_or_else(|| "sans code (délai dépassé)".into()))
-            },
-            sortie: s.sortie,
-        },
-        Err(e) => ResultatUpia { ok: false, code: None, message: e, sortie: String::new() },
-    }
-}
-
-pub fn upia_lister(p: &dyn Plateforme, cc: &CreativeCloud) -> Result<(bool, String), String> {
-    let exe = upia(cc)?;
-    let s = p.executer(&exe, &args_upia_lister(), Duration::from_secs(60))?;
-    if s.code != Some(0) && s.sortie.trim().is_empty() {
-        return Err(format!("L'outil d'Adobe n'a pas pu lister les plug-ins (code {}).", s.code.map(|c| c.to_string()).unwrap_or_else(|| "inconnu".into())));
-    }
-    Ok((liste_contient_panneau(&s.sortie), s.sortie))
-}
-
-/// Retire le panneau : par nom, puis par identifiant, puis par chemin du `.ccx` (s'il est fourni).
-pub fn upia_retirer(p: &dyn Plateforme, cc: &CreativeCloud, ccx: Option<&Path>) -> ResultatUpia {
-    let exe = match upia(cc) {
-        Ok(e) => e,
-        Err(m) => return ResultatUpia { ok: false, code: None, message: m, sortie: String::new() },
-    };
-    let mut cibles = vec![crate::NOM_PANNEAU.to_string(), crate::ID_PANNEAU.to_string()];
-    if let Some(c) = ccx.filter(|c| p.existe(c)) {
-        cibles.push(c.to_string_lossy().into_owned());
-    }
-    let mut derniere = ResultatUpia { ok: false, code: None, message: String::new(), sortie: String::new() };
-    for c in cibles {
-        match p.executer(&exe, &args_upia_retirer(&c), Duration::from_secs(120)) {
-            Ok(s) if s.code == Some(0) => return ResultatUpia { ok: true, code: s.code, message: "Panneau retiré par Creative Cloud.".into(), sortie: s.sortie },
-            Ok(s) => derniere = ResultatUpia { ok: false, code: s.code, message: format!("L'outil d'Adobe a répondu {:?}.", s.code), sortie: s.sortie },
-            Err(e) => derniere = ResultatUpia { ok: false, code: None, message: e, sortie: String::new() },
-        }
-    }
-    derniere.message = format!(
-        "{} Retirez le panneau à la main : Creative Cloud Desktop › Plug-ins › Gérer les plug-ins › AETHRYON › Désinstaller.",
-        derniere.message
-    );
-    derniere
 }
 
 // ---- Native Messaging ----------------------------------------------------------------------------------------------
@@ -370,17 +258,6 @@ pub fn etat_nm(p: &dyn Plateforme, manifeste: &Path) -> Vec<EtatNavigateur> {
         .collect()
 }
 
-pub fn retirer_nm(p: &dyn Plateforme, manifeste: &Path) -> Vec<String> {
-    let mut erreurs = Vec::new();
-    for (n, base) in NAVIGATEURS_NM {
-        if let Err(e) = p.reg_supprimer_cle(&cle_nm(base)) {
-            erreurs.push(format!("{n} : {e}"));
-        }
-    }
-    let _ = std::fs::remove_file(manifeste);
-    erreurs
-}
-
 // ---- Démarrage automatique -------------------------------------------------------------------------------------------
 
 /// Donnée de la valeur `Run` : exe entre guillemets, puis `--arriere-plan`.
@@ -442,35 +319,6 @@ mod tests {
     }
 
     #[test]
-    fn upia_commandes_exactes() {
-        let f = Factice::default();
-        f.upia_present();
-        let cc = f.creative_cloud();
-        f.repondre_upia("/install", 0, "");
-        let r = upia_installer(&f, &cc, Path::new("C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\premiere\\aethryon-premiere.ccx"));
-        assert!(r.ok);
-        let appels = f.appels();
-        assert_eq!(appels[0], format!("EXEC {} /install C:\\Users\\Élodie\\AppData\\Local\\AETHRYON\\premiere\\aethryon-premiere.ccx", cc.upia.clone().unwrap()));
-        f.repondre_upia("/list", 0, "Plugin Name   Version   Status\nAETHRYON   0.9.2   Enabled\n");
-        let (liste, sortie) = upia_lister(&f, &cc).unwrap();
-        assert!(liste);
-        assert_eq!(version_listee(&sortie).as_deref(), Some("0.9.2"));
-        assert_eq!(version_listee("fr.aethryon.premiere (v0.9.1) enabled").as_deref(), Some("0.9.1"));
-        assert_eq!(version_listee("AETHRYON enabled"), None, "sortie sans version : rien n'est supposé");
-        assert_eq!(version_listee("Autre 1.2.3\nAETHRYON"), None);
-        f.repondre_upia("/list", 0, "Plugin Name   Version\nAutre   1.0\n");
-        assert!(!upia_lister(&f, &cc).unwrap().0);
-        f.repondre_upia("/remove", 1, "not found");
-        let r = upia_retirer(&f, &cc, None);
-        assert!(!r.ok && r.message.contains("Gérer les plug-ins"));
-        let appels = f.appels();
-        assert!(appels.iter().any(|a| a.ends_with("/remove AETHRYON")));
-        assert!(appels.iter().any(|a| a.ends_with("/remove fr.aethryon.premiere")));
-        let sans = Factice::default();
-        assert!(!upia_installer(&sans, &sans.creative_cloud(), Path::new("x.ccx")).ok);
-    }
-
-    #[test]
     fn sortie_utf16() {
         let s = "AETHRYON 1.0 installé";
         let mut o = vec![0xFF, 0xFE];
@@ -479,8 +327,6 @@ mod tests {
         }
         assert_eq!(decoder_sortie(&o), s);
         assert_eq!(decoder_sortie(s.as_bytes()), s);
-        assert!(liste_contient_panneau("x fr.aethryon.premiere y"));
-        assert!(!liste_contient_panneau("AETHRYONX tools"));
     }
 
     #[test]
@@ -500,9 +346,8 @@ mod tests {
         assert!(f.reg_lire("Software\\Microsoft\\Edge\\NativeMessagingHosts\\fr.aethryon.desktop", None).is_some());
         assert!(f.reg_lire("Software\\BraveSoftware\\Brave-Browser\\NativeMessagingHosts\\fr.aethryon.desktop", None).is_some());
         assert!(etat_nm(&f, &manifeste).iter().all(|e| e.enregistre));
-        assert!(retirer_nm(&f, &manifeste).is_empty());
-        assert!(etat_nm(&f, &manifeste).iter().all(|e| !e.enregistre));
-        assert!(!manifeste.exists());
+        std::fs::remove_file(&manifeste).unwrap();
+        assert!(etat_nm(&f, &manifeste).iter().all(|e| !e.enregistre), "manifeste absent : la clé ne suffit pas");
     }
 
     #[test]

@@ -2,19 +2,20 @@
 //! progression mesurée (octets écrits, fichiers vérifiés) et un retour arrière complet en cas d'échec ou d'annulation.
 //!
 //! 1. Vérification : SHA-256 de la charge, intégrité de l'extension signée, espace disque, dossier des médias
-//!    inscriptible (fichier témoin), Premiere et AETHRYON Desktop ouverts ou non.
-//! 2. Installation : copie d'AETHRYON Desktop, extraction de l'extension signée (préparation puis bascule),
-//!    extension navigateur dans son dossier géré (préparation puis bascule, version précédente gardée), copie de
-//!    maintenance du setup.
+//!    inscriptible (fichier témoin), Premiere ouvert ou non, fin d'AETHRYON Desktop s'il est en train de se fermer.
+//! 2. Installation : copie d'AETHRYON Desktop et de ses outils (`outils\`), extraction de l'extension signée
+//!    (préparation puis bascule), extension navigateur dans son dossier géré (préparation puis bascule, version
+//!    précédente gardée), copie de maintenance du setup.
 //! 3. Enregistrement : entrée « Applications installées » (HKCU), raccourci du menu Démarrer, démarrage avec Windows.
 //! 4. Configuration : config.json (contrat), desktop.json, inventaire installation.json.
 //! 5. Validation : tout est relu (fichiers, empreintes, Manifest signé, registre, préférences) ; PlayerDebugMode
 //!    inchangé. Puis nettoyage des sauvegardes et retrait de l'ancienne bêta NSIS.
 //!
 //! Les fichiers remplacés sont d'abord RENOMMÉS (Windows permet de renommer un exe en cours d'exécution), jamais
-//! supprimés avant la validation : le retour arrière les remet en place.
+//! supprimés avant la validation : le retour arrière les remet en place. Ceux de la version précédente qui n'existent
+//! plus dans la nouvelle suivent le même chemin.
 
-use crate::charge::{sha256_hex, Charge, FichierCharge};
+use crate::charge::{self, sha256_hex, Charge, FichierCharge};
 use crate::config_desktop;
 use crate::detection::{player_debug_mode, DESKTOP_EXE, PREMIERE_EXE};
 use crate::journal::{self, Journal};
@@ -23,11 +24,16 @@ use crate::plateforme::*;
 use crate::zxp::{self, PaquetZxp};
 use crate::*;
 use serde::Serialize;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
+
+/// Attente de la fin d'AETHRYON Desktop, qui a lancé le setup et se ferme ; ensuite, il est fermé.
+const ATTENTE_DESKTOP: Duration = Duration::from_secs(30);
+/// Sauvegardes d'une opération dans le dossier d'installation (et fichiers écartés parce qu'ils étaient utilisés).
+const SAUVEGARDES: &str = ".retour-arriere-";
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -124,6 +130,8 @@ pub struct Demande {
     pub options: Options,
     /// AETHRYON-Setup.exe d'origine : sa copie est gardée dans le dossier d'installation (Modifier, Désinstaller).
     pub amorce: Option<PathBuf>,
+    /// Processus d'AETHRYON Desktop qui se ferme (`--attendre`) : attendu avant de toucher à ses fichiers.
+    pub attendre: Option<u32>,
     pub annuler: Arc<AtomicBool>,
 }
 
@@ -249,25 +257,38 @@ pub(crate) enum Inverse {
     SupprimerDossierSiVide(PathBuf),
 }
 
+/// Retire un fichier ou un dossier. Un exe encore utilisé ne se supprime pas : il est renommé à côté, sa place est
+/// libre, et l'opération suivante l'effacera.
+fn degager(env: &Environnement, p: &Path) -> Result<(), String> {
+    if !env.fs.existe(p) {
+        return Ok(());
+    }
+    let Err(e) = env.fs.supprimer_arbre(p) else { return Ok(()) };
+    let nom = p.file_name().unwrap_or_default().to_string_lossy().into_owned();
+    if env.fs.est_fichier(p) && env.fs.renommer(p, &p.with_file_name(format!("{SAUVEGARDES}{}-{nom}", std::process::id()))).is_ok() {
+        return Ok(());
+    }
+    Err(e.to_string())
+}
+
 pub(crate) fn derouler(env: &Environnement, pile: &mut Vec<Inverse>, journal: &Journal) -> Vec<String> {
     let mut faits = Vec::new();
+    let mut non_remises: Vec<PathBuf> = vec![];
     while let Some(op) = pile.pop() {
         let (desc, r): (String, Result<(), String>) = match &op {
-            Inverse::SupprimerFichier(p) => (format!("retiré {}", p.display()), if env.fs.existe(p) { env.fs.supprimer_fichier(p).map_err(|e| e.to_string()) } else { Ok(()) }),
+            // Une sauvegarde qui n'a pas pu être remise en place est gardée : c'est la seule copie de l'ancienne version.
+            Inverse::SupprimerArbre(p) if non_remises.iter().any(|s| s.starts_with(p)) => (format!("gardé {}", p.display()), Ok(())),
+            Inverse::SupprimerFichier(p) => (format!("retiré {}", p.display()), degager(env, p)),
             Inverse::SupprimerArbre(p) => (format!("retiré {}", p.display()), env.fs.supprimer_arbre(p).map_err(|e| e.to_string())),
             Inverse::Restaurer { sauvegarde, cible } => (
                 format!("remis en place {}", cible.display()),
-                (|| {
-                    if env.fs.existe(cible) {
-                        env.fs.supprimer_arbre(cible).map_err(|e| e.to_string())?;
-                    }
-                    env.fs.renommer(sauvegarde, cible).map_err(|e| e.to_string())
-                })(),
+                degager(env, cible).and_then(|()| env.fs.renommer(sauvegarde, cible).map_err(|e| e.to_string())),
             ),
             Inverse::RestaurerContenu { chemin, avant } => (
                 format!("rétabli {}", chemin.display()),
                 match avant {
-                    Some(d) => env.fs.ecrire_tout(chemin, d).map_err(|e| e.to_string()),
+                    Some(d) if env.fs.lire(chemin).is_ok_and(|x| x == *d) => Ok(()), // Jamais remplacé.
+                    Some(d) => ecrire_par_copie(env, chemin, d).map_err(|e| e.to_string()),
                     None => {
                         if env.fs.existe(chemin) {
                             env.fs.supprimer_fichier(chemin).map_err(|e| e.to_string())
@@ -310,6 +331,9 @@ pub(crate) fn derouler(env: &Environnement, pile: &mut Vec<Inverse>, journal: &J
                 faits.push(desc);
             }
             Err(e) => {
+                if let Inverse::Restaurer { sauvegarde, .. } = op {
+                    non_remises.push(sauvegarde);
+                }
                 journal.erreur(&format!("Retour arrière impossible : {desc} ({e})"));
                 faits.push(format!("ÉCHEC : {desc} ({e})"));
             }
@@ -356,36 +380,87 @@ fn controle(annuler: &AtomicBool) -> Result<(), String> {
     }
 }
 
-/// Écrit `cible` via `cible.nouveau`, puis bascule ; l'ancien fichier est renommé dans `sauvegardes`.
-fn poser_fichier(env: &Environnement, cible: &Path, d: &[u8], sauvegardes: &Path, pile: &mut Vec<Inverse>, avance: &mut dyn FnMut(u64)) -> Result<(), String> {
-    let nom = cible.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let nouveau = cible.with_file_name(format!("{nom}.nouveau"));
+/// Crée un dossier et ses parents manquants ; ceux qui ont été créés sont retirés au retour arrière s'ils sont restés
+/// vides.
+fn creer_dossiers(env: &Environnement, d: &Path, pile: &mut Vec<Inverse>) -> std::io::Result<()> {
+    let mut crees = vec![];
+    let mut c = d.to_path_buf();
+    while !env.fs.existe(&c) {
+        crees.push(c.clone());
+        match parent_de(&c) {
+            Some(p) => c = p,
+            None => break,
+        }
+    }
+    env.fs.creer_dossiers(d)?;
+    pile.extend(crees.into_iter().rev().map(Inverse::SupprimerDossierSiVide));
+    Ok(())
+}
+
+/// Écrit `nom` (`outils/ffmpeg.exe`) dans le dossier d'installation via `….nouveau`, puis bascule ; l'ancien fichier est
+/// renommé au même endroit dans `sauvegardes`. Un fichier déjà identique est laissé en place.
+fn poser_fichier(env: &Environnement, dossier: &Path, nom: &str, d: &[u8], sauvegardes: &Path, pile: &mut Vec<Inverse>, avance: &mut dyn FnMut(u64)) -> Result<(), String> {
+    let cible = &charge::chemin(dossier, nom);
+    if env.fs.est_fichier(cible) && env.fs.taille(cible).is_ok_and(|t| t == d.len() as u64) && env.fs.lire(cible).is_ok_and(|x| x == d) {
+        avance(d.len() as u64);
+        return Ok(());
+    }
+    if let Some(p) = parent_de(cible) {
+        creer_dossiers(env, &p, pile).map_err(|e| format!("Création de {} impossible ({e}).", p.display()))?;
+    }
+    let nouveau = cible.with_file_name(format!("{}.nouveau", cible.file_name().unwrap_or_default().to_string_lossy()));
     if env.fs.existe(&nouveau) {
         let _ = env.fs.supprimer_arbre(&nouveau);
     }
     pile.push(Inverse::SupprimerFichier(nouveau.clone()));
     env.fs.ecrire(&nouveau, d, avance).map_err(|e| format!("Écriture de {} impossible ({e}).", cible.display()))?;
     pile.pop();
-    if env.fs.existe(cible) {
-        env.fs.creer_dossiers(sauvegardes).map_err(|e| e.to_string())?;
-        let sauvegarde = sauvegardes.join(&nom);
-        if env.fs.existe(&sauvegarde) {
-            let _ = env.fs.supprimer_arbre(&sauvegarde);
+    let bascule = (|| {
+        if env.fs.existe(cible) {
+            mettre_de_cote(env, dossier, nom, sauvegardes, pile).map_err(|e| format!("{} est verrouillé ({e}). Ferme AETHRYON et réessaie.", cible.display()))?;
         }
-        env.fs.renommer(cible, &sauvegarde).map_err(|e| format!("{} est verrouillé ({e}). Fermez AETHRYON et réessayez.", cible.display()))?;
-        pile.push(Inverse::Restaurer { sauvegarde, cible: cible.to_path_buf() });
-    }
-    pile.push(Inverse::SupprimerFichier(cible.to_path_buf()));
-    if let Err(e) = env.fs.renommer(&nouveau, cible) {
+        pile.push(Inverse::SupprimerFichier(cible.to_path_buf()));
+        env.fs.renommer(&nouveau, cible).map_err(|e| format!("Mise en place de {} impossible ({e}).", cible.display()))
+    })();
+    if bascule.is_err() {
         let _ = env.fs.supprimer_fichier(&nouveau);
-        return Err(format!("Mise en place de {} impossible ({e}).", cible.display()));
     }
+    bascule
+}
+
+/// Renomme un fichier installé dans `sauvegardes`, au même chemin relatif.
+fn mettre_de_cote(env: &Environnement, dossier: &Path, nom: &str, sauvegardes: &Path, pile: &mut Vec<Inverse>) -> Result<(), String> {
+    let (cible, sauvegarde) = (charge::chemin(dossier, nom), charge::chemin(sauvegardes, nom));
+    if let Some(p) = parent_de(&sauvegarde) {
+        env.fs.creer_dossiers(&p).map_err(|e| e.to_string())?;
+    }
+    if env.fs.existe(&sauvegarde) {
+        let _ = env.fs.supprimer_arbre(&sauvegarde);
+    }
+    env.fs.renommer(&cible, &sauvegarde).map_err(|e| e.to_string())?;
+    pile.push(Inverse::Restaurer { sauvegarde, cible });
     Ok(())
 }
 
-/// Écriture atomique d'un petit fichier (préférences) avec mémorisation du contenu précédent.
+/// Nom, au format de la charge, d'un fichier de l'inventaire précédent (`None` hors du dossier d'installation).
+fn nom_installe(dossier: &Path, chemin: &str) -> Option<String> {
+    let morceaux = |s: &str| -> Vec<String> { s.split(['\\', '/']).filter(|m| !m.is_empty()).map(str::to_string).collect() };
+    let (a, b) = (morceaux(&dossier.to_string_lossy()), morceaux(chemin));
+    let dedans = b.len() > a.len() && a.iter().zip(&b).all(|(x, y)| x.to_lowercase() == y.to_lowercase());
+    dedans.then(|| b[a.len()..].join("/")).filter(|n| charge::nom_sur(n))
+}
+
+/// Écriture atomique : un fichier temporaire à côté, puis un renommage. Jamais de fichier à moitié écrit.
+fn ecrire_par_copie(env: &Environnement, p: &Path, d: &[u8]) -> std::io::Result<()> {
+    let tmp = p.with_file_name(format!("{}.{}.tmp", p.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
+    env.fs.ecrire_tout(&tmp, d).and_then(|()| env.fs.renommer(&tmp, p)).inspect_err(|_| {
+        let _ = env.fs.supprimer_fichier(&tmp);
+    })
+}
+
+/// Écrit un petit fichier (préférences) en mémorisant le contenu précédent.
 fn ecrire_preferences(env: &Environnement, p: &Path, d: &[u8], pile: &mut Vec<Inverse>) -> Result<(), String> {
-    let avant = env.fs.lire(p).ok();
+    let avant = env.fs.lire_existant(p).map_err(|e| format!("Lecture de {} impossible ({e}).", p.display()))?;
     if let Some(parent) = p.parent() {
         if !env.fs.existe(parent) {
             env.fs.creer_dossiers(parent).map_err(|e| e.to_string())?;
@@ -393,12 +468,7 @@ fn ecrire_preferences(env: &Environnement, p: &Path, d: &[u8], pile: &mut Vec<In
         }
     }
     pile.push(Inverse::RestaurerContenu { chemin: p.to_path_buf(), avant });
-    let tmp = p.with_file_name(format!("{}.{}.tmp", p.file_name().unwrap_or_default().to_string_lossy(), std::process::id()));
-    env.fs.ecrire_tout(&tmp, d).map_err(|e| format!("Écriture de {} impossible ({e}).", p.display()))?;
-    env.fs.renommer(&tmp, p).map_err(|e| {
-        let _ = env.fs.supprimer_fichier(&tmp);
-        format!("Écriture de {} impossible ({e}).", p.display())
-    })
+    ecrire_par_copie(env, p, d).map_err(|e| format!("Écriture de {} impossible ({e}).", p.display()))
 }
 
 pub fn valeurs_desinstallation(dossier: &Path, version: &str, desktop: bool, taille_ko: u32) -> Vec<(&'static str, Valeur)> {
@@ -435,6 +505,17 @@ const ETAPES: [(&str, &str, &str); 5] = [
     ("validation", "Validation", "Fichiers, signature, registre et préférences relus."),
 ];
 
+/// Le dossier des médias existe (créé au besoin) et l'on peut y écrire : un fichier témoin y est posé puis retiré.
+fn essayer_medias(env: &Environnement, medias: &Path, pile: &mut Vec<Inverse>) -> Result<(), String> {
+    if env.fs.type_de(medias) == Some(TypeEntree::Fichier) {
+        return Err(format!("{} est un fichier, pas un dossier.", medias.display()));
+    }
+    creer_dossiers(env, medias, pile).map_err(|e| format!("Création de {} impossible ({e}).", medias.display()))?;
+    let temoin = medias.join(format!(".aethryon-essai-{}", std::process::id()));
+    env.fs.ecrire_tout(&temoin, b"AETHRYON").map_err(|e| format!("{} n'est pas inscriptible ({e}).", medias.display()))?;
+    env.fs.supprimer_fichier(&temoin).map_err(|e| format!("{} : fichier témoin non supprimé ({e}).", medias.display()))
+}
+
 // ---- Exécution --------------------------------------------------------------------------------------------------
 
 pub fn executer(env: &Environnement, charge: &Charge, d: &Demande, journal: &Journal, rapport: &mut dyn FnMut(&Avancement)) -> Avancement {
@@ -461,6 +542,10 @@ pub fn executer(env: &Environnement, charge: &Charge, d: &Demande, journal: &Jou
             let annule = d.annuler.load(Ordering::SeqCst);
             s.echouer(&e, annule);
             journal.avert("Retour arrière : début");
+            if s.av.courante > 0 && env.systeme.processus_present(DESKTOP_EXE) {
+                // Rouvert entre-temps (Chrome relance l'hôte Native Messaging) : il tiendrait le nouvel exe.
+                env.systeme.fermer_processus(DESKTOP_EXE);
+            }
             s.av.retour_arriere = derouler(env, &mut pile, journal);
             s.av.termine = true;
             s.av.succes = false;
@@ -479,7 +564,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     let desktop = o.desktop && charge.manifeste.desktop.is_some();
     let dossier = dossier_installation(env);
     let pid = std::process::id();
-    let sauvegardes = dossier.join(format!(".retour-arriere-{pid}"));
+    let sauvegardes = dossier.join(format!("{SAUVEGARDES}{pid}"));
     let cep_parent = env.emplacements.dossier_extensions_cep().parent().map(Path::to_path_buf).unwrap_or_default();
     let preparation = cep_parent.join(format!("AETHRYON-preparation-{pid}"));
     let sauvegarde_ext = cep_parent.join(format!("AETHRYON-retour-arriere-{pid}"));
@@ -544,39 +629,38 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     if o.dossier_medias.trim().is_empty() || !(o.dossier_medias.contains(":\\") || o.dossier_medias.starts_with("\\\\") || medias.is_absolute()) {
         return Err("Dossier des médias : un chemin complet est requis.".into());
     }
-    if env.fs.type_de(&medias) == Some(TypeEntree::Fichier) {
-        return Err(format!("{} est un fichier, pas un dossier.", medias.display()));
-    }
-    if !env.fs.existe(&medias) {
-        // Dossiers créés : retirés au retour arrière s'ils sont restés vides.
-        let mut a_creer = vec![];
-        let mut c = medias.clone();
-        while !env.fs.existe(&c) {
-            a_creer.push(c.clone());
-            match parent_de(&c) {
-                Some(p) => c = p,
-                None => break,
-            }
+    let mut medias_ok = true;
+    match essayer_medias(env, &medias, pile) {
+        Ok(()) => s.ok(Some(o.dossier_medias.clone())),
+        // Déjà installé : un disque débranché ou un dossier protégé par Microsoft Defender n'empêche pas de mettre à
+        // jour l'application ; le choix est gardé, et le Desktop le signale.
+        Err(e) if d.operation != Operation::Installer => {
+            medias_ok = false;
+            s.sous_fin(Etat::Ignore, Some(format!("{e} Le choix est gardé.")));
+            res.avertissements.push(format!("Dossier des médias indisponible : {e}"));
         }
-        env.fs.creer_dossiers(&medias).map_err(|e| format!("Création de {} impossible ({e}).", medias.display()))?;
-        for x in a_creer.into_iter().rev() {
-            pile.push(Inverse::SupprimerDossierSiVide(x));
-        }
+        Err(e) => return Err(e),
     }
-    let temoin = medias.join(format!(".aethryon-essai-{pid}"));
-    env.fs.ecrire_tout(&temoin, b"AETHRYON").map_err(|e| format!("{} n'est pas inscriptible ({e}).", medias.display()))?;
-    env.fs.supprimer_fichier(&temoin).map_err(|e| format!("{} : fichier témoin non supprimé ({e}).", medias.display()))?;
-    s.ok(Some(o.dossier_medias.clone()));
     s.avance(1);
     s.sous("Premiere Pro et AETHRYON Desktop");
+    if let (Some(pid), true) = (d.attendre, desktop) {
+        let debut = Instant::now();
+        while !env.systeme.attendre_fin(DESKTOP_EXE, pid, Duration::from_millis(250)) {
+            controle(&d.annuler)?;
+            if debut.elapsed() > ATTENTE_DESKTOP {
+                s.journal.avert(&format!("AETHRYON Desktop (processus {pid}) toujours ouvert : il va être fermé"));
+                break;
+            }
+        }
+        s.journal.info(&format!("Fin d'AETHRYON Desktop attendue {} ms (processus {pid})", debut.elapsed().as_millis()));
+    }
     res.premiere_ouvert = env.systeme.processus_present(PREMIERE_EXE);
-    let desktop_ouvert = desktop && env.systeme.processus_present(DESKTOP_EXE);
     let mut notes = vec![];
     if res.premiere_ouvert {
-        notes.push("Premiere Pro est ouvert : redémarrez-le pour voir l'extension");
-        res.avertissements.push("Premiere Pro était ouvert : redémarrez-le pour charger l'extension.".into());
+        notes.push("Premiere Pro est ouvert : redémarre-le pour voir l'extension");
+        res.avertissements.push("Premiere Pro était ouvert : redémarre-le pour charger l'extension.".into());
     }
-    if desktop_ouvert {
+    if desktop && env.systeme.processus_present(DESKTOP_EXE) {
         notes.push("AETHRYON Desktop est ouvert : il sera fermé pendant la copie");
     }
     s.ok(Some(if notes.is_empty() { "fermés".to_string() } else { notes.join(" ; ") }));
@@ -601,20 +685,35 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
         pile.push(Inverse::SupprimerArbre(dossier.clone()));
     }
     pile.push(Inverse::SupprimerArbre(sauvegardes.clone()));
+    let ancien = lire_inventaire(env, &dossier);
     let mut installes: Vec<FichierInstalle> = vec![];
+    // Sous-dossiers des fichiers disparus (« outils », « outils/licences ») : retirés à la fin s'ils sont vides.
+    let mut quittes: BTreeSet<String> = BTreeSet::new();
     if desktop {
         let comp = charge.manifeste.desktop.as_ref().ok_or("AETHRYON Desktop absent de la charge.")?;
         s.sous(&format!("AETHRYON Desktop {}", comp.version));
-        if desktop_ouvert {
+        // Regardé ici, juste avant la copie : il a pu se fermer, ou être rouvert, depuis l'étape 1.
+        if env.systeme.processus_present(DESKTOP_EXE) {
             let n = env.systeme.fermer_processus(DESKTOP_EXE);
             s.journal.info(&format!("AETHRYON Desktop fermé ({n} processus)"));
         }
         for f in &comp.fichiers {
             controle(&d.annuler)?;
-            let cible = dossier.join(&f.nom);
-            let donnees = &contenus[&f.source];
-            poser_fichier(env, &cible, donnees, &sauvegardes, pile, &mut |n| s.avance(n))?;
-            installes.push(FichierInstalle { chemin: cible.display().to_string(), sha256: f.sha256.clone(), taille: f.taille });
+            poser_fichier(env, &dossier, &f.nom, &contenus[&f.source], &sauvegardes, pile, &mut |n| s.avance(n))?;
+            installes.push(FichierInstalle { chemin: charge::chemin(&dossier, &f.nom).display().to_string(), sha256: f.sha256.clone(), taille: f.taille });
+        }
+        // Fichiers de la version précédente qui n'existent plus dans celle-ci.
+        for nom in ancien.iter().flat_map(|i| &i.fichiers).filter_map(|f| nom_installe(&dossier, &f.chemin)) {
+            let garde = nom.eq_ignore_ascii_case(NOM_SETUP) || comp.fichiers.iter().any(|f| f.nom.to_lowercase() == nom.to_lowercase());
+            let p = charge::chemin(&dossier, &nom);
+            if garde || !env.fs.est_fichier(&p) {
+                continue;
+            }
+            if let Err(e) = mettre_de_cote(env, &dossier, &nom, &sauvegardes, pile) {
+                s.journal.avert(&format!("Ancien fichier non retiré : {} ({e})", p.display()));
+                continue;
+            }
+            quittes.extend(nom.match_indices('/').map(|(i, _)| nom[..i].to_string()));
         }
         let taille: u64 = comp.fichiers.iter().map(|f| f.taille).sum();
         s.ok(Some(format!("{} fichiers, {} → {}", comp.fichiers.len(), octets_lisibles(taille), court(env, &dossier))));
@@ -637,7 +736,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
             env.fs.creer_dossiers(&sauvegarde_ext).map_err(|e| e.to_string())?;
             pile.push(Inverse::SupprimerArbre(sauvegarde_ext.clone()));
             let sauvegarde = sauvegarde_ext.join(ID_EXTENSION);
-            env.fs.renommer(&final_ext, &sauvegarde).map_err(|e| format!("L'extension en place est verrouillée ({e}). Fermez Premiere Pro et réessayez."))?;
+            env.fs.renommer(&final_ext, &sauvegarde).map_err(|e| format!("L'extension en place est verrouillée ({e}). Ferme Premiere Pro et réessaie."))?;
             pile.push(Inverse::Restaurer { sauvegarde, cible: final_ext.clone() });
         }
         env.fs.renommer(&cible_prep, &final_ext).map_err(|e| format!("Mise en place de l'extension impossible ({e})."))?;
@@ -678,7 +777,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
             }
             if env.fs.existe(&geree) {
                 env.fs.supprimer_arbre(&sauvegarde_nav).map_err(|e| e.to_string())?;
-                env.fs.renommer(&geree, &sauvegarde_nav).map_err(|e| format!("Le dossier de l'extension navigateur est utilisé ({e}). Fermez les fenêtres qui l'affichent et réessayez."))?;
+                env.fs.renommer(&geree, &sauvegarde_nav).map_err(|e| format!("Le dossier de l'extension navigateur est utilisé ({e}). Ferme les fenêtres qui l'affichent et réessaie."))?;
                 pile.push(Inverse::Restaurer { sauvegarde: sauvegarde_nav.clone(), cible: geree.clone() });
             }
             env.fs.renommer(&prep_nav, &geree).map_err(|e| format!("Mise en place de l'extension navigateur impossible ({e})."))?;
@@ -693,7 +792,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     match &amorce {
         Some(a) => {
             s.sous(&format!("Programme de maintenance ({NOM_SETUP})"));
-            poser_fichier(env, &setup_copie, a, &sauvegardes, pile, &mut |n| s.avance(n))?;
+            poser_fichier(env, &dossier, NOM_SETUP, a, &sauvegardes, pile, &mut |n| s.avance(n))?;
             installes.push(FichierInstalle { chemin: setup_copie.display().to_string(), sha256: sha256_hex(a), taille: a.len() as u64 });
             s.ok(Some(format!("{} → {}", octets_lisibles(a.len() as u64), court(env, &dossier))));
         }
@@ -728,8 +827,9 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     let exe_desktop = dossier.join(DESKTOP_EXE);
     if desktop {
         s.sous("Raccourci du menu Démarrer");
-        let avant = env.fs.lire(&lnk).ok();
-        pile.push(Inverse::RestaurerContenu { chemin: lnk.clone(), avant });
+        if let Ok(avant) = env.fs.lire_existant(&lnk) {
+            pile.push(Inverse::RestaurerContenu { chemin: lnk.clone(), avant });
+        }
         env.systeme.creer_raccourci(&lnk, &exe_desktop, "", "AETHRYON Desktop").map_err(|e| format!("Raccourci impossible ({e})."))?;
         s.ok(Some(lnk.display().to_string()));
     } else {
@@ -761,7 +861,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     controle(&d.annuler)?;
     s.commencer(3, 3);
     s.sous("Préférences partagées (config.json)");
-    let (conf, illisible) = config_desktop::fusionner_config(env, o, res.version_extension.as_deref(), matches!(d.operation, Operation::Reparer | Operation::MettreAJour));
+    let (conf, illisible) = config_desktop::fusionner_config(env, o, res.version_extension.as_deref(), matches!(d.operation, Operation::Reparer | Operation::MettreAJour))?;
     if let Some(i) = illisible {
         let ancien = env.fs.lire(&config_desktop::chemin_config(env)).unwrap_or_default();
         ecrire_preferences(env, &i, &ancien, pile)?;
@@ -779,7 +879,6 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     }
     s.avance(1);
     s.sous("Inventaire de l'installation (installation.json)");
-    let ancien = lire_inventaire(env, &dossier);
     let maintenant = journal::date_iso();
     let inv = Inventaire {
         schema: 1,
@@ -849,7 +948,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
     if config_desktop::dossier_medias_actuel(env).as_deref() != Some(o.dossier_medias.as_str()) {
         return Err("Validation : config.json ne contient pas le dossier des médias choisi.".into());
     }
-    if !env.fs.est_dossier(&medias) {
+    if medias_ok && !env.fs.est_dossier(&medias) {
         return Err("Validation : dossier des médias absent.".into());
     }
     s.ok(None);
@@ -877,6 +976,17 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
             restes.push(p.display().to_string());
         }
     }
+    // Restes d'une opération précédente (un exe était encore utilisé), et sous-dossiers vidés de leurs fichiers.
+    for nom in env.fs.lister(&dossier).unwrap_or_default() {
+        if nom.starts_with(SAUVEGARDES) {
+            let _ = env.fs.supprimer_arbre(&dossier.join(nom));
+        }
+    }
+    for q in quittes.iter().rev().map(|q| charge::chemin(&dossier, q)) {
+        if env.fs.lister(&q).is_ok_and(|v| v.is_empty()) {
+            let _ = env.fs.supprimer_arbre(&q);
+        }
+    }
     let mut migration = None;
     if let Some(v) = env.registre.chaine(Racine::Hkcu, CLE_ANCIENNE_BETA, "DisplayVersion") {
         for n in ["desinstaller.exe"] {
@@ -885,7 +995,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
                 restes.push(p.display().to_string());
             }
         }
-        // Dossiers de la bêta NSIS (desktop/installateur/aethryon-desktop.nsi) : le panneau UXP (.ccx) et les licences.
+        // Dossiers de la bêta NSIS : le panneau UXP (.ccx) et les licences.
         // Aucun n'appartient à ce setup ; sans ce retrait, le dossier d'installation ne serait jamais vide.
         for n in ["panneau", "licences"] {
             let p = dossier.join(n);
@@ -897,7 +1007,7 @@ fn deroulement(env: &Environnement, charge: &Charge, d: &Demande, s: &mut Suivi,
         migration = Some(v.clone());
         res.ancienne_beta_remplacee = Some(v.clone());
         res.avertissements.push(format!(
-            "La bêta {v} d'AETHRYON Desktop a été remplacée. Si l'ancien plugin UXP « AETHRYON » apparaît encore dans Premiere Pro, retirez-le dans l'application Creative Cloud Desktop, parmi les plugins installés."
+            "La bêta {v} d'AETHRYON Desktop a été remplacée. Si l'ancien plugin UXP « AETHRYON » apparaît encore dans Premiere Pro, retire-le dans l'application Creative Cloud Desktop, parmi les plugins installés."
         ));
     }
     if !restes.is_empty() {

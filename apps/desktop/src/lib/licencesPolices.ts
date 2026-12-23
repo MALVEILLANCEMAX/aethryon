@@ -1,7 +1,6 @@
-// Textes complets des licences des polices d'Égide (SIL OFL 1.1), tels que livrés avec elles dans design/fonts :
-// chargés à la demande par Paramètres › À propos › Licences (la licence accompagne la police, lisible par l'utilisateur).
-import marcellus from "../../../../packages/design/fonts/LICENSE-marcellus.txt?raw";
-import hanken from "../../../../packages/design/fonts/LICENSE-hanken-grotesk.txt?raw";
-import geist from "../../../../packages/design/fonts/LICENSE-geist-mono.txt?raw";
+// Textes complets des licences des polices (SIL OFL 1.1), livrés avec elles ; lus à la demande dans Réglages › Avancé › Licences.
+import departure from "../pixel/fonts/LICENSE-departure-mono.txt?raw";
+import geist from "../pixel/fonts/LICENSE-geist.txt?raw";
+import geistMono from "../pixel/fonts/LICENSE-geist-mono.txt?raw";
 
-export const TEXTES_POLICES: readonly (readonly [string, string])[] = [["Marcellus", marcellus], ["Hanken Grotesk", hanken], ["Geist Mono", geist]];
+export const TEXTES: readonly (readonly [string, string])[] = [["Departure Mono", departure], ["Geist", geist], ["Geist Mono", geistMono]];

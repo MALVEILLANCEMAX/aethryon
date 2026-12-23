@@ -8,7 +8,6 @@ import { estImportable, evenementsIndex, indexApi, urlMiniatureIndex, type Eleme
 import type { Decompte, Filtre, Tri } from "./bibliotheque";
 import type { Media, MediaIndexe } from "./types";
 import type { VueSource } from "./sourceMedias";
-import type { Origine } from "./origineBibliotheque";
 
 const PAGE = 120;
 /** Mémoire bornée : 40 pages au plus (4 800 médias) ; les plus éloignées de la vue sont oubliées puis relues. */
@@ -17,6 +16,8 @@ const REGISTRE_MAX = 6000;
 const TRIS: Record<Tri, TriIndex> = { ajout: "ajout", nom: "nom", taille: "taille", duree: "duree" };
 
 /** Médias lus dans l'index (Aperçu, actions, menu) : identifiant → Media (les 6 000 derniers lus). */
+export type Origine = "tout" | "dossiers" | "scannes";
+
 export const registreIndex = new Map<string, Media>();
 function noter(l: Media[]) {
   for (const m of l) { registreIndex.delete(m.id); registreIndex.set(m.id, m); }

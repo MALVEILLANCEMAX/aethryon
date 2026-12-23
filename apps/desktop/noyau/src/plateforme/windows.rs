@@ -7,26 +7,42 @@
 //!   valeurs non documentées par Adobe, simple repli) ;
 //! - Téléchargements : `SHGetKnownFolderPath(FOLDERID_Downloads)` ;
 //! - ouvrir un fichier : `ShellExecuteW("open")` ; Explorateur : `explorer.exe /select,"<chemin>"` ;
-//! - processus : instantané ToolHelp ; fin d'une autre instance : `OpenProcess` + `TerminateProcess`.
+//! - processus : instantané ToolHelp.
 
 use super::*;
 use std::ffi::{c_void, OsStr, OsString};
-use std::io::Read;
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::process::CommandExt;
-use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::process::Command;
+use std::time::Duration;
+use windows_sys::core::GUID;
 use windows_sys::Win32::Foundation::{CloseHandle, INVALID_HANDLE_VALUE};
 use windows_sys::Win32::Storage::FileSystem::{GetDiskFreeSpaceExW, GetFileVersionInfoSizeW, GetFileVersionInfoW, VerQueryValueW, VS_FIXEDFILEINFO};
 use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::System::DataExchange::{CloseClipboard, GetClipboardData, IsClipboardFormatAvailable, OpenClipboard};
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS};
-use windows_sys::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE};
-use windows_sys::Win32::UI::Shell::{FOLDERID_Downloads, SHGetKnownFolderPath, ShellExecuteW};
+use windows_sys::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+use windows_sys::Win32::UI::Shell::{FOLDERID_Desktop, FOLDERID_Downloads, FOLDERID_Videos, SHGetKnownFolderPath, ShellExecuteW};
 use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 use winreg::enums::{HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, KEY_WOW64_64KEY};
 use winreg::RegKey;
 
-const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+/// Texte Unicode du presse-papiers (`CF_UNICODETEXT`).
+const FORMAT_TEXTE: u32 = 13;
+/// « Coller » attend un ou plusieurs liens : au-delà, le reste est ignoré.
+const PRESSE_PAPIERS_MAX: usize = 32 * 1024;
+
+/// Dossier connu de Windows (même déplacé par l'utilisateur ou par OneDrive), sinon le nom d'usage dans le profil.
+fn dossier_connu(id: &GUID, repli: &str) -> Option<PathBuf> {
+    let mut p: *mut u16 = std::ptr::null_mut();
+    // SAFETY : la chaîne renvoyée est libérée par CoTaskMemFree, même en cas d'échec.
+    unsafe {
+        let hr = SHGetKnownFolderPath(id, 0, std::ptr::null_mut(), &mut p);
+        let r = if hr >= 0 { depuis_large(p).map(PathBuf::from) } else { None };
+        CoTaskMemFree(p as *const c_void);
+        r.or_else(|| env("USERPROFILE").map(|u| u.join(repli)))
+    }
+}
 
 pub struct Windows;
 
@@ -146,61 +162,8 @@ impl Plateforme for Windows {
         }
     }
 
-    fn creative_cloud(&self) -> CreativeCloud {
-        let communs = sans_doublons([env("CommonProgramW6432"), env("CommonProgramFiles"), env("CommonProgramFiles(x86)")].into_iter().flatten().collect());
-        let upia = communs.iter().map(|b| b.join(UPIA_REL)).find(|p| p.is_file()).map(|p| p.to_string_lossy().into_owned());
-        let progs = sans_doublons([env("ProgramFiles"), env("ProgramFiles(x86)")].into_iter().flatten().collect());
-        let application = progs
-            .iter()
-            .map(|b| b.join("Adobe\\Adobe Creative Cloud\\ACC\\Creative Cloud.exe"))
-            .find(|p| p.is_file())
-            .map(|p| p.to_string_lossy().into_owned());
-        CreativeCloud { upia, application }
-    }
-
     fn processus_present(&self, nom_exe: &str) -> Option<bool> {
         Some(!processus(nom_exe).is_empty())
-    }
-
-    fn executer(&self, exe: &Path, args: &[String], delai: Duration) -> Result<SortieProcessus, String> {
-        let debut = Instant::now();
-        let mut enfant = Command::new(exe)
-            .args(args)
-            .creation_flags(CREATE_NO_WINDOW)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|e| format!("Lancement impossible de {} ({e}).", exe.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))?;
-        let lire = |r: Option<Box<dyn Read + Send>>| {
-            std::thread::spawn(move || {
-                let mut v = Vec::new();
-                if let Some(mut r) = r {
-                    let _ = r.read_to_end(&mut v);
-                }
-                v
-            })
-        };
-        let so = lire(enfant.stdout.take().map(|x| Box::new(x) as Box<dyn Read + Send>));
-        let se = lire(enfant.stderr.take().map(|x| Box::new(x) as Box<dyn Read + Send>));
-        let code = loop {
-            match enfant.try_wait() {
-                Ok(Some(s)) => break s.code(),
-                Ok(None) if debut.elapsed() > delai => {
-                    let _ = enfant.kill();
-                    break None;
-                }
-                Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-                Err(e) => return Err(format!("Attente impossible ({e}).")),
-            }
-        };
-        let mut sortie = decoder_sortie(&so.join().unwrap_or_default());
-        let erreur = decoder_sortie(&se.join().unwrap_or_default());
-        if !erreur.trim().is_empty() {
-            sortie.push('\n');
-            sortie.push_str(&erreur);
-        }
-        Ok(SortieProcessus { code, sortie, duree_ms: debut.elapsed().as_millis() as u64 })
     }
 
     fn ouvrir(&self, chemin: &Path) -> Result<(), String> {
@@ -242,13 +205,6 @@ impl Plateforme for Windows {
         }
     }
 
-    fn reg_supprimer_cle(&self, cle: &str) -> Result<(), String> {
-        match RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(cle) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(format!("HKCU\\{cle} : {e}")),
-            _ => Ok(()),
-        }
-    }
-
     fn espace_libre(&self, chemin: &Path) -> Option<u64> {
         // Le dossier n'existe peut-être pas encore : on remonte au premier parent existant.
         let mut p = chemin.to_path_buf();
@@ -263,43 +219,45 @@ impl Plateforme for Windows {
     }
 
     fn dossier_telechargements(&self) -> Option<PathBuf> {
-        let mut p: *mut u16 = std::ptr::null_mut();
-        // SAFETY : la chaîne renvoyée est libérée par CoTaskMemFree, même en cas d'échec.
-        unsafe {
-            let hr = SHGetKnownFolderPath(&FOLDERID_Downloads, 0, std::ptr::null_mut(), &mut p);
-            let r = if hr >= 0 { depuis_large(p).map(PathBuf::from) } else { None };
-            CoTaskMemFree(p as *const c_void);
-            r.or_else(|| env("USERPROFILE").map(|u| u.join("Downloads")))
-        }
+        dossier_connu(&FOLDERID_Downloads, "Downloads")
+    }
+    fn dossier_videos(&self) -> Option<PathBuf> {
+        dossier_connu(&FOLDERID_Videos, "Videos")
+    }
+    fn dossier_bureau(&self) -> Option<PathBuf> {
+        dossier_connu(&FOLDERID_Desktop, "Desktop")
     }
 
-    fn terminer_autres_instances(&self) -> usize {
-        let Ok(moi) = std::env::current_exe() else { return 0 };
-        let nom = moi.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let moi_txt = moi.to_string_lossy().to_lowercase();
-        let mon_pid = std::process::id();
-        let mut n = 0;
-        for pid in processus(&nom) {
-            if pid == mon_pid {
-                continue;
+    fn presse_papiers(&self) -> Result<String, String> {
+        // SAFETY : le presse-papiers n'est lu qu'ouvert, la mémoire que verrouillée et dans sa taille annoncée ; il est
+        // refermé dans tous les cas.
+        unsafe {
+            if IsClipboardFormatAvailable(FORMAT_TEXTE) == 0 {
+                return Ok(String::new());
             }
-            // SAFETY : poignée fermée dans tous les cas ; on ne termine que le même exécutable (chemin complet comparé).
-            unsafe {
-                let h = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
-                if h.is_null() {
-                    continue;
+            // Une autre application peut le tenir ouvert un court instant.
+            if !(0..10).any(|i| {
+                if i > 0 {
+                    std::thread::sleep(Duration::from_millis(20));
                 }
-                let mut tampon = vec![0u16; 1024];
-                let mut l = tampon.len() as u32;
-                let meme = QueryFullProcessImageNameW(h, 0, tampon.as_mut_ptr(), &mut l) != 0
-                    && OsString::from_wide(&tampon[..l as usize]).to_string_lossy().to_lowercase() == moi_txt;
-                if meme && TerminateProcess(h, 0) != 0 {
-                    n += 1;
-                }
-                CloseHandle(h);
+                OpenClipboard(std::ptr::null_mut()) != 0
+            }) {
+                return Err("Le presse-papiers est occupé par une autre application. Réessaie.".into());
             }
+            let mut texte = String::new();
+            let h = GetClipboardData(FORMAT_TEXTE);
+            if !h.is_null() {
+                let p = GlobalLock(h) as *const u16;
+                if !p.is_null() {
+                    let n = (GlobalSize(h) / 2).min(PRESSE_PAPIERS_MAX);
+                    let s = std::slice::from_raw_parts(p, n);
+                    texte = String::from_utf16_lossy(&s[..s.iter().position(|c| *c == 0).unwrap_or(n)]);
+                    GlobalUnlock(h);
+                }
+            }
+            CloseClipboard();
+            Ok(texte)
         }
-        n
     }
 }
 

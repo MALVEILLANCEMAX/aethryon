@@ -1,4 +1,4 @@
-//! AETHRYON Desktop relié au compte (Paramètres › Compte) : appairage par code et page d'accord du site
+//! AETHRYON Desktop relié au compte (profil) : appairage par code et page d'accord du site
 //! (account/src/desktop.ts, même flux que le panneau Premiere, inspiré de la RFC 8628).
 //!
 //! 1. « Relier » : `POST /api/desktop/appairage` (nom de l'ordinateur, version) → code « ABCD-EFGH » affiché dans le
@@ -7,7 +7,7 @@
 //! 2. Le cœur interroge `POST /api/desktop/jeton` à l'intervalle donné (+5 s après un « trop rapide », RFC 8628 §3.5)
 //!    jusqu'à la clé, au refus ou à l'expiration (10 min) ; une panne réseau ne l'arrête pas avant l'expiration.
 //! 3. La clé « desktop » va dans le coffre ([`crate::coffre`], DPAPI sous Windows) ; l'interface ne reçoit que
-//!    l'[`EtatCompte`] (compte, rôle, état du cloud), JAMAIS la clé.
+//!    l'[`EtatCompte`] (compte, dates, erreurs), JAMAIS la clé.
 //! 4. `GET /api/desktop/moi` à l'ouverture et sur demande ; 401 (clé révoquée dans « Mes jetons », expirée) → liaison
 //!    effacée, l'interface propose de relier de nouveau. « Se déconnecter » : `POST /api/desktop/deconnexion` puis
 //!    effacement local (même si le site est injoignable).
@@ -25,7 +25,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// Site AETHRYON (account derrière le nginx du site), figé.
-pub const BASE_PRODUCTION: &str = "https://raccourci.malvu.fr";
+pub const BASE_PRODUCTION: &str = "https://aethryon.fr";
 const REPONSE_MAX: u64 = 64 * 1024;
 const DELAI: Duration = Duration::from_secs(20);
 #[cfg(not(test))]
@@ -144,14 +144,6 @@ pub struct CompteVu {
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
-pub struct CloudVu {
-    pub disponible: bool,
-    /// `non_admin`, `ferme` (CLOUD coupé sur le serveur) ou absent.
-    pub raison: Option<String>,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
 pub struct AppairageVu {
     /// « ABCD-EFGH », à comparer à celui de la page d'accord.
     pub code_utilisateur: String,
@@ -168,8 +160,6 @@ pub struct AppairageVu {
 pub struct EtatCompte {
     pub relie: bool,
     pub compte: Option<CompteVu>,
-    pub administrateur: Option<bool>,
-    pub cloud: Option<CloudVu>,
     pub cle_expire_le: Option<String>,
     pub relie_le: Option<String>,
     pub appairage: Option<AppairageVu>,
@@ -229,7 +219,7 @@ impl GestionCompte {
         self.etat.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
-    /// Clé « desktop » pour les requêtes du cœur (cloud). Jamais exposée à l'interface.
+    /// Clé « desktop » pour les conversions par le serveur. Jamais exposée à l'interface.
     pub fn cle(&self) -> Option<String> {
         self.liaison.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|l| l.cle.clone())
     }
@@ -270,7 +260,7 @@ impl GestionCompte {
                 url: url.clone(),
                 expire_le,
                 etat: "en-attente".into(),
-                message: ouverte.err().map(|m| format!("Navigateur non ouvert ({m}) : ouvrez l'adresse affichée.")),
+                message: ouverte.err().map(|m| format!("Navigateur non ouvert ({m}) : ouvre l'adresse affichée.")),
             });
         });
         let moi = self.clone();
@@ -314,7 +304,7 @@ impl GestionCompte {
                 return;
             }
             if Instant::now() >= fin {
-                return self.fin_appairage(gen, "expire", "Code expiré (10 min) : relancez la liaison.".into());
+                return self.fin_appairage(gen, "expire", "Code expiré (10 min) : relance la liaison.".into());
             }
             let r = match appel(&self.srv, "POST", "/api/desktop/jeton", None, Some(&json!({ "codeAppareil": code_appareil }))) {
                 Ok(r) => r,
@@ -344,7 +334,7 @@ impl GestionCompte {
                 403 | 409 => return self.fin_appairage(gen, "refuse", r.message("Liaison refusée sur le site AETHRYON.")),
                 410 => {
                     let etat = if r.json.get("etat").and_then(|v| v.as_str()) == Some("deja-utilise") { "deja-utilise" } else { "expire" };
-                    return self.fin_appairage(gen, etat, r.message("Code expiré : relancez la liaison."));
+                    return self.fin_appairage(gen, etat, r.message("Code expiré : relance la liaison."));
                 }
                 404 => return self.fin_appairage(gen, "erreur", r.message("La liaison d'AETHRYON Desktop n'est pas ouverte sur le site.")),
                 s => {
@@ -386,7 +376,7 @@ impl GestionCompte {
         self.modifier(|e| e.appairage = None);
     }
 
-    /// Relit le compte (`/api/desktop/moi`) : rôle, état du cloud ; clé refusée → liaison effacée.
+    /// Relit le compte (`/api/desktop/moi`) ; clé refusée → liaison effacée.
     pub fn rafraichir(&self) -> EtatCompte {
         let Some(cle) = self.cle() else { return self.etat() };
         match appel(&self.srv, "GET", "/api/desktop/moi", Some(&cle), None) {
@@ -397,14 +387,9 @@ impl GestionCompte {
             Ok(r) if r.statut == 200 => {
                 let j = &r.json;
                 let s = |a: &str, k: &str| j.get(a).and_then(|c| c.get(k)).and_then(|v| v.as_str()).map(nettoyer);
-                let admin = j.get("administrateur").and_then(|v| v.as_bool());
-                let dispo = j.get("cloud").and_then(|c| c.get("disponible")).and_then(|v| v.as_bool()).unwrap_or(false);
-                let raison = s("cloud", "raison").filter(|r| matches!(r.as_str(), "non_admin" | "ferme"));
                 self.modifier(|e| {
                     e.relie = true;
                     e.compte = Some(CompteVu { email: s("compte", "email").unwrap_or_default(), nom: s("compte", "nom").unwrap_or_default() });
-                    e.administrateur = admin;
-                    e.cloud = Some(CloudVu { disponible: dispo && admin == Some(true), raison });
                     e.cle_expire_le = s("cle", "expireLe").or(e.cle_expire_le.clone());
                     e.hors_ligne = false;
                     e.erreur = None;
@@ -412,7 +397,7 @@ impl GestionCompte {
                 })
             }
             Ok(r) if r.statut == 401 => {
-                let m = r.message("La liaison d'AETHRYON Desktop n'est plus valable : reliez-le de nouveau.");
+                let m = r.message("La liaison avec ton compte n'est plus valable : relie-le de nouveau.");
                 self.oublier(Some(m))
             }
             Ok(r) => {
@@ -444,8 +429,8 @@ impl GestionCompte {
         if let Some(cle) = self.cle() {
             match appel(&self.srv, "POST", "/api/desktop/deconnexion", Some(&cle), None) {
                 Ok(r) if r.statut == 204 || r.statut == 401 => {}
-                Ok(r) => avis = Some(format!("Déconnecté de cet ordinateur ; le site a répondu {} : révoquez l'accès dans « Mes jetons » du site si besoin.", r.statut)),
-                Err(_) => avis = Some("Déconnecté de cet ordinateur ; le site était injoignable : révoquez l'accès dans « Mes jetons » du site.".into()),
+                Ok(r) => avis = Some(format!("Déconnecté de cet ordinateur ; le site a répondu {} : révoque l'accès dans « Mes jetons » du site si besoin.", r.statut)),
+                Err(_) => avis = Some("Déconnecté de cet ordinateur ; le site était injoignable : révoque l'accès dans « Mes jetons » du site.".into()),
             }
         }
         self.oublier(avis)
@@ -522,10 +507,9 @@ mod tests {
         assert_eq!(a.code_utilisateur, "BCDF-GHJK");
         assert_eq!(a.url, format!("{}/desktop/connecter?code=BCDF-GHJK", b.base), "adresse construite depuis la base, jamais reprise de la réponse");
         assert_eq!(ouvertes.lock().unwrap().as_slice(), [a.url.clone()]);
-        let e = attendre(&g, |e| e.relie && e.appairage.is_none() && e.cloud.is_some());
+        let e = attendre(&g, |e| e.relie && e.appairage.is_none() && e.verifie_le.is_some());
         assert_eq!(e.compte, Some(CompteVu { email: "admin@example.test".into(), nom: "Admin".into() }));
-        assert_eq!(e.administrateur, Some(true));
-        assert_eq!(e.cloud, Some(CloudVu { disponible: true, raison: None }));
+        assert_eq!(e.compte.as_ref().map(|c| c.nom.as_str()), Some("Admin"));
         assert_eq!(g.cle().as_deref(), Some(CLE));
         // La clé n'est JAMAIS dans ce que voit l'interface (états sérialisés, avis).
         for x in avis.lock().unwrap().iter() {
@@ -580,7 +564,7 @@ mod tests {
         let b = Banc::demarrer(move |r| match r.chemin() {
             "/api/desktop/appairage" => Reponse::Json(200, json!({ "codeAppareil": "C".repeat(43), "codeUtilisateur": "BCDF-GHJK", "expireDans": 600, "intervalle": 1 })),
             "/api/desktop/jeton" => Reponse::Json(428, json!({ "etat": "en-attente" })),
-            "/api/desktop/moi" => Reponse::Json(401, json!({ "error": "token_revoked", "message": "L'accès d'AETHRYON Desktop à ton compte a été révoqué : reliez-le de nouveau pour continuer.", "revokedBy": "user" })),
+            "/api/desktop/moi" => Reponse::Json(401, json!({ "error": "token_revoked", "message": "L'accès d'AETHRYON Desktop à ton compte a été révoqué : relie-le de nouveau pour continuer.", "revokedBy": "user" })),
             _ => Reponse::Json(404, Value::Null),
         });
         let d = tempfile::tempdir().unwrap();

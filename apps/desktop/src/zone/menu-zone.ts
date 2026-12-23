@@ -3,24 +3,25 @@
 // Clavier : flèches en boucle, Début/Fin, première lettre (lib/menu.ts, comme les menus de l'application),
 // Entrée/Espace ; Échap ou perte du focus ferme. Surbrillance au clavier instantanée, à la souris en fondu de 120 ms.
 // Le cœur place la fenêtre près de l'icône, envoie « zone-menu-ouvrir » ({ cote, verre, animations }) puis la montre.
-// Égide : le menu suit le thème de l'application (même profil WebView2, donc même préférence) : theme-boot.js le pose
-// avant la première image, et il est relu à CHAQUE ouverture (un thème changé entre-temps est déjà là).
+// Il suit le thème et le décor de l'application (même profil WebView2, donc même préférence) : pixel/amorce.js les pose avant
+// la première image, et ils sont relus à CHAQUE ouverture.
 // Toute fermeture passe par ici : retour à l'état fermé, deux images peintes, PUIS le cœur cache la fenêtre (la
 // prochaine ouverture ne montre jamais l'image d'avant).
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { naviguer } from "../lib/menu";
-import { balisageIcone, demarrerTheme, type NomIcone } from "../lib/egide";
-import "../../../../packages/design/genere/egide.css";
-import "../styles/base.css";
+import { bandes, GLYPHES, type NomGlyphe } from "../pixel/grilles";
+import { demarrerNettete } from "../pixel/net";
+import { enSaison } from "../pixel/noel";
+import "../pixel/jetons.css";
 import "./menu-zone.css";
 
 type Action = "ouvrir" | "dossier" | "quitter";
-interface Element { id: Action; libelle: string; icone: NomIcone; separateurAvant?: boolean }
+interface Element { id: Action; libelle: string; icone: NomGlyphe; separateurAvant?: boolean }
 interface Ouverture { cote: "bas" | "haut" | "gauche" | "droite"; verre: boolean; animations: string }
 
 const ELEMENTS: Element[] = [
-  { id: "ouvrir", libelle: "Ouvrir AETHRYON", icone: "fenetre" },
+  { id: "ouvrir", libelle: "Ouvrir AETHRYON", icone: "accueil" },
   { id: "dossier", libelle: "Ouvrir le dossier des médias", icone: "dossier" },
   { id: "quitter", libelle: "Quitter AETHRYON", icone: "croix", separateurAvant: true },
 ];
@@ -28,9 +29,9 @@ const ELEMENTS: Element[] = [
 const racine = document.documentElement;
 const menu = document.getElementById("zm") as HTMLDivElement;
 const contenu = menu.querySelector<HTMLDivElement>(".zm-c")!;
-// Icônes du jeu Égide (design/src/icones.ts), 16 px, trait 1,6 : données internes du paquet, aucune saisie.
-const icone = (nom: NomIcone) =>
-  `<svg class="ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${balisageIcone(nom)}</svg>`;
+// Icônes en pixels (pixel/grilles.ts) : données internes du paquet, aucune saisie.
+const icone = (nom: NomGlyphe) =>
+  `<svg class="px" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true">${bandes(GLYPHES[nom]).map((b) => `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="1"${b.t === "o" ? ' class="px-o"' : b.t === "+" ? ' class="px-d"' : ""}/>`).join("")}</svg>`;
 contenu.innerHTML = ELEMENTS.map((e) =>
   `${e.separateurAvant ? '<div class="zm-sep" role="separator"></div>' : ""}<div class="zm-i" role="menuitem" id="zm-${e.id}">${icone(e.icone)}<span>${e.libelle}</span></div>`,
 ).join("");
@@ -50,7 +51,11 @@ function surligner(i: number, clavier: boolean): void {
 
 function ouvrir(o: Ouverture): void {
   generation += 1;
-  try { demarrerTheme(racine); } catch { /* thème par défaut (Obsidian) */ }
+  try {
+    const jour = localStorage.getItem("aethryon:theme") === "jour", noel = enSaison() && localStorage.getItem("aethryon:noel") !== "non";
+    if (jour) racine.dataset.theme = "jour"; else delete racine.dataset.theme;
+    if (noel) racine.dataset.saison = "noel"; else delete racine.dataset.saison;
+  } catch { /* stockage illisible : la nuit */ }
   racine.dataset.verre = o.verre ? "1" : "0";
   racine.dataset.cote = o.cote;
   if (o.animations === "oui") racine.dataset.motion = "reduced";
@@ -98,6 +103,7 @@ menu.addEventListener("keydown", (e) => {
 window.addEventListener("blur", () => fermer());
 document.addEventListener("contextmenu", (e) => e.preventDefault());
 
+demarrerNettete();
 async function signaler(): Promise<void> {
   await listen<Ouverture>("zone-menu-ouvrir", (e) => ouvrir(e.payload));
   await document.fonts.ready;

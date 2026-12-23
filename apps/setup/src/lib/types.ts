@@ -74,6 +74,12 @@ export interface InfoCharge {
 export interface EtatInitial {
   mode: "installation" | "maintenance";
   demande: "normal" | "maintenance" | "desinstaller" | "mettreAJour";
+  /** `--mettre-a-jour` : le setup mène l'opération lui-même ; la page la montre, sans appeler `lancer`. */
+  automatique: boolean;
+  /** L'opération menée toute seule : une mise à jour, ou une réparation quand la version en place est déjà la bonne. */
+  operation?: Operation | null;
+  /** Dernier avancement connu si l'opération a commencé avant la page. */
+  avancement: Avancement | null;
   actions: Action[];
   charge: InfoCharge;
   options: Options;

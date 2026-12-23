@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cadence, codeTemporel, dateLongue, definition, dossierAmical, duree, FINE, NBSP, nombre, quand, quandPhrase, taille, typo } from "./format";
+import { cadence, codeTemporel, definition, dossierAmical, dossierCourt, duree, FINE, NBSP, nombre, quand, taille, typo } from "./format";
 
 describe("typographie française", () => {
   it("espaces insécables et fines", () => {
@@ -51,17 +51,18 @@ describe("dates", () => {
     expect(quand(new Date(2026, 9, 18, 1, 12).toISOString(), maintenant)).toBe("Aujourd'hui, 01:12");
     expect(quand(new Date(2026, 9, 17, 22, 40).toISOString(), maintenant)).toBe("Hier, 22:40");
     expect(quand(new Date(2026, 9, 12, 9, 5).toISOString(), maintenant)).toBe(`12${NBSP}oct., 09:05`);
-    expect(quandPhrase(new Date(2026, 9, 18, 1, 12).toISOString(), maintenant)).toBe("aujourd'hui à 01:12");
     expect(quand("pas une date")).toBe("—");
-  });
-  it("date longue", () => {
-    expect(dateLongue(maintenant)).toBe(`Dimanche 18${NBSP}octobre`); // le 18 octobre 2026 est un dimanche
   });
 });
 
 describe("dossiers amicaux", () => {
   it("noms français des dossiers connus", () => {
     expect(dossierAmical("C:\\Users\\Élodie\\Videos\\AETHRYON")).toBe("Vidéos › AETHRYON");
+    expect(dossierAmical("D:\\AETHRYON")).toBe("Disque D › AETHRYON");
+    expect(dossierCourt("C:\\Users\\Élodie\\Downloads\\AETHRYON")).toBe("Téléchargements");
+    expect(dossierCourt("d:\\AETHRYON")).toBe("Disque D");
+    expect(dossierCourt("D:\\Montage\\Rushes\\")).toBe("Rushes");
+    expect(dossierCourt("E:\\")).toBe("Disque E");
     expect(dossierAmical("C:\\Users\\Élodie\\Downloads\\AETHRYON")).toBe("Téléchargements › AETHRYON");
     expect(dossierAmical("D:\\Rushes\\Voyage")).toBe("Rushes › Voyage");
   });
